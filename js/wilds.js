@@ -2,7 +2,7 @@
 import { N, FLORA, heightAt, riverDist, rng, MB, LAND } from './geo.js';
 import { THINGS, piecesOf } from './armory.js';
 
-const SMALL = { shrub: 1, fern: 1, daisy: 1, lupine: 1, spiderlily: 1, alpine: 1, wheat: 1, cattail: 1, lotus: 1, puddle: 1 }, TALL = { snag: 3.5, spruce: 8, dwarfpine: 1.6, cherry: 5.2, maple: 5, willow: 6, ginkgo: 8, birch: 7, pine: 6, cedar: 11, bamboo: 6.6 }, TOUGH = { bamboo: 4, cedar: 10, ginkgo: 8, birch: 6 }, REGROW = 6;
+const SMALL = { shrub: 1, fern: 1, daisy: 1, lupine: 1, spiderlily: 1, alpine: 1, wheat: 1, cattail: 1, lotus: 1, puddle: 1 }, TALL = { oak: 7, zelkova: 8, aspen: 8, snag: 3.5, spruce: 8, dwarfpine: 1.6, cherry: 5.2, maple: 5, willow: 6, ginkgo: 8, birch: 7, pine: 6, cedar: 11, bamboo: 6.6 }, TOUGH = { bamboo: 4, cedar: 10, ginkgo: 8, birch: 6 }, REGROW = 6;
 const LEAF = { cherry: [1.0, 0.72, 0.80], maple: [0.85, 0.36, 0.16], ginkgo: [0.92, 0.78, 0.26], pine: [0.20, 0.36, 0.18], cedar: [0.20, 0.34, 0.18] };
 export function createWilds(Q) {
   const { X, H, U, sound } = Q, { R, S, toast } = X, W = { loose: [], cut: new Map() };

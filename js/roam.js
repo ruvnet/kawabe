@@ -13,9 +13,9 @@ const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t
 const rng = (s) => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const fract = (v) => v - Math.floor(v);
 const inGrid = (x, z, m) => x > -m && x < N + m && z > -m && z < N + m;
-const FARCOL = { cherry: [0.86, 0.62, 0.68], maple: [0.55, 0.30, 0.16], willow: [0.36, 0.48, 0.22], ginkgo: [0.56, 0.58, 0.20], birch: [0.40, 0.52, 0.24], pine: [0.17, 0.29, 0.19], cedar: [0.13, 0.25, 0.18], bamboo: [0.42, 0.52, 0.22], spruce: [0.14, 0.24, 0.19], dwarfpine: [0.18, 0.27, 0.18], palm: [0.28, 0.42, 0.18], snowpine: [0.62, 0.72, 0.76], camphor: [0.17, 0.30, 0.14], charred: [0.09, 0.08, 0.08], plum: [0.82, 0.62, 0.68], wisteria: [0.54, 0.42, 0.70], pillar: [0.38, 0.39, 0.36], basalt: [0.12, 0.11, 0.11], susuki: [0.74, 0.66, 0.46], drift: [0.90, 0.93, 0.98], log: [0.28, 0.22, 0.14], driftwood: [0.55, 0.50, 0.42], snag: [0.24, 0.21, 0.18] };
+const FARCOL = { oak: [0.30, 0.42, 0.18], zelkova: [0.36, 0.48, 0.22], aspen: [0.42, 0.54, 0.26], cherry: [0.86, 0.62, 0.68], maple: [0.55, 0.30, 0.16], willow: [0.36, 0.48, 0.22], ginkgo: [0.56, 0.58, 0.20], birch: [0.40, 0.52, 0.24], pine: [0.17, 0.29, 0.19], cedar: [0.13, 0.25, 0.18], bamboo: [0.42, 0.52, 0.22], spruce: [0.14, 0.24, 0.19], dwarfpine: [0.18, 0.27, 0.18], palm: [0.28, 0.42, 0.18], snowpine: [0.62, 0.72, 0.76], camphor: [0.17, 0.30, 0.14], charred: [0.09, 0.08, 0.08], plum: [0.82, 0.62, 0.68], wisteria: [0.54, 0.42, 0.70], pillar: [0.38, 0.39, 0.36], basalt: [0.12, 0.11, 0.11], susuki: [0.74, 0.66, 0.46], drift: [0.90, 0.93, 0.98], log: [0.28, 0.22, 0.14], driftwood: [0.55, 0.50, 0.42], snag: [0.24, 0.21, 0.18] };
 // how near the middle of each a person may come
-const TRUNK = { dwarfpine: 0.25, willow: 0.48, cedar: 0.48, ginkgo: 0.48, camphor: 1.05, palm: 0.28, snowpine: 0.4, charred: 0.3, plum: 0.3, wisteria: 0.3, snag: 0.25 };
+const TRUNK = { oak: 0.42, zelkova: 0.42, aspen: 0.26, dwarfpine: 0.25, willow: 0.48, cedar: 0.48, ginkgo: 0.48, camphor: 1.05, palm: 0.28, snowpine: 0.4, charred: 0.3, plum: 0.3, wisteria: 0.3, snag: 0.25 };
 const UP = [0, 1, 0];
 
 export function createRoam({ R, beyond, flora, low, homeBlocked, homeGrass, setChunks, obj }) {
@@ -49,6 +49,7 @@ export function createRoam({ R, beyond, flora, low, homeBlocked, homeGrass, setC
       else if (land === KARST) kind = y > 24 ? 'dwarfpine' : pick < 0.4 ? 'pine' : pick < 0.6 ? 'bamboo' : pick < 0.8 ? 'dwarfpine' : 'maple';
       else if (land === BLOSSOM) kind = pick < 0.36 ? 'cherry' : pick < 0.66 ? 'plum' : pick < 0.84 ? 'wisteria' : pick < 0.93 ? 'maple' : 'willow';
       else if (land === EMBER) kind = y > 30 ? null : pick < 0.72 ? 'charred' : pick < 0.86 ? 'snag' : 'dwarfpine';
+      { const q = fract(tint * 13.7 + size * 5.1); if (kind === 'birch' && q < 0.55) kind = 'aspen'; else if (kind === 'maple' && land !== BLOSSOM && q < 0.5) kind = 'oak'; else if (kind === 'ginkgo' && q < 0.6) kind = 'zelkova'; else if (kind === 'cherry' && land === 0 && f > 0.2 && q < 0.35) kind = 'zelkova'; }      // the broad trees of an ordinary wood stand among the others
       if (land !== SNOW && (kind === 'spruce' || kind === 'cedar') && beyond.snowy(x, z, y) > 0.5) kind = 'snowpine';
       if (!kind || (kind === 'camphor' && ((i + j) % 2 || !level(x, z, 1.1) || beyond.path(x, z) < 5.5))) continue;      // (a giant wants room)
       const s = kind === 'dwarfpine' ? 0.7 + size * 0.7 : kind === 'camphor' ? 0.85 + size * 0.55 : 0.72 + size * 0.56;

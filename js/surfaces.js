@@ -1,4 +1,4 @@
-// What the valley is made of. Ten surfaces (Higgsfield scans, packed by tools/tex/pack.py): a colour sheet, each surface divided by its own mean so
+// What the valley is made of. Ten surfaces (seven Poly Haven scans, three Higgsfield pictures: tools/tex/scans.py, pack.py): a colour sheet, each surface divided by its own mean so
 // that the palette in geo.js still sets the colour, and a height sheet. From the heights this makes, for every size, the normals, the
 // roughness and the hollows, and stacks them all as two layered textures for the PBR shading in gfx.js.
 export const LAYERS = ['grass', 'forest', 'dirt', 'rock', 'pebble', 'thatch', 'wood', 'plaster', 'stone', 'tile'];
@@ -14,7 +14,7 @@ export function blankSurfaces(device) {                       // until the sheet
 }
 export async function loadSurfaces(device, pause, small) {      // small: a phone. The slopes and roughness are kept at half the size: 10 MB less to hold and to read, and not to be told apart from three steps off
   const LOSS = small ? 1 : 0;
-  const [ca, ha] = await Promise.all([sheet('./tex/albedo.webp'), sheet('./tex/height.webp')]);
+  const [ca, ha, bark] = await Promise.all([sheet('./tex/albedo.webp'), sheet('./tex/height.webp'), sheet('./tex/bark.webp').catch(() => null)]);
   const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST, tex = (k = 0) => device.createTexture({ size: [S >> k, S >> k, N], mipLevelCount: LEVELS - k, format: 'rgba8unorm', usage });
   const color = tex(), detail = tex(LOSS), cv = document.createElement('canvas'), x = cv.getContext('2d', { willReadFrequently: true });
   for (let i = 0; i < N; i++) {
@@ -30,7 +30,7 @@ export async function loadSurfaces(device, pause, small) {      // small: a phon
     }
     if (pause) await pause();
   }
-  ca.close?.(); ha.close?.(); return { color: color.createView({ dimension: '2d-array' }), detail: detail.createView({ dimension: '2d-array' }), ready: true };
+  ca.close?.(); ha.close?.(); return { bark, color: color.createView({ dimension: '2d-array' }), detail: detail.createView({ dimension: '2d-array' }), ready: true };
 }
 // a small block of noise that repeats in every direction, for the clouds: r broad billows, g their ragged edges
 export function cloudNoise(device) {

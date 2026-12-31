@@ -2,7 +2,7 @@
 // with buckets, and leaves ashes that can be searched. Whoever is seen to have lit it is wanted for it. Nobody who lives here is burned: they get out, and fight it.
 import { heightAt, WATER_Y, MB, LAND } from './geo.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pick = (a) => a[(Math.random() * a.length) | 0];
-const TALL = { cherry: 5.2, maple: 5, willow: 6, ginkgo: 8, birch: 7, pine: 6, cedar: 11, bamboo: 6.6 }, SAFE = new Set(['bridge', 'grave', 'field']);
+const TALL = { oak: 7, zelkova: 8, aspen: 8, cherry: 5.2, maple: 5, willow: 6, ginkgo: 8, birch: 7, pine: 6, cedar: 11, bamboo: 6.6 }, SAFE = new Set(['bridge', 'grave', 'field']);
 const CRY = ['FIRE!', 'Fire! Buckets!', 'Everybody out!', 'Water! Bring water!', 'Get the children away!'], DONE = ['It is out. Sit down.', 'Is everybody here? Count.', 'That was too close.'];
 // what may be found in the ashes, by what stood there: [item, least, most, how likely]
 const LEFT = { house: [['rice', 1, 3, 0.5], ['comb', 1, 1, 0.2]], shop: [['tea', 1, 2, 0.6], ['oil', 1, 2, 0.6], ['ward', 1, 1, 0.4]], music: [['timber', 1, 2, 0.7], ['tea', 1, 1, 0.4]], tea: [['tea', 2, 4, 0.8]], bakery: [['bun', 1, 4, 0.7]], ramen: [['fish', 1, 2, 0.5]], sake: [['flask', 1, 3, 0.8]], eatery: [['fish', 1, 3, 0.7]], lantern: [['oil', 2, 4, 0.8]], inn: [['rice', 1, 3, 0.6], ['tea', 1, 2, 0.5]], store: [['rice', 2, 6, 0.9]], smithy: [['shard', 2, 5, 0.8]], hall: [['ward', 1, 1, 0.4]], school: [], market: [['rice', 1, 4, 0.6], ['tea', 1, 2, 0.5]] };

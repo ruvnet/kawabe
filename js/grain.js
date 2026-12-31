@@ -56,7 +56,7 @@ const HALF = /* wgsl */`
 @compute @workgroup_size(8, 8) fn half(@builtin(global_invocation_id) id: vec3u) { let p = id.xy * 2u; textureStore(out, id.xy, id.z, 0.25 * (textureLoad(big, p, id.z, 0) + textureLoad(big, p + vec2u(1u, 0u), id.z, 0) + textureLoad(big, p + vec2u(0u, 1u), id.z, 0) + textureLoad(big, p + 1u, id.z, 0))); }`;
 export function growGrains(device, size) { return grainStack(device, size).view; }
 export function grainStack(device, size) {
-  const levels = Math.log2(size) + 1, tex = device.createTexture({ size: [size, size, N], mipLevelCount: levels, format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING }), at = (k) => tex.createView({ dimension: '2d-array', baseMipLevel: k, mipLevelCount: 1 });
+  const levels = Math.log2(size) + 1, tex = device.createTexture({ size: [size, size, N], mipLevelCount: levels, format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_DST }), at = (k) => tex.createView({ dimension: '2d-array', baseMipLevel: k, mipLevelCount: 1 });
   const pipe = (code, entryPoint) => device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint } }), both = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: 4, storageTexture: { format: 'rgba8unorm', viewDimension: '2d-array' } }, { binding: 1, visibility: 4, buffer: { type: 'storage' } }] }), mod = device.createShaderModule({ code: MAKE }), step = (entryPoint) => device.createComputePipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [both] }), compute: { module: mod, entryPoint } }), mem = device.createBuffer({ size: size * size * N * 8, usage: GPUBufferUsage.STORAGE }),
     b = pipe(HALF, 'half'), enc = device.createCommandEncoder(), p = enc.beginComputePass();
 p.setBindGroup(0, device.createBindGroup({ layout: both, entries: [{ binding: 0, resource: at(0) }, { binding: 1, resource: { buffer: mem } }] })); for (const e of ['first', 'slope']) { p.setPipeline(step(e)); p.dispatchWorkgroups(size / 8, size / 8, N); } p.setPipeline(b);
@@ -64,7 +64,13 @@ p.setBindGroup(0, device.createBindGroup({ layout: both, entries: [{ binding: 0,
   p.end(); device.queue.submit([enc.finish()]); device.queue.onSubmittedWorkDone().then(() => mem.destroy());
   // the smaller sizes again, after somebody has written new layers into the top one
   const remip = () => { const e = device.createCommandEncoder(), q = e.beginComputePass(); q.setPipeline(b); for (let k = 1; k < levels; k++) { const s = Math.max(1, size >> k); q.setBindGroup(0, device.createBindGroup({ layout: b.getBindGroupLayout(0), entries: [{ binding: 0, resource: at(k) }, { binding: 1, resource: at(k - 1) }] })); q.dispatchWorkgroups(Math.ceil(s / 8), Math.ceil(s / 8), N); } q.end(); device.queue.submit([e.finish()]); };
-  return { view: tex.createView({ dimension: '2d-array' }), tex, size, levels, top: at(0), remip, layer: (name) => GRAINS.indexOf(name) };
+  return { view: tex.createView({ dimension: '2d-array' }), tex, size, levels, top: at(0), remip, layer: (name) => GRAINS.indexOf(name),
+    // a scan laid over one of them: red its tone, green its height (tex/bark.webp)
+    lay(name, img, deep) {
+      const i = GRAINS.indexOf(name), c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), n = size, m = n - 1; c.width = c.height = n; x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, n, n); const s = x.getImageData(0, 0, n, n).data, d = new Uint8Array(n * n * 4), a = deep * n / 256 / 255;
+      for (let y = 0, q = 0; y < n; y++) for (let u = 0; u < n; u++, q += 4) { const h = (X, Y) => s[((Y & m) * n + (X & m)) * 4 + 1], sx = (h(u + 1, y) - h(u - 1, y)) * a, sy = (h(u, y + 1) - h(u, y - 1)) * a, l = 1 / Math.hypot(sx, sy, 1); d[q] = s[q] * 1.11; d[q + 1] = 128 - sx * l * 127; d[q + 2] = 128 - sy * l * 127; d[q + 3] = 250 - s[q + 1] * 0.16; }
+      device.queue.writeTexture({ texture: tex, origin: [0, 0, i] }, d, { bytesPerRow: n * 4 }, [n, n]); remip();
+    } };
 }
 // how the rest of the drawing code looks at them
 export const GRAINLOOK = /* wgsl */`

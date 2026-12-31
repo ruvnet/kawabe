@@ -1,0 +1,13 @@
+// Nine broadleaf trees grown by EZ-Tree (Daniel Greenheck, MIT: cast/ez-LICENSE.txt) and kept as what they are before they are meshes: every bough's line and thickness,
+// and where the leaves sit. js/flora.js builds them with its own leaves, so they bend in the wind and turn with the seasons. Run where `three` and EZ-Tree's src/lib are: node grow.mjs <out.js>
+import fs from 'fs'; globalThis.document ??= { createElementNS: () => ({}) };
+const { Tree } = await import(process.cwd() + '/lib/tree.js'), P = (n) => JSON.parse(fs.readFileSync(process.cwd() + `/lib/presets/${n}.json`));
+const WANT = { oak: [['oak_medium', 35729, 7.4], ['oak_large', 11744, 9.0], ['oak_medium', 9021, 6.6]], zelkova: [['ash_medium', 36330, 8.2], ['ash_large', 29919, 10.2], ['ash_medium', 5177, 7.4]], aspen: [['aspen_medium', 36330, 8.4], ['aspen_large', 12305, 10.0], ['aspen_small', 7031, 6.4]] };
+const out = {}, b64 = (a) => Buffer.from(a.buffer).toString('base64');
+for (const [name, L] of Object.entries(WANT)) out[name] = L.map(([preset, seed, tall]) => {
+  const t = new Tree(); t.options.copy ? t.options.copy(P(preset)) : t.loadFromJson(P(preset)); t.options.seed = seed; t.generate(); const S = t.skeleton; let top = 0; for (const b of S.branches) for (const s of b.sections) top = Math.max(top, s.origin.y); const k = tall / top, q = 2000;
+  const n = [], p = []; for (const b of S.branches) { if (b.sections[0].radius * k < 0.011) continue; n.push(b.sections.length); for (const s of b.sections) p.push(...[s.origin.x * k, s.origin.y * k, s.origin.z * k].map((v) => Math.round(v * q)), Math.round(s.radius * k * 10000)); }
+  let leaves = S.leaves; const most = 620, step = leaves.length / Math.min(most, leaves.length), l = []; for (let i = 0; i < leaves.length; i += step) { const f = leaves[Math.floor(i)], o = f.origin; const v = o.clone().set(0, 1, 0).applyEuler(f.orientation); l.push(...[o.x * k, o.y * k, o.z * k].map((x) => Math.round(x * q)), ...[v.x, v.y, v.z].map((x) => Math.round(x * 1000))); }
+  console.log(name, preset, 'boughs', n.length, 'points', p.length / 4, 'leaves', leaves.length, '->', l.length / 6, 'max', Math.max(...p.map(Math.abs))); return { n: b64(Uint8Array.from(n)), p: b64(Int16Array.from(p)), l: b64(Int16Array.from(l)) };
+});
+fs.writeFileSync(process.argv[2], '// Nine trees grown by EZ-Tree (Daniel Greenheck; MIT, see ez-LICENSE.txt), as boughs and leaf places: tools/ez/grow.mjs. p: x y z in 1/2000, thickness in 1/10000. l: place, then the way it points in 1/1000\nexport const EZ = ' + JSON.stringify(out) + ';\n'); console.log(fs.statSync(process.argv[2]).size >> 10, 'kB');

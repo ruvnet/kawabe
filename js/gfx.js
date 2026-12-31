@@ -321,6 +321,7 @@ fn soil(col: vec3f, w: vec3f, n0: vec3f, d: f32) -> Surf {                      
     m = mix(m, textureSampleLevel(splatTex, linSmp, (uv * 240.0 + 0.5) / 241.0, 0.0), known); let e = textureSampleLevel(wornTex, linSmp, uv, 0.0); let sl = (e.rg - 0.5) / 0.35 * known;
     n = normalize(n0 / max(n0.y, 0.25) + vec3f(-sl.x, 0.0, -sl.y)); hollow = mix(0.5, e.b, known); m.g = max(m.g, e.a * 0.92 * known);
   }
+  { let steep = 1.0 - smoothstep(0.66, 0.84, n0.y); m.g += m.a * steep * 0.7; m.a *= 1.0 - steep; }      // (leaves do not lie on a steep bank: laid from above they were drawn out into streaks)
   var k = 2; var t = m.r; var tile = 2.2; if (m.g > t) { k = 3; t = m.g; tile = 5.0; } if (m.b > t) { k = 4; t = m.b; tile = 1.9; } if (m.a > t) { k = 1; t = m.a; tile = 3.0; }
   let base = Surf(col, n, 0.9, 0.0, 1.0); let up = vec3f(0.0, 0.0, 1.0); let side = vec3f(1.0, 0.0, 0.0);
   var a = base; var b = base; let la = lodAt(d, 2.6);
@@ -1386,5 +1387,5 @@ export async function createRenderer(canvas, opts = {}) {
   const slips = []; stats.slips = 0; device.addEventListener?.('uncapturederror', e => { const m = e.error?.message || String(e), t = performance.now(); stats.slips++; console.error('WebGPU:', m); slips.push(t); while (slips.length && t - slips[0] > 4000) slips.shift(); if (slips.length >= 8) tell(m); });
   device.lost?.then((info) => { if (info.reason !== 'destroyed' && !(opts.onLost && opts.onLost())) tell('the graphics device was lost' + (info.message ? ': ' + info.message : '')); });
   for (const [name, mod] of [['scene', lit], ['shadow', sh], ['grass', grassMod], ['post', postMod], ...extra.map((m, i) => [['sky', 'clouds', 'combine', 'erosion'][i] || 'extra', m])]) mod.getCompilationInfo?.().then((ci) => { const er = ci.messages.filter(x => x.type === 'error'); if (er.length) tell(`${name} shader, line ${er[0].lineNum}: ${er[0].message}`); }).catch(() => {});
-  return { api, device, warm, mesh, skinned, object, frame, again, resize, fix, done, matsynth, fires: Fi, grass, setAO, setSurfaces, setGround, setMeadow, tufts, setWater, get leaves() { return Fl.ready; }, setLeaves, setFlora, disturb, emit, setPrints, stats, chip, lean: lean > 0, timed, info: adapter.info || {}, get size() { return [cw, ch]; }, get full() { return [ow, oh]; } };
+  return { api, device, warm, bark: (img) => grainsAll.lay('bark', img, 6.5), mesh, skinned, object, frame, again, resize, fix, done, matsynth, fires: Fi, grass, setAO, setSurfaces, setGround, setMeadow, tufts, setWater, get leaves() { return Fl.ready; }, setLeaves, setFlora, disturb, emit, setPrints, stats, chip, lean: lean > 0, timed, info: adapter.info || {}, get size() { return [cw, ch]; }, get full() { return [ow, oh]; } };
 }
