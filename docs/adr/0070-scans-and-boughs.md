@@ -1,6 +1,6 @@
 # 0070. Scanned ground, scanned bark, and trees grown elsewhere
 
-Five projects were suggested for surfaces, trees and light. Each was fetched and read.
+Four projects were suggested for surfaces, trees and natural things. Each was fetched and read.
 
 | Project | Licence | Used |
 |---|---|---|
