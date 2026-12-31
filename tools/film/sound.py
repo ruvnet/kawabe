@@ -25,7 +25,7 @@ for f,a in ((58.27,.6),(116.54,.34),(174.8,.12)):
 # what is heard of each place
 put(fl(load('film1/c1.mp4',1.2),'high',180),S+1.2,1.15,.4,1.2,.25); put(fl(load('film1/c2.mp4',.6,2.2),'high',300),S+5.05,.8,.4,.6,.2)
 put(fl(load('film1/c3.mp4',1.5,1.6),'high',300),S+11,.38,.3,.5,.3); put(fl(load('film1/c4.mp4',0,2.2),'high',90),LEAP,.60,.01,1.4,.25)
-put(fl(load('film2/d1.mp4'),'high',250),S2-.1,.45,.6,.6,.15); put(fl(load('film2/d2.mp4',.1),'high',70),SEA-.15,.60,.25,.45,.15); put(load('film2/d3.mp4'),DIVE,.55,.35,1.0,.3)
+put(fl(load('film2/d1.mp4'),'high',250),S2-.1,.45,.6,.6,.15); put(fl(load('film2/d2.mp4',.1),'high',70),SEA-.15,.60,.25,.45,.15); put(load('film2/d3.mp4',11/24),DIVE,.55,.35,1.0,.3)
 t=np.arange(int(SR*3))/SR; th=np.sin(2*np.pi*(42*t+1.2*(1-np.exp(-t/.06))))*np.exp(-t/.45); th=np.stack([th,th],1); put(th,HIT,.30,.003,1,.2); put(th,PEARL,.20,.02,1,.3)
 t=np.arange(int(SR*6))/SR; gl=np.zeros((len(t),2))                                                                       # the pearl: small bells of the song's own chord
 for k,(f,d) in enumerate(((622.25,0),(932.33,.07),(1174.66,.15),(1864.66,.24),(2489,.34))):
