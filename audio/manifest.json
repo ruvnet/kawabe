@@ -1,0 +1,8 @@
+{
+ "music": {
+  "country": { "src": "audio/country.mp3", "gain": 1.3, "loop": [0.25, 48.25] },
+  "night": { "src": "audio/night.mp3", "gain": 1.2, "loop": [0.25, 47.23] },
+  "fight": { "src": "audio/fight.mp3", "gain": 1.3, "loop": [0.25, 20.82], "quick": 0.25 }
+ },
+ "sfx": { "whistle": "audio/whistle.mp3" }
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Kawabe",
+  "version": "1.0.0",
+  "identifier": "io.ruv.kawabe",
+  "build": { "frontendDist": "../dist" },
+  "app": {
+    "withGlobalTauri": true,
+    "security": { "csp": null },
+    "windows": [{
+      "label": "main", "title": "Kawabe", "width": 1600, "height": 900, "minWidth": 960, "minHeight": 600, "maximized": true, "backgroundColor": "#121c18",
+      "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI --force_high_performance_gpu --autoplay-policy=no-user-gesture-required"
+    }]
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.ico", "icons/icon.png"] }
+}

@@ -1,0 +1,69 @@
+# Architecture decision records
+
+Why the engine is built as it is. Newest numbers are measured on a machine without a graphics chip: compare them with each other, not with a phone.
+
+- [0001. Raw WebGPU, no engine](0001-raw-webgpu.md)
+- [0002. Scanned surfaces, physically based light, parallax and displacement](0002-surfaces.md)
+- [0003. Erosion as noise, not simulation](0003-erosion.md)
+- [0004. Water: a solved current, FFT waves, a ripple field](0004-water-motion.md)
+- [0005. Refraction and reflection traced over the drawn scene](0005-water-face.md)
+- [0006. Soft shadows that harden at the foot, and are kept](0006-shadows.md)
+- [0007. Occlusion, bounced light, sky light and lanterns](0007-near-light.md)
+- [0008. Sky, clouds, mist, shafts, and the finish](0008-air-and-finish.md)
+- [0009. Particles that live on the GPU](0009-particles.md)
+- [0010. Draw less, draw it cheaper, and measure on the real device](0010-performance.md)
+- [0011. Trees grown by space colonisation, leaves on masked cards](0011-plants.md)
+- [0012. The cast: painted bodies, loaded when needed](0012-cast.md)
+- [0013. A real skeleton, and movement from a motion library](0013-skeleton.md)
+- [0014. Grass grown on the graphics card, and crowns that face the eye](0014-meadow.md)
+- [0015](0015-village-life.md) Village life: feelings, talk, property, law, and bodies that take up room
+- [0016](0016-monsters.md) The still things get bodies, and deaths
+- [0017](0017-animals.md) Animals with skeletons of their own
+- [0018](0018-rooms.md) Rooms behind the doors
+- [0019](0019-seasons-and-weather.md) Seasons and weather
+- [0020](0020-time-and-travel.md) One sun, and more than one way over the pass
+- [0021](0021-hands-and-wood.md) Hands, wood, and asking twice
+- [0022](0022-made-surfaces.md) Surfaces nobody painted, and cheaper light
+- [0023](0023-ginger.md) Sami and the Ginger Challenge
+- [0024](0024-looking-ahead.md) Looking where they are going
+- [0025](0025-fire.md) Fire
+- [0026](0026-horse.md) A horse that comes when whistled for
+- [0027](0027-armour.md) Armour that is worn, and what the fallen carry
+- [0028](0028-growth.md) Growth: experience, skills, duels, shades
+- [0029](0029-town-bell.md) The town bell
+- [0030](0030-horses.md) Horses of one's own
+- [0031](0031-air.md) The air, the eagle and the high places
+- [0032](0032-businesses.md) Businesses that can be entered, owned and run
+- [0033](0033-crowds-chases-leaps-and-rent.md) A village full of people, foes that follow, a leap, and what you own
+- [0034](0034-land-fire-and-learning.md) Choosing ground, opening ground, and fire
+- [0035](0035-looks-armour-loot-and-the-messenger.md) Your own look, armour worth winning, and a drawn messenger
+- [0036](0036-an-old-japan-interface.md) An interface from old Japan: ink, lacquer, a fan, paper and prints
+- [0037](0037-gokuen-shura.md) Gokuen Shura, the Last Mercy: a boss in the player's own words
+- [0038](0038-villagers-of-collection-02.md) The villagers are the player's six: Koharu, Suzu, Chiyo, Isamu, Ren and Gen
+- [0039](0039-six-who-remember-and-learn.md) Six who remember and learn: a past, a memory in RuVector, habits in ruv-FANN
+- [0040](0040-a-music-house-and-pulse.md) A music house, and Pulse Studio's instruments in the game: four instruments, nine pieces, a teacher whose ear is a network, and a bell a phone can say
+- [0041](0041-matsynth-snow-fire-and-rain.md) Matsynth's snow, fires that know the weather, and a rougher world: snow grown by Matsynth's own shader, a thawed ring round a fire, rain that puts fires out, split rocks, a hare with a skeleton, a waterfall that falls
+- [0042](0042-one-slip-at-a-time.md) One slip at a time: small news is shown one slip at a time, the rest wait out of sight, and a warning goes to the front
+- [0043](0043-a-hush-knot-that-lives.md) A hush-knot that lives: woven vines, thorns, roots and a heart that beats; it recoils when struck and slumps when broken
+- [0044](0044-the-loading-screen-on-a-wide-screen.md) The loading screen on a wide screen: prints whole and unstretched, five across on a desk, the title on a label of its own
+- [0045](0045-a-macs-graphics.md) A Mac's graphics: what the chip is, full settings for a Mac however small its pane, scene buffers that need no memory, deeper steps of picture size on a screen with small pixels, and one line in the console
+- [0046](0046-the-frame-clock-asks-the-chip.md) The frame clock asks the chip, and a Mac gets back what it gave up: the chip's own frame time guides the picture's size, a lost level and the steady thirty are tried again, and a note on the menu button says what the graphics are doing
+- [0047](0047-our-own-open-character-kit.md) Our own open character kit, and a builder in the game: Meta's open body (Apache 2.0) in the game's pose and joints, our own paint, eyes, hair, clothes and sculpting (MIT), shaped by sliders
+- [0048](0048-hair-from-strand-cards.md) Hair from strand cards, grown when it is needed: a shell and a few hundred ribbons of painted strands, fibre lighting, swinging ends; why not single strands
+- [0049](0049-windows-and-linux-graphics.md) Windows and Linux graphics: a second way in when a driver refuses, advice by system, a restart after a driver reset
+- [0050](0050-computer-screens-and-controllers.md) Computer screens and game controllers: full-window panels, Ultra to begin with, the standard controller layout
+- [0051](0051-character-portrait.md) A portrait: a selfie, a picture or a photograph of the character, kept on the device only
+- [0052](0052-strands-on-a-computer.md) Strands on a computer: thin strands grown along the hair cards, near the eye at Ultra
+- [0053](0053-plants-by-place-and-height.md) Plants by place and height: flowers, wheat fields, marshes, spruce and dwarf pine
+- [0054](0054-surer-feet.md) Surer feet: better collision, and villagers who learn from their own steps
+- [0055](0055-what-is-still-unknown.md) The map shows what is still unexplored, unwalked and undiscovered
+- [0056](0056-longer-presses-and-chains.md) Longer presses, chains and combinations
+- [0057](0057-what-the-keeper-never-said.md) A story under the tale: what the Keeper never said
+- [0058](0058-opening-film.md) The opening film: drawn by the game, watched as a recording
+- [0059](0059-endless-country.md) An endless country beyond the valley: built from a seed as you walk, with places to come upon, glowing water and a starry sky
+- [0060](0060-volumetric-clouds-fog-and-far-mountains.md) Clouds with a shape, fog that lies on the land, and mountains worth looking at
+- [0061](0061-a-fuller-country.md) A fuller country: kinds of land, their wildlife, plots to build on, towns and walled castles
+- [0062](0062-the-winter-record.md) Depth: lakes, great landmarks and a long story that runs through them
+- [0063](0063-the-shape-of-a-fight.md) The shape of a fight: balance, glints, turns and finishing strokes; and the line on the ground
+- [0064](0064-communities-and-softer-joins.md) Nine kinds of smaller community, and softer joins between lands
+- [0065](0065-choosing-what-to-hold.md) A ring of plaques for choosing arms and belongings

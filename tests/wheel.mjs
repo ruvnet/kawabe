@@ -1,0 +1,12 @@
+export default async (p, shot) => {
+  const T = process.env.TAG || ''; await p.waitForFunction(() => window.__q && window.__k, null, { timeout: 120000 });
+  await p.evaluate(async () => { const q = window.__q; await q.bodyReady; q.story.T.step = 's0'; q.spawnT = 1e9; q.story.skip?.(); q.U.dlg = null; window.__quality.choose(2, 1); document.querySelector('#dlg').hidden = true; document.body.classList.remove('talk'); const P = q.pack; Object.assign(P.bag, { katana: 1, tanto: 1, yari: 1, naginata: 1, kanabo: 1, yumi: 1, rice: 4, tea: 2, ward: 1, fish: 3, ginger: 2, comb: 1 }); P.grades.katana = 2; P.addArm({ base: 'katana', temper: 'frost', name: 'Second Frost', lore: 'It was left in the snow and never rusted.', from: 'x', grade: 1 }); q.H.weapon = 'yari'; q.H.hp = 4; });
+  await p.waitForTimeout(1500); const st = () => p.evaluate(() => JSON.stringify([window.__q.wheel.open, window.__q.wheel.open && window.__q.wheel.state().at, window.__q.H.weapon, window.__q.pack.count('rice'), window.__q.H.hp, window.__q.t.toFixed(2)]));
+  await p.keyboard.press('r'); await p.waitForTimeout(300); console.log('open', await st()); await shot(T + 'w-arms'); await p.waitForTimeout(500); console.log('waits', await st());
+  await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.waitForTimeout(200); await shot(T + 'w-sword'); console.log('sel', await p.evaluate(() => window.__q.wheel.sel()));
+  await p.keyboard.press('Enter'); console.log('took', await st());
+  await p.keyboard.press('r'); await p.keyboard.press('Tab'); await p.waitForTimeout(200); await shot(T + 'w-goods'); await p.keyboard.press('Enter'); await p.waitForTimeout(100); console.log('ate', await st()); await p.keyboard.press('Escape');
+  // by finger: slide from the middle of one plaque to another and let go
+  await p.evaluate(() => window.__q.press('wheel')); await p.waitForTimeout(200); const B = await p.evaluate(() => [...document.querySelectorAll('#wheel .wslot')].map((b) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight]; })); console.log('all on screen', B.every((b) => b[2]));
+  await p.mouse.move(B[0][0], B[0][1]); await p.mouse.down(); await p.mouse.move(B[1][0], B[1][1], { steps: 3 }); await p.mouse.move(B[5][0], B[5][1], { steps: 8 }); await p.mouse.up(); console.log('slid', await st());
+};

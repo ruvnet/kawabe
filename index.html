@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Kawabe — riverside hamlet builder</title>
+<meta name="claude:search" content="Kawabe is a browser 3D action-adventure and village builder set in a riverside Japanese hamlet. Walk on past the valley through endless country of many kinds to find towns, walled castles, villages, hot springs and hidden places, and claim land to build on. Fight spirits and ninjas or talk them into rest, ride, glide, grow into a samurai, and build a village that lives and trades through the seasons. It plays like a cozy adventure crossed with a life simulation.">
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/geo.js">
+<link rel="modulepreload" href="js/ground.js">
+<link rel="modulepreload" href="js/toon.js">
+<link rel="modulepreload" href="js/fan.js">
+<link rel="modulepreload" href="js/kanji.js">
+<link rel="modulepreload" href="js/shura.js">
+<link rel="modulepreload" href="js/folk.js">
+<link rel="modulepreload" href="js/music.js"><link rel="modulepreload" href="js/pulse.js"><link rel="modulepreload" href="js/songs.js">
+<link rel="modulepreload" href="js/pics.js">
+<link rel="modulepreload" href="js/wardrobe.js"><link rel="modulepreload" href="js/kit.js"><link rel="modulepreload" href="js/hair.js"><link rel="modulepreload" href="js/pad.js"><link rel="modulepreload" href="js/portrait.js">
+<link rel="modulepreload" href="js/blaze.js">
+<link rel="modulepreload" href="js/actions.js">
+<link rel="modulepreload" href="js/people-data.js">
+<link rel="modulepreload" href="js/people.js">
+<link rel="modulepreload" href="js/gfx.js"><link rel="modulepreload" href="js/chip.js"><link rel="modulepreload" href="js/atmos.js"><link rel="modulepreload" href="js/surfaces.js"><link rel="modulepreload" href="js/look.js"><link rel="modulepreload" href="js/water.js"><link rel="modulepreload" href="js/light.js"><link rel="modulepreload" href="js/particles.js"><link rel="modulepreload" href="js/koi.js"><link rel="modulepreload" href="js/flora.js"><link rel="modulepreload" href="js/bench.js">
+<link rel="modulepreload" href="js/brain.js">
+<link rel="modulepreload" href="js/agents.js">
+<link rel="modulepreload" href="js/society.js">
+<link rel="modulepreload" href="js/props.js">
+<link rel="modulepreload" href="js/anim.js">
+<link rel="modulepreload" href="js/items.js">
+<link rel="modulepreload" href="js/weapons.js">
+<link rel="modulepreload" href="js/map.js">
+<link rel="modulepreload" href="js/sound.js">
+<link rel="modulepreload" href="js/hud.js">
+<link rel="modulepreload" href="js/story.js">
+<link rel="modulepreload" href="js/talk.js">
+<link rel="modulepreload" href="js/missions.js">
+<link rel="modulepreload" href="js/lands.js">
+<link rel="modulepreload" href="js/sites.js">
+<link rel="modulepreload" href="js/sitekit.js">
+<link rel="modulepreload" href="js/fauna.js">
+<link rel="modulepreload" href="js/foes.js"><link rel="modulepreload" href="js/street.js"><link rel="modulepreload" href="js/animals.js"><link rel="modulepreload" href="js/rooms.js"><link rel="modulepreload" href="js/weather.js"><link rel="modulepreload" href="js/rain.js"><link rel="modulepreload" href="js/hazards.js"><link rel="modulepreload" href="js/armory.js"><link rel="modulepreload" href="js/wilds.js"><link rel="modulepreload" href="js/ginger.js"><link rel="modulepreload" href="js/steer.js"><link rel="modulepreload" href="js/flame.js"><link rel="modulepreload" href="js/horse.js"><link rel="modulepreload" href="js/heights.js"><link rel="modulepreload" href="js/wing.js"><link rel="modulepreload" href="js/tradekit.js"><link rel="modulepreload" href="js/tradehouse.js"><link rel="modulepreload" href="js/trades.js"><link rel="modulepreload" href="js/coats.js"><link rel="modulepreload" href="js/stable.js"><link rel="modulepreload" href="js/suits.js"><link rel="modulepreload" href="js/growth.js"><link rel="modulepreload" href="js/belfry.js"><link rel="modulepreload" href="js/gear.js"><link rel="modulepreload" href="js/duels.js"><link rel="modulepreload" href="js/matsynth.js"><link rel="modulepreload" href="js/grain.js"><link rel="modulepreload" href="js/again.js"><link rel="modulepreload" href="js/critter.js"><link rel="modulepreload" href="js/civic.js">
+<link rel="modulepreload" href="js/curios.js"><link rel="modulepreload" href="js/cast.js"><link rel="modulepreload" href="js/puppet.js"><link rel="modulepreload" href="js/meadow.js"><link rel="modulepreload" href="cast/hero.js"><link rel="modulepreload" href="cast/moves.js">
+<link rel="modulepreload" href="js/quest.js">
+<link rel="modulepreload" href="js/minds.js">
+<link rel="modulepreload" href="js/showcase.js">
+<link rel="modulepreload" href="js/loading.js">
+<link rel="modulepreload" href="vendor/darwin/numeric-mutator.js">
+<link rel="modulepreload" href="vendor/darwin/pareto.js">
+<link rel="modulepreload" href="vendor/ruvector_wasm.js">
+<link rel="modulepreload" href="vendor/rvlite.js">
+<style>
+  :root {
+    /* text first: these four are fixed before any glass is tuned */
+    --ink: #fbf9f1; --ink-2: #dfe3d6; --ink-off: #a3aa9c; --accent: #ffd98a; --ok: #b4ecae; --bad: #ffb3aa;
+    /* tinted backing that stays legible with backdrop sampling disabled */
+    --tint: rgba(20, 28, 25, .74); --tint-2: rgba(255, 255, 255, .09); --edge: rgba(255, 255, 255, .26);
+    --r: 16px; --focus: #ffe9a8;
+    font: 14px/1.35 ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #bcd4cb; color: var(--ink); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+
+  /* soft lens falloff over the scene, under the HUD */
+  #vig { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 52%, rgba(14, 22, 30, .34) 100%); }
+  /* empty overlay space lets the world receive pointer input */
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #hud > *, #marks > * { pointer-events: auto; }
+  #marks { pointer-events: none; position: absolute; inset: 0; }
+
+  .glass { position: absolute; isolation: isolate; color: var(--ink); background: var(--tint); border-radius: var(--r);
+    box-shadow: inset 0 1px 0 var(--edge), inset 0 0 0 1px rgba(255, 255, 255, .07), 0 10px 28px rgba(8, 16, 12, .28); }
+  .glass::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+    -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); }
+  @media (prefers-reduced-transparency: reduce) { .glass { background: rgba(20, 28, 25, .97); } .glass::before { display: none; } }
+
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  button:focus-visible, input:focus-visible, .mark:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+  svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .num { font-variant-numeric: tabular-nums; font-weight: 650; }
+
+  #res { top: 10px; left: 10px; display: flex; gap: 12px; padding: 9px 14px; border-radius: 999px; }
+  #res span { display: flex; align-items: center; gap: 5px; }
+  #res .lack { color: var(--bad); }
+  #goal { top: 58px; left: 10px; padding: 7px 12px; border-radius: 999px; font-size: 12.5px; display: flex; gap: 7px; align-items: center; max-width: calc(100vw - 20px); }
+  #goal svg { width: 15px; height: 15px; color: var(--accent); }
+  #clock { top: 10px; right: 10px; display: flex; align-items: center; gap: 2px; padding: 4px 6px 4px 12px; border-radius: 999px; }
+  #clock .when { display: flex; flex-direction: column; line-height: 1.1; margin-right: 6px; }
+  #clock .when small { font-size: 9.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--ink-2); }
+  .ib { width: 38px; height: 40px; border-radius: 50%; display: grid; place-items: center; position: relative; }
+  .ib:hover { background: var(--tint-2); }
+  .ib[aria-pressed="true"] { background: rgba(255, 217, 138, .2); color: var(--accent); }
+  .ib b { position: absolute; right: 2px; bottom: 3px; font-size: 9px; }
+
+  #tools { left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 2px; padding: 6px; border-radius: 22px; max-width: calc(100vw - 12px); overflow-x: auto; scrollbar-width: none; }
+  #tools button { flex: none; }
+  #tools [hidden], #res [hidden] { display: none; }
+  .kin { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; font-size: 12px; color: var(--ink-2); }
+  .kin b { min-width: 86px; font-weight: 600; color: var(--ink-2); }
+  .kin i { font-style: normal; opacity: .7; }
+  #ledger .note { margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: var(--ink-2); }
+  #tools button { width: 56px; height: 56px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10.5px; color: var(--ink-2); }
+  #tools button svg { width: 23px; height: 23px; color: var(--ink); }
+  #tools button:hover { background: var(--tint-2); }
+  #tools button[aria-pressed="true"] { background: rgba(255, 217, 138, .22); color: var(--accent); box-shadow: inset 0 0 0 1.5px rgba(255, 217, 138, .6); }
+  #tools button[aria-pressed="true"] svg { color: var(--accent); }
+  @media (max-width: 380px) { #tools button { width: 50px; } }
+  /* phones: the clock pill drops to its own row so nothing overlaps */
+  @media (max-width: 520px) { #clock { top: 58px; } #goal { top: 112px; } #toast { top: 158px !important; } #ledger { top: 110px; max-height: calc(100vh - 200px); } }
+
+  #insp { top: 0; left: 0; width: min(292px, calc(100vw - 16px)); padding: 13px 14px 12px; will-change: transform; }
+  #insp[hidden], #ledger[hidden] { display: none; }
+  #insp h2 { margin: 0; font-size: 15.5px; font-weight: 700; letter-spacing: .01em; }
+  #insp .sub { color: var(--ink-2); font-size: 12px; margin-top: 1px; }
+  #insp .line { display: flex; gap: 7px; align-items: flex-start; font-size: 12.5px; margin-top: 7px; color: var(--ink-2); }
+  #insp .line svg { width: 15px; height: 15px; margin-top: 1px; }
+  #insp .line.ok { color: var(--ok); } #insp .line.bad { color: var(--bad); }
+  .cost { display: flex; gap: 10px; margin-top: 8px; font-size: 12.5px; }
+  .cost span { display: flex; gap: 4px; align-items: center; } .cost svg { width: 15px; height: 15px; } .cost .lack { color: var(--bad); }
+  .up { margin-top: 10px; padding: 9px 10px; border-radius: 12px; background: var(--tint-2); }
+  .up .tiers { display: flex; align-items: center; gap: 6px; font-weight: 650; font-size: 13px; }
+  .up .tiers i { font-style: normal; color: var(--ink-2); font-weight: 500; }
+  .up p { margin: 4px 0 0; font-size: 12px; color: var(--ink-2); }
+  .row { display: flex; gap: 8px; margin-top: 11px; }
+  .btn { flex: 1; min-height: 44px; border-radius: 12px; background: var(--tint-2); font-weight: 650; font-size: 13.5px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
+  .btn:hover { background: rgba(255, 255, 255, .16); }
+  .btn.pri { background: #f3d489; color: #2a2412; box-shadow: none; } .btn.pri:hover { background: #ffe3a1; }
+  .btn.sm { flex: none; width: 44px; padding: 0; }
+  .btn:disabled { color: var(--ink-off); background: rgba(255, 255, 255, .05); cursor: not-allowed; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+  .clockrow { margin-top: 9px; }
+  .clockrow label { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-2); }
+  .clockrow label b { color: var(--ink); font-weight: 650; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: none; margin: 2px 0 0; touch-action: none; }
+  input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--p, 0%), rgba(255, 255, 255, .22) var(--p, 0%)); }
+  input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .22); }
+  input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
+  input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #fff; }
+
+  .mark { position: absolute; top: 0; left: 0; padding: 5px 10px 5px 7px; border-radius: 999px; font-size: 12px; font-weight: 650; display: flex; gap: 4px; align-items: center; will-change: transform; white-space: nowrap; }
+  .mark b { display: grid; place-items: center; min-width: 19px; height: 19px; border-radius: 10px; background: rgba(255, 255, 255, .2); font-size: 11.5px; } .mark.best { background: rgba(243, 212, 137, .95); color: #2a2412; } .mark.best b { background: rgba(0, 0, 0, .16); }
+  #insp .spots { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 5px; } #insp .spots button { width: 100%; display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; text-align: left; padding: 7px 9px; min-height: 44px; border-radius: 11px; background: rgba(255, 255, 255, .07); color: var(--ink); font-size: 12.5px; line-height: 1.32; } #insp .spots button.on { background: rgba(243, 212, 137, .2); box-shadow: inset 0 0 0 1.5px rgba(243, 212, 137, .6); } #insp .spots span { color: var(--ink-2); } #insp .spots span b { display: block; color: var(--ink); font-size: 13px; } #insp .spots em { font-style: normal; font-weight: 650; color: var(--accent); } #insp .said { margin: 7px 0 0; font-size: 13px; line-height: 1.42; } #insp .said i { color: var(--ink-2); font-size: 12px; }
+  .mark svg { width: 14px; height: 14px; color: var(--accent); fill: var(--accent); }
+  .mark::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 14px; background: rgba(255, 255, 255, .85); transform: translateX(-50%); border-radius: 1px; }
+
+  #ledger { background: rgba(20, 28, 25, .94); z-index: 3; top: 60px; right: 10px; width: min(340px, calc(100vw - 20px)); max-height: calc(100vh - 150px); overflow: auto; padding: 14px; -webkit-user-select: text; user-select: text; }
+  #ledger h2 { margin: 0 0 8px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+  #ledger h3 { margin: 12px 0 4px; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+  #ledger dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 12.5px; }
+  #ledger dt { color: var(--ink-2); } #ledger dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  #ledger .warn { color: var(--bad); font-size: 12px; margin-top: 6px; }
+  #chron { font-size: 12px; color: var(--ink-2); display: grid; gap: 3px; } #chron b { color: var(--accent); margin-right: 6px; }
+  .traits { display: grid; gap: 4px; }
+  .trait { display: grid; grid-template-columns: 82px 1fr 74px; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); }
+  .trait i { position: relative; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .16); }
+  .trait u { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--accent); }
+  .trait s { position: absolute; top: -3px; width: 2px; height: 12px; background: var(--ink); border-radius: 1px; }
+  .trait b { color: var(--ink); text-align: right; font-size: 12px; } .trait em { font-style: normal; font-weight: 500; color: var(--ink-2); }
+  .trait.need { grid-template-columns: 82px 1fr; }
+  .who { padding: 2px 8px; margin: 1px 2px 1px 0; border-radius: 999px; background: var(--tint-2); font-size: 12px; min-height: 26px; color: var(--ink); }
+  .who:hover { background: rgba(255, 255, 255, .18); }
+  .sparks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+  .spark { margin: 0; } .spark figcaption { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-2); } .spark figcaption b { color: var(--ink); }
+  .spark svg { width: 100%; height: 30px; display: block; overflow: visible; } .spark polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; } .spark circle { fill: var(--accent); stroke: #1a231f; stroke-width: 2; }
+  #cy { width: 100%; min-height: 44px; border-radius: 10px; border: 0; padding: 8px 10px; background: rgba(0, 0, 0, .32); color: var(--ink); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); resize: vertical; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 7px 0; }
+  .chips button { padding: 6px 10px; min-height: 32px; border-radius: 999px; background: var(--tint-2); font-size: 11.5px; }
+  #cyout { font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(0, 0, 0, .28); border-radius: 10px; padding: 8px 10px; white-space: pre-wrap; word-break: break-word; max-height: 150px; overflow: auto; color: var(--ink-2); }
+
+  #toast { position: absolute; z-index: 6; left: 12px; right: 12px; top: 104px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none !important; }
+  .slip { position: relative !important; width: fit-content; max-width: min(420px, calc(100vw - 24px)); padding: 8px 14px; border-radius: 16px; font-size: 13px; line-height: 1.35; text-align: center; opacity: 0; transform: translateY(-6px); transition: opacity .22s, transform .22s; } .slip.on { opacity: 1; transform: none; } .slip.warn { color: #ffd9a8; }
+  .slip[hidden] { display: none !important; } .slip[data-more]:not([data-more=""])::after { content: attr(data-more); margin-left: 9px; font-size: 11px; letter-spacing: .03em; color: var(--gold, #d9b45c); opacity: .9; white-space: nowrap; }      /* one slip at a time: the rest wait hidden, and the count of them rides on the one that is up */
+  /* the loading card (js/loading.js, docs/adr/0036): a woodblock print of the place being made ready, its name in the night sky above, three prints side by side where the screen has room.
+     Everything that moves here moves by transform or opacity alone, so it keeps moving while the page is busy building. */
+  #boot { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; text-align: center; color: #fbf1dc; overflow: hidden; background: #0f131b; transition: opacity .5s ease; visibility: visible;
+    font-family: "Kawabe Serif", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --leaf: #f4b9c6; }
+  #boot.gone { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .6s ease, visibility 0s linear .6s; }
+  #boot.gone * { animation-play-state: paused !important; }
+  #boot .prints { position: absolute; inset: 0; display: flex; justify-content: center; align-items: flex-start; gap: 4px; animation: bt-settle 1.2s ease-out both; }
+  #boot .pr { flex: none; height: 100%; aspect-ratio: 496 / 1008; background: #141a26 center top / cover no-repeat; } #boot .pr.l, #boot .pr.r { filter: brightness(.6) saturate(.85); }
+  #boot .pr.c { background-image: var(--pc, none); } #boot .pr.l { background-image: var(--pl, none); } #boot .pr.r { background-image: var(--pr, none); } #boot .pr.l2 { background-image: var(--pl2, none); } #boot .pr.r2 { background-image: var(--pr2, none); } #boot .pr.l2, #boot .pr.r2 { display: none; filter: brightness(.40) saturate(.75); }      /* (fetched and set by js/bootname.js: a print named here by its file would be refused) */
+  #boot.pr-bamboo { --leaf: #cfdc9c; } #boot.pr-maple { --leaf: #e8583c; } #boot.pr-gold { --leaf: #f2cb4e; } #boot.pr-frost { --leaf: #f6f9ff; }
+  @media (max-aspect-ratio: 62/100) { #boot .pr.l, #boot .pr.r { display: none; } #boot .pr.c { width: 100%; aspect-ratio: auto; } }
+  /* A wide screen (a desk, a phone on its side): the prints stay whole and as tall as the screen, and two more hang beyond the three, darker, running off the edges. They used to be stretched to a third of the width each, which blew them up and cut their feet off. */
+  @media (min-aspect-ratio: 148/100) { #boot .pr.l2, #boot .pr.r2 { display: block; } }
+  @media (min-aspect-ratio: 247/100) { #boot .pr { height: auto; width: calc((100% - 16px) / 5); } }      /* wider than five prints: then they grow a little to fill it */
+  /* wherever more than one print shows, the title and the bar stand on a label of their own, as a print's title does: they used to lie straight on the picture, and could not be read where it was pale */
+  @media (min-aspect-ratio: 62/100) { #bootcard { padding: 11px 20px 10px; box-sizing: content-box; border-radius: 4px; background: rgba(10, 13, 20, .88); box-shadow: 0 0 0 1px rgba(238, 193, 111, .30), 0 10px 34px rgba(0, 0, 0, .4); } #boottip { padding: 9px 14px; border-radius: 4px; background: rgba(10, 13, 20, .80); min-height: 0; } }
+  @media (min-width: 1100px) and (min-height: 700px) { #bootcard { width: 420px; margin-top: 3.2vh; padding: 16px 26px 14px; } #bootname { font-size: 58px; } #bootkick { font-size: 13px; } #bootjp { font-size: 22px; margin-bottom: 14px; } #boot .line, #boottip { font-size: 16px; } #boottip { max-width: 480px; padding: 10px 16px; } }
+  #boot::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 36%; pointer-events: none; background: linear-gradient(rgba(12, 15, 22, .9), rgba(12, 15, 22, .6) 50%, rgba(12, 15, 22, 0)); }
+  #boot::after { content: ""; position: absolute; inset: auto 0 0 0; height: 24%; pointer-events: none; background: linear-gradient(rgba(12, 15, 22, 0), rgba(12, 15, 22, .78)); }
+  #boot .pt { position: absolute; z-index: 1; top: -5%; left: var(--x); width: 9px; height: 6px; border-radius: 70% 30% 70% 30%; background: var(--leaf); opacity: .85; animation: bt-fall var(--t) linear var(--d) infinite; }
+  @keyframes bt-settle { from { opacity: 0; transform: scale(1.05); } } @keyframes bt-rise { from { opacity: 0; transform: translate3d(0, 12px, 0); } }
+  #bootcard { position: relative; z-index: 2; width: min(360px, 88vw); margin-top: max(4.5vh, calc(14px + env(safe-area-inset-top, 0px))); text-shadow: 0 1px 10px rgba(8, 10, 16, .95), 0 0 2px rgba(8, 10, 16, .8); animation: bt-rise .7s cubic-bezier(.2, .8, .2, 1) both; }
+  #bootkick { display: block; letter-spacing: .32em; text-indent: .32em; text-transform: uppercase; color: #eec16f; font-size: 12px; font-weight: 600; min-height: 1.3em; }
+  #bootname { font-size: clamp(34px, 10.5vw, 50px); margin: 1px 0 0; letter-spacing: .02em; font-weight: 600; line-height: 1.08; }
+  #bootjp { display: block; min-height: 1.3em; margin: 3px 0 12px; color: #eec16f; font: 600 19px/1.3 "Kawabe Mincho", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif; letter-spacing: .34em; text-indent: .34em; }
+  #bootbar { height: 5px; border-radius: 99px; background: rgba(255, 240, 214, .16); overflow: hidden; box-shadow: 0 0 0 1px rgba(238, 193, 111, .36); }
+  #bootbar i { display: block; position: relative; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #c9973f, #f6dc9c); transform: translate3d(calc(var(--p, .03) * 100% - 100%), 0, 0); transition: transform var(--pt, .5s) cubic-bezier(.25, .6, .3, 1); overflow: hidden; animation: bt-creep 7s ease-out both; }
+  #boot.live #bootbar i { animation: none; }
+  @keyframes bt-fall { to { transform: translate3d(24vw, 112vh, 0) rotate(560deg); } }
+  @keyframes bt-creep { from { transform: translate3d(-99%, 0, 0); } to { transform: translate3d(-95%, 0, 0); } }      /* before any script has run: the page's own files are still arriving */
+  #bootbar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, .7) 50%, rgba(255, 255, 255, 0) 70%); transform: translate3d(-100%, 0, 0); animation: bt-sheen 1.5s linear infinite; }
+  @keyframes bt-sheen { to { transform: translate3d(100%, 0, 0); } }
+  #boot.wait #bootbar i, #boot.wait.live #bootbar i { width: 38%; transform: none; transition: none; animation: bt-slide 1.15s ease-in-out infinite alternate; } #boot.wait #bootpct { visibility: hidden; }
+  @keyframes bt-slide { from { transform: translate3d(-20%, 0, 0); } to { transform: translate3d(183%, 0, 0); } }
+  #boot .line { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 8px; color: #e9dcc0; text-align: left; min-height: 1.4em; font-size: 14.5px; }
+  #bootmsg { margin: 0; } #bootmsg small { display: block; margin-top: 6px; color: #b9ad94; } #bootpct { color: #eec16f; flex: none; font-variant-numeric: lining-nums tabular-nums; }
+  #boottip { position: relative; z-index: 2; display: flex; gap: 9px; align-items: flex-start; text-align: left; margin: auto 18px calc(22px + env(safe-area-inset-bottom, 0px)); max-width: 430px; color: #fbf1dc; font-size: 14.5px; line-height: 1.36; min-height: 3.3em; text-shadow: 0 1px 8px rgba(8, 10, 16, .95), 0 0 2px rgba(8, 10, 16, .9); animation: bt-rise .9s .2s cubic-bezier(.2, .8, .2, 1) both; }
+  #boottip svg { color: #eec16f; margin-top: 1px; flex: none; } #boottip span { transition: opacity .26s ease; } #boottip span.out { opacity: 0; }
+  #bootgo { width: 100%; margin: 12px 0 6px; min-height: 46px; border: 0; border-radius: 8px; background: #a6321b; color: #fff0d6; font: inherit; font-weight: 600; font-size: 16px; cursor: pointer; box-shadow: 0 0 0 1.5px #eec16f; } #bootgo[hidden] { display: none; }
+  #boot.fail #bootbar, #boot.fail #boottip, #boot.fail #bootpct { display: none; } #boot.fail .line { display: block; text-align: center; } #boot.fail #bootcard { margin-top: 24vh; padding: 16px; border-radius: 8px; background: rgba(12, 15, 22, .88); box-shadow: 0 0 0 1px rgba(238, 193, 111, .4); }
+  @media (max-height: 520px) { #boottip { display: none; } #bootname { font-size: 30px; } #bootjp { margin-bottom: 6px; } }
+  /* ---- the adventure: vitals, objective, map, stick and buttons, dialogue, panels ---- */
+  body.adv #res, body.adv #goal, body.adv #clock, body.adv #tools, body.adv #marks, body.adv #insp { display: none !important; }
+  body.build #adv { display: none; }
+  #adv { position: absolute; inset: 0; pointer-events: none !important; }
+  #adv > * { pointer-events: auto; }
+  #vit { top: 10px; left: 10px; display: flex; gap: 10px; align-items: center; padding: 6px 12px 6px 9px; border-radius: 999px; pointer-events: none !important; }
+  #hp { display: flex; flex-wrap: wrap; max-width: 216px; }
+  .bl { position: relative; width: 21px; height: 21px; flex: none; }
+  .bl svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke-width: 1.1; stroke-linejoin: round; }
+  .bl svg:first-child { fill: rgba(255, 255, 255, .14); stroke: rgba(255, 255, 255, .55); }
+  .bl svg:last-child { fill: #ffb1c8; stroke: #fff0f4; }
+  .bl.half svg:last-child { clip-path: inset(0 50% 0 0); }
+  .bl.empty svg:last-child { display: none; }
+  #help table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.35; } #help th { text-align: left; color: var(--accent); font-size: 11px; padding: 4px 6px 4px 0; } #help td { padding: 6px 6px 6px 0; border-top: 1px solid rgba(255, 255, 255, .1); vertical-align: top; } #help h3 { margin: 16px 0 4px; } #help ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; } #help li { margin: 6px 0; }
+  #sky { top: 110px; right: 62px; display: flex; gap: 5px; align-items: center; padding: 5px 11px 5px 8px; border-radius: 999px; font-size: 12px; pointer-events: none !important; } #sky svg { width: 16px; height: 16px; color: var(--accent); } #sky b { font-weight: 600; } #sky.cold { color: #bfe3ff; }
+  #mon { display: flex; gap: 4px; align-items: center; color: var(--accent); } #mon svg { width: 17px; height: 17px; }
+  #obj { top: 52px; left: 10px; padding: 7px 12px; border-radius: 14px; font-size: 12.5px; line-height: 1.3; display: flex; gap: 7px; align-items: flex-start; max-width: min(310px, calc(100vw - 122px)); pointer-events: none !important; }
+  #obj[hidden] { display: none; } #obj svg { width: 15px; height: 15px; color: var(--accent); margin-top: 1px; } #objd { color: var(--accent); white-space: nowrap; margin-left: 2px; }
+  #mapbox { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none !important; }
+  #mapbox > * { pointer-events: auto; }
+  #mini { width: 92px; height: 92px; border-radius: 16px; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .3), 0 8px 20px rgba(8, 16, 12, .3); background: var(--tint); cursor: pointer; }
+  #b-menu { position: relative; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; }
+  /* what the graphics are doing, for a mouse resting on the menu button (a screen that is touched never shows it) */
+  #gfxtip { position: absolute; right: 0; top: calc(100% + 6px); z-index: 6; padding: 5px 10px; border-radius: 9px; background: rgba(10, 13, 20, .9); border: 1px solid rgba(214, 178, 94, .45); color: #efe6cf; font: 500 12.5px/1.35 system-ui, sans-serif; white-space: pre-wrap; width: max-content; max-width: min(calc(100vw - 28px), 620px); text-align: right; opacity: 0; pointer-events: none; transition: opacity .15s; }
+  @media (hover: hover) and (pointer: fine) { #b-menu:hover + #gfxtip, #b-menu:focus-visible + #gfxtip { opacity: 1; } }
+  #says { position: absolute; inset: 0; overflow: hidden; pointer-events: none !important; }
+  #says div { position: absolute; left: 0; top: 0; max-width: 178px; padding: 5px 9px 6px; border-radius: 11px; background: rgba(251, 248, 238, .94); color: #2a2b26; font-size: 12.5px; line-height: 1.3; text-align: center; box-shadow: 0 2px 8px rgba(10, 16, 14, .28); }
+  #says div[hidden] { display: none; } #says b { display: block; font-size: 10.5px; font-weight: 600; color: #6b5a33; } #says span { display: block; }
+  #wanted { top: 104px; left: 10px; padding: 5px 11px 6px; font-size: 12.5px; color: #ffc3b4; pointer-events: none !important; } #wanted[hidden] { display: none; }
+  #bossbar { top: 104px; left: 50%; transform: translateX(-50%); width: min(400px, calc(100vw - 24px)); padding: 6px 12px 9px; text-align: center; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; pointer-events: none !important; }
+  #bossbar[hidden] { display: none; } #bossbar i { display: block; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .16); margin-top: 5px; overflow: hidden; } #bossbar u { display: block; height: 100%; background: #d9a8ff; transition: width .2s; }
+  #card { position: absolute; left: 0; right: 0; top: 24%; padding: 26px 18px !important; background: radial-gradient(ellipse 46% 50% at 50% 50%, rgba(12, 18, 16, .62), rgba(12, 18, 16, 0) 100%); text-align: center; opacity: 0; transition: opacity .7s; pointer-events: none !important; text-shadow: 0 2px 16px rgba(0, 0, 0, .65), 0 0 2px rgba(0, 0, 0, .5); padding: 0 18px; }
+  #card.on { opacity: 1; } #card small { letter-spacing: .32em; text-transform: uppercase; color: var(--accent); font-size: 11.5px; font-weight: 700; }
+  #card h2 { font-size: clamp(28px, 8vw, 46px); margin: 4px 0 2px; letter-spacing: .03em; font-weight: 700; } #card p { color: var(--ink); margin: 4px auto 0; max-width: 32ch; font-size: 15px; }
+  #arrow { position: absolute; left: 0; top: 0; width: 32px; height: 32px; margin: -16px 0 0 -16px; pointer-events: none !important; will-change: transform; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .55)); }
+  #arrow svg { width: 100%; height: 100%; fill: var(--accent); stroke: #3a2c08; stroke-width: 1.3; stroke-linejoin: round; }
+  #joy { position: absolute; left: 0; top: 0; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; background: rgba(20, 28, 25, .26); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .38); opacity: 0; transition: opacity .15s; pointer-events: none !important; }
+  #joy.on { opacity: 1; } #joy.rest { opacity: .38; }
+  #joy i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgba(255, 255, 255, .78); box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+  #look .ktabs { display: flex; gap: 5px; padding: 8px 0 9px; position: sticky; top: 0; z-index: 2; background: #efe2c6; box-shadow: 0 6px 8px -6px rgba(60, 40, 10, .35); } #look .ktabs .btn { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0 2px; font-size: 13.5px; } #look .opt.sl { display: grid; grid-template-columns: minmax(96px, 34%) 1fr; align-items: center; gap: 10px; padding: 5px 0; } #look .opt.sl > b { margin: 0; } #look input[type=range] { width: 100%; min-height: 34px; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; accent-color: #b3402e; touch-action: pan-y; } #look .dim { margin: 6px 0 0; font-size: 13px; opacity: .8; }
+  #look { overflow: hidden; display: flex; flex-direction: column; } #look[hidden] { display: none; } #look h2 { display: flex; align-items: center; gap: 8px; } #look h2 > .ib { margin-left: 0; } #look .turns { margin-left: auto; display: flex; gap: 8px; } #look .rows { overflow-y: auto; flex: 1; -webkit-overflow-scrolling: touch; } #look .opt { padding: 9px 0; border-top: 1px solid rgba(255, 255, 255, .12); } #look .opt > b { display: block; font-size: 13px; margin-bottom: 6px; } #look .picks { display: flex; flex-wrap: wrap; gap: 7px; }
+  #look .sw { width: 38px; height: 38px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .35); } #look .sw[aria-pressed=true] { box-shadow: 0 0 0 3px var(--accent), inset 0 0 0 2px rgba(0, 0, 0, .3); } #look .picks .btn { flex: 0 1 auto; min-height: 38px; padding: 0 12px; font-size: 13px; } #look .btn[aria-pressed=true] { background: rgba(243, 212, 137, .92); color: #2a2412; } #look input { width: 100%; height: 42px; border-radius: 11px; padding: 0 12px; font-size: 16px; color: var(--ink); background: rgba(255, 255, 255, .1); border: 1.5px solid rgba(255, 255, 255, .22); }
+  @media (max-width: 719px) { #look { top: auto; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); height: 54vh; } } @media (min-width: 720px) { #look { left: auto; right: 18px; transform: translateY(-50%); } } body.looking :is(#touch, #joy, #mini, .pb, #sky, #obj) { visibility: hidden; }
+  #shops { overflow-y: auto; } #shops h2 { display: flex; align-items: center; gap: 8px; } #shops h2 .ib { margin-left: auto; } #shops .purse { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--accent); } #shops .purse .i { width: 16px; height: 16px; } #shops .lead { margin: 2px 0 10px; color: var(--ink-2); font-size: 13.5px; line-height: 1.4; }
+  #shoplist { list-style: none; margin: 0; padding: 0; } #shoplist li { display: grid; grid-template-columns: 26px 1fr auto; gap: 4px 10px; align-items: start; padding: 11px 0; border-top: 1px solid rgba(255, 255, 255, .12); } #shoplist li > .i { width: 24px; height: 24px; margin-top: 1px; color: var(--ink-2); } #shoplist li.mine > .i, #shoplist li.mine b { color: var(--accent); } #shoplist p { margin: 2px 0 0; font-size: 13px; line-height: 1.38; } #shoplist .dim { color: var(--ink-2); }
+  #shoplist .acts { display: flex; flex-direction: column; gap: 6px; } #shoplist .acts .btn { flex-direction: column; gap: 0; min-width: 92px; min-height: 40px; line-height: 1.2; font-size: 12.5px; } #shoplist .mb { display: flex; align-items: center; gap: 7px; margin-top: 4px; } #shoplist .mb small { width: 44px; font-size: 11px; color: var(--ink-2); } #shoplist .mb i { flex: 1; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .16); overflow: hidden; } #shoplist .mb u { display: block; height: 100%; background: var(--accent); }
+  body.talk #pad, body.talk #joy { display: none; }
+  #dlg { left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: min(580px, calc(100vw - 20px)); padding: 13px 16px 18px; min-height: 104px; font-size: 15.5px; line-height: 1.45; cursor: pointer; background: rgba(20, 28, 25, .88); }
+  #dlg[hidden] { display: none; } #dwho { display: block; color: var(--accent); font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 3px; } #dtxt { margin: 0; min-height: 2.9em; }
+  #dnext { position: absolute; right: 16px; bottom: 6px; font-style: normal; color: var(--accent); animation: bob 1s ease-in-out infinite; } @keyframes bob { 50% { transform: translateY(3px); } }
+  #dopt { display: grid; gap: 7px; margin-top: 10px; } #dopt:empty { display: none; } #dopt .btn { flex: none; justify-content: flex-start; text-align: left; font-size: 13.5px; }
+  /* a spoken conversation: the reply fills in, then suggestions, a line of your own, and a way out */
+  #dlg.chat { cursor: default; } #dtxt.wait { color: var(--ink-off); animation: breathe 1.3s ease-in-out infinite; } @keyframes breathe { 50% { opacity: .45; } }
+  #dopt .chips { display: flex; flex-wrap: wrap; gap: 6px; } #dopt .chips .btn { min-height: 40px; border-radius: 20px; padding: 0 14px; font-weight: 600; }
+  #dopt .sayrow { display: flex; gap: 6px; margin: 0; } #dopt .sayrow .btn { justify-content: center; padding: 0 16px; }
+  #dopt input { flex: 1; min-width: 0; min-height: 44px; border: 0; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 16px; color: var(--ink); background: rgba(0, 0, 0, .32); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); -webkit-user-select: text; user-select: text; }
+  #dopt input::placeholder { color: var(--ink-off); }
+  .tale { font-style: italic; line-height: 1.5; margin-bottom: 8px !important; color: var(--ink) !important; } .tale[hidden] { display: none; } #jbody .btn { width: 100%; margin-top: 6px; } #jbody .btn[hidden] { display: none; }
+  .panel { z-index: 4; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 36px); overflow: auto; padding: 14px; background: rgba(20, 28, 25, .95); }
+  .panel[hidden] { display: none; } .panel h2 { margin: 0 0 10px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+  .panel h3 { margin: 12px 0 4px; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); } .panel p { margin: 0; font-size: 13px; color: var(--ink-2); }
+  .mlist { display: grid; gap: 6px; } .mlist button { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 12px; border-radius: 12px; background: var(--tint-2); font-weight: 600; text-align: left; font-size: 14px; }
+  .mlist button[hidden] { display: none; } .mlist button b { margin-left: auto; color: var(--accent); font-weight: 600; font-size: 12px; text-align: right; } .mlist button:disabled { color: var(--ink-off); cursor: default; } .mlist button:disabled b { color: var(--ink-off); }
+  .keys { font-size: 11.5px !important; margin-top: 10px !important; line-height: 1.5; }
+  #bigmap { width: 100%; aspect-ratio: 1; border-radius: 12px; display: block; touch-action: none; cursor: grab; }
+  #journal { width: min(372px, calc(100vw - 16px)); }
+  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; padding: 4px; border-radius: 13px; background: rgba(255, 255, 255, .07); margin-bottom: 10px; }
+  .tabs button { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 46px; flex-direction: column; gap: 2px; border-radius: 10px; font-weight: 650; font-size: 12px; color: var(--ink-2); } .tabs button svg { width: 16px; height: 16px; flex: none; }
+  .tabs button[aria-selected=true] { background: rgba(243, 212, 137, .94); color: #2a2412; }
+  #journal section[hidden] { display: none; }
+  #mapwrap { position: relative; } #mapbtns { position: absolute; right: 8px; bottom: 8px; display: grid; gap: 6px; }
+  #mapbtns button { width: 38px; height: 38px; border-radius: 11px; background: rgba(20, 28, 25, .86); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); font-size: 20px; font-weight: 600; display: grid; place-items: center; } #mapbtns svg { width: 18px; height: 18px; }
+  #mapinfo { margin-top: 9px; min-height: 58px; padding: 9px 11px; border-radius: 12px; background: var(--tint-2); font-size: 12.5px; line-height: 1.45; color: var(--ink-2); }
+  #mapinfo b { display: block; color: var(--ink); font-size: 13.5px; } #mapinfo .row { margin-top: 7px; } #mapinfo .btn { flex: 1; min-height: 36px; } #mapinfo .yours { display: flex; flex-wrap: wrap; gap: 6px; } #mapinfo .yours b { flex: 1 0 100%; } #mapinfo .yours .btn { flex: 0 1 auto; padding: 0 12px; }
+  #shoplist li.head { grid-template-columns: 1fr auto; align-items: center; } #shoplist li.head > b { font-size: 14px; } #shoplist li.head span { font-size: 13px; color: var(--ink-2); } #shoplist li.head span b { color: var(--accent); } #shoplist li.head .btn { grid-column: 1 / -1; justify-self: start; min-height: 38px; width: max-content; padding: 0 14px; white-space: nowrap; }
+  #mapkey { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 9px; font-size: 11.5px; color: var(--ink-off); } #mapkey span { display: inline-flex; align-items: center; gap: 5px; } #mapkey canvas { width: 16px; height: 16px; }
+  /* the finds */
+  .renown { padding: 10px 11px; border-radius: 12px; background: var(--tint-2); font-size: 12.5px; color: var(--ink-2); } .renown b { display: block; color: var(--ink); font-size: 15px; }
+  .renown em { display: block; font-style: normal; color: var(--ink-off); margin-top: 6px; font-size: 11.5px; } .renown .mz-meter { margin-top: 8px; background: rgba(243, 212, 137, .2); } .renown .mz-meter i { background: var(--accent); }
+  #findsbody .jl li { line-height: 1.4; } #findsbody .jl small { color: var(--ink-off); font-size: 11.5px; } #findsbody .src { font-size: 11px; color: var(--ink-off); margin: -4px 0 8px; } #findsbody .tale { margin-bottom: 6px !important; }
+  /* the pack */
+  .purse { display: flex; gap: 8px; margin-bottom: 4px; } .purse > span { flex: 1; display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-radius: 12px; background: var(--tint-2); font-size: 12.5px; color: var(--ink-2); } .purse b { color: var(--ink); font-size: 14px; } .purse svg { width: 17px; height: 17px; color: var(--accent); }
+  #lvl { width: 26px; height: 26px; margin: -3px -4px -3px 2px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; color: var(--ink); background: radial-gradient(closest-side, rgba(28, 34, 26, .96) 74%, transparent 76%), conic-gradient(var(--accent) var(--p, 0%), rgba(255, 255, 255, .2) 0); position: relative; pointer-events: auto; } #lvl::before { content: ''; position: absolute; inset: -9px; } #lvl.due::after { content: ''; position: absolute; right: -2px; top: -2px; width: 9px; height: 9px; border-radius: 50%; background: #ff8f6b; box-shadow: 0 0 0 2px rgba(20, 26, 18, .9); }
+  .slip.xp { color: var(--accent); }
+  .tree { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 7px; margin-top: 8px; } .tree > span { text-align: center; font-size: 11.5px; color: var(--ink-2); font-weight: 700; margin-bottom: -5px; }
+  .node { position: relative; aspect-ratio: 1 / .78; border-radius: 13px; background: var(--tint-2); display: grid; place-items: center; color: var(--ink-off); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); } .node svg { width: 26px; height: 26px; } .node b { position: absolute; right: 6px; bottom: 3px; font-size: 11px; } .node.next::before { content: ''; position: absolute; left: 50%; top: -12px; width: 2px; height: 12px; margin-left: -1px; background: rgba(255, 255, 255, .16); }
+  .node.open { color: var(--ink); box-shadow: inset 0 0 0 1.5px rgba(243, 212, 137, .6); } .node.dear { color: var(--ink-2); } .node.got { color: #1c2218; background: var(--accent); box-shadow: none; } .node.got.next::before { background: var(--accent); } .node.got b { display: none; } .node[aria-pressed=true] { outline: 2px solid #fff; outline-offset: 1px; }
+  .stats { display: flex; gap: 7px; margin: 7px 0 2px; } .stats > span { flex: 1; padding: 7px 9px; border-radius: 12px; background: var(--tint-2); font-size: 11.5px; color: var(--ink-2); } .stats b { display: block; font-size: 15px; color: var(--ink); }
+  .sift { display: flex; gap: 6px; overflow-x: auto; margin: 8px 0 2px; scrollbar-width: none; } .sift button { flex: none; padding: 0 12px; min-height: 34px; border-radius: 17px; background: var(--tint-2); font-size: 12.5px; color: var(--ink-2); } .sift button[aria-pressed=true] { background: var(--accent); color: #1c2218; font-weight: 700; }
+  .tile small { position: absolute; left: 6px; top: 4px; font-size: 10px; color: var(--ink-2); font-weight: 700; } .tile.low { opacity: .62; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .tile { position: relative; aspect-ratio: 1; border-radius: 13px; background: var(--tint-2); display: grid; place-items: center; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); } .tile svg { width: 30px; height: 30px; }
+  .tile b { position: absolute; right: 6px; bottom: 4px; font-size: 12px; } .tile.none { color: var(--ink-off); opacity: .5; } .tile[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--accent); background: rgba(243, 212, 137, .14); }
+  .tile i { position: absolute; left: 6px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); } .tile s { position: absolute; right: 5px; top: 3px; font-size: 9px; text-decoration: none; color: var(--accent); letter-spacing: -1px; } .tile u { position: absolute; left: 5px; bottom: 4px; font-size: 9px; text-decoration: none; letter-spacing: .04em; color: var(--accent); font-weight: 700; }
+  #packinfo { margin-top: 10px; padding: 10px 11px; border-radius: 12px; background: var(--tint-2); font-size: 12.5px; line-height: 1.45; color: var(--ink-2); min-height: 62px; } #packinfo b { display: block; color: var(--ink); font-size: 14px; }
+  #packinfo.on { position: sticky; bottom: 0; z-index: 2; background: rgb(38, 47, 38); box-shadow: 0 -10px 18px -6px rgba(12, 18, 12, .75), inset 0 0 0 1px rgba(255, 255, 255, .1); }
+  #packinfo .row { margin-top: 8px; gap: 6px; } #packinfo .btn { flex: 1; min-height: 38px; } #packinfo em { display: block; font-style: normal; color: var(--ink-off); margin-top: 6px; }
+  .wares { display: grid; gap: 6px; } .ware { display: flex; align-items: center; gap: 9px; padding: 7px 8px 7px 10px; border-radius: 12px; background: var(--tint-2); font-size: 12.5px; color: var(--ink-2); }
+  .ware svg { width: 22px; height: 22px; color: var(--ink); } .ware span { flex: 1; line-height: 1.3; } .ware span b { display: block; color: var(--ink); font-size: 13px; } .ware .btn { flex: none; min-width: 78px; min-height: 36px; padding: 0 12px; white-space: nowrap; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  /* the Minds panel: sections parted by hairlines, small charts drawn straight on the panel's surface */
+  #mindsp { width: min(372px, calc(100vw - 16px)); background: #141c19; } #mindsp::before { display: none; } .mz-lede { font-size: 12.5px !important; line-height: 1.45; margin: -4px 0 2px !important; }
+  .mz { border-top: 1px solid rgba(255, 255, 255, .12); margin-top: 12px; padding-top: 11px; } .mz h3 { margin: 0 0 3px; display: flex; align-items: baseline; gap: 8px; font-size: 14.5px; letter-spacing: 0; text-transform: none; color: var(--ink); }
+  .mz h3 small { margin-left: auto; font-size: 10.5px; font-weight: 500; color: var(--ink-off); text-align: right; } .mz p { font-size: 12px; line-height: 1.45; } .mz h4 { margin: 13px 0 2px; font-size: 12.5px; font-weight: 650; color: var(--accent); }
+  .mz-warn { margin-top: 8px !important; padding: 8px 10px; border-radius: 10px; background: rgba(255, 179, 170, .12); color: var(--bad) !important; } .mz-warn[hidden] { display: none; }
+  .mz-note { font-size: 11px !important; color: var(--ink-off) !important; margin-top: 2px !important; }
+  .mz-dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 8px 0 0; font-size: 12px; } .mz-dl dt { color: var(--ink-2); } .mz-dl dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .mz-fig { margin-top: 8px; } .mz-fig svg { display: block; width: 100%; height: auto; touch-action: pan-y; overflow: visible; }
+  .mz-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 14px; font-size: 11.5px; color: var(--ink-2); margin-top: 5px; } .mz-legend b { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .mz-key { display: inline-block; width: 14px; border-top: 2px solid; border-radius: 2px; vertical-align: middle; margin-right: 5px; } .mz-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+  .mz-ramp { display: inline-flex; gap: 2px; } .mz-ramp i { width: 14px; height: 8px; border-radius: 2px; }
+  .mz-read { min-height: 16px; font-size: 11.5px; color: var(--ink-off); margin-top: 4px; }
+  .mz-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-2); margin-top: 9px; } .mz-row b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .mz-meter { height: 8px; border-radius: 4px; background: rgba(152, 135, 239, .26); overflow: hidden; margin-top: 4px; } .mz-meter i { display: block; height: 100%; width: 0; border-radius: 4px; background: #9887ef; transition: width .4s; }
+  #mbody .btn { width: 100%; margin-top: 10px; }
+  .jl { list-style: none; margin: 0; padding: 0; font-size: 13px; color: var(--ink-off); display: grid; gap: 3px; } .jl li::before { content: "\25CB\00a0"; } .jl li.d { color: var(--ink); } .jl li.d::before { content: "\25CF\00a0"; color: var(--accent); }
+  #fade { position: fixed; inset: 0; pointer-events: none; background: #000; opacity: 0; z-index: 2; }
+  #trouble { z-index: 6; left: 12px; right: 12px; top: 38%; margin: 0 auto; max-width: 420px; padding: 12px 14px; font-size: 13px; line-height: 1.4; background: rgba(70, 22, 18, .94); -webkit-user-select: text; user-select: text; }
+  #trouble[hidden] { display: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  @media (max-width: 520px) { #mini { width: 84px; height: 84px; } body.adv #toast { top: 150px !important; } }
+  @media (prefers-reduced-motion: reduce) { #toast, #boot, #card { transition: none; } #dnext, #dtxt.wait { animation: none; } #boot *, #boot *::after { animation: none !important; transition: none !important; } }
+</style>
+<link rel="stylesheet" href="css/edo.css">
+<link rel="stylesheet" href="css/desk.css">
+</head>
+<body class="adv">
+<div id="boot" role="status" aria-label="Loading the valley">
+  <div class="prints" aria-hidden="true"><i class="pr l2"></i><i class="pr l"></i><i class="pr c"></i><i class="pr r"></i><i class="pr r2"></i></div>
+  <div aria-hidden="true"><i class="pt" style="--x:81%;--t:13s;--d:-11s"></i><i class="pt" style="--x:47%;--t:17s;--d:-0s"></i><i class="pt" style="--x:61%;--t:12s;--d:-10s"></i><i class="pt" style="--x:8%;--t:11s;--d:-1s"></i><i class="pt" style="--x:49%;--t:16s;--d:-13s"></i><i class="pt" style="--x:33%;--t:15s;--d:-8s"></i><i class="pt" style="--x:15%;--t:12s;--d:-0s"></i><i class="pt" style="--x:95%;--t:12s;--d:-6s"></i><i class="pt" style="--x:37%;--t:11s;--d:-14s"></i><i class="pt" style="--x:51%;--t:11s;--d:-12s"></i><i class="pt" style="--x:11%;--t:11s;--d:-9s"></i></div>
+  <div id="bootcard">
+    <small id="bootkick">A valley tale</small>
+    <h1 id="bootname">Kawabe</h1>
+    <b id="bootjp" lang="ja" aria-hidden="true">川辺</b>
+    <div id="bootbar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="3"><i></i></div>
+    <div class="line"><p id="bootmsg">Unrolling the map…</p><b id="bootpct" class="num">3%</b></div>
+    <button id="bootgo" type="button" hidden>Go on</button>
+  </div>
+  <p id="boottip" data-tips="Every counter has a till. Buy the place, and it is your till.|A full shelf and a fair price make a good name. A good name fills a room.|The lantern house only wakes after dark.|Leaves turning in the air mark where it rises. A wing can circle there.|There is a white shelf among the north-east peaks. Somebody left a hat on it.|The great eagle likes grilled fish.|Horses mind being hurried. Hold Guard to walk softly.|A wild horse will throw you until it knows you. Bring carrots.|Three strokes of the town bell, close together, are the alarm.|The fallen may carry something: stand over them and press Search.|Every level gives a point. Spend it in the journal, under Path.|A duel is never to the death. Win, and what they staked is yours.|Whistle, and your horse comes.|Three blows in a row end in a wide sweep.|A roll slips past harm: Shift, or the roll button.|Rest at a shrine whose voice is awake and every blossom mends.|Strike a building’s frame as you pass and it goes up faster.|Tap the corner map to open the journal.|Eight river pearls hide in every valley. Every four knit into a new blossom.|Travellers come up the road with errands of their own. Hear them out.|The far road at the foot of the valley climbs to a pass, and other valleys lie beyond it.|Set your own mark on the map and a thread of light will stand over it.|Once the bell rings, the years pass: watch the hamlet grow.|The Keeper trades rice balls, plum tea and paper wards for mon.|Pale wisps shrink from lantern light.|Old places stand about every valley. Light the beacon, and the whole map opens.|At the tea house, a cup of tea mends every blossom and comes with a rumour.|Turned earth with a glint over it hides something worth digging for.|Cast from the end of the fishing stage, and strike the moment the float dips.|A red flash means a blow is coming. Step aside, then strike while it recovers.|A menace under its banner can be fought, or talked into rest. Either way, what it carried is yours.|The Keeper’s people hone an arm for mon and hush shards: each grade is quicker and bites deeper.|A stone-club turns every blow from the front. Get behind it, or ring the bell.|A blow timed well knocks an arrow out of the air.|Small things stand by the way in every valley: a cairn, a signpost, a ring of mushrooms. Stop at each.|An old well mends every blossom, once a day.|Every valley hides an old arm. What a menace leaves behind points to where it is buried.|Beyond the pass each valley grows its own trees: maple, ginkgo, cedar, birch or bamboo."><svg class="i" aria-hidden="true"><use href="#i-lamp"/></svg><span>Three blows in a row end in a wide sweep.</span></p>
+</div>
+<script src="js/bootname.js"></script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-w-cloud" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11.1 3.5 3.5 0 0 0 7 18z"/></symbol>
+  <symbol id="i-w-rain" viewBox="0 0 24 24"><path d="M7 14h10a3.6 3.6 0 0 0 .5-7.15A5.6 5.6 0 0 0 6.2 7.9 3.1 3.1 0 0 0 7 14z"/><path d="M8.5 17l-1 3M12.5 17l-1 3M16.5 17l-1 3"/></symbol>
+  <symbol id="i-w-storm" viewBox="0 0 24 24"><path d="M7 14h10a3.6 3.6 0 0 0 .5-7.15A5.6 5.6 0 0 0 6.2 7.9 3.1 3.1 0 0 0 7 14z"/><path d="M13 13l-3 4.5h3.5L11 22"/></symbol>
+  <symbol id="i-w-snow" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/></symbol>
+  <symbol id="i-w-fog" viewBox="0 0 24 24"><path d="M4 8h12M8 12h12M4 16h9M16 16h4"/></symbol>
+  <symbol id="i-w-wind" viewBox="0 0 24 24"><path d="M3 9h11a2.8 2.8 0 1 0-2.6-3.9M3 13h15a2.8 2.8 0 1 1-2.6 3.9M3 17h7"/></symbol>
+  <symbol id="i-ginger" viewBox="0 0 24 24"><path d="M4 14c0-2.500 2-4 4.500-3.500C9 7 12 6 13.500 8c.5-3 4-3.500 5-1 .8 2-.5 3.500-1.800 4 2.300.3 3.800 2 3 4.200-.8 2-3.200 2.300-4.700 1-1 2.800-4.500 3.300-6 1C7 19 4 17.500 4 14z"/><path d="M8.500 13.500l1.500 1.500M13 10.500l1.500 1M14.500 15l1-1"/></symbol>
+  <symbol id="i-carrot" viewBox="0 0 24 24"><path d="M14.500 8.500c2 2 .8 4.500-1.200 6.300C10.500 17.500 6 19.500 3.500 20.500 4.500 18 6.500 13.500 9.200 10.700c1.800-2 4.300-3.200 5.300-2.200zM15 9c0-3 1-5 3-6M15 9c3 0 5-1 6-3M15 9c1.500-1.500 3-2.500 4.500-3.500M8.500 12.500l1.800 1.800M6.500 15.500l1.500 1.500"/></symbol>
+  <symbol id="i-path" viewBox="0 0 24 24"><path d="M12 21v-6M12 15c0-4-6-3-6-8M12 15c0-4 6-3 6-8"/><circle cx="6" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="12" cy="9" r="1.600"/></symbol>
+  <symbol id="i-helm" viewBox="0 0 24 24"><path d="M5.500 14a6.500 7.500 0 0 1 13 0zM5.500 14L3 18.500h4L8 14M18.500 14l2.500 4.500h-4L16 14M12 6.500V9M12 7C10 6 8 4.500 7.500 2M12 7c2-1 4-2.500 4.500-5"/></symbol>
+  <symbol id="i-cuirass" viewBox="0 0 24 24"><path d="M7 3l1.500 4a4 4 0 0 0 7 0L17 3l3 2-1.500 5v5h-13v-5L4 5zM5.500 15L4.500 21h4l.7-6M10 15v6h4v-6M18.500 15l1 6h-4l-.7-6M5.500 11h13"/></symbol>
+  <symbol id="i-sleeve" viewBox="0 0 24 24"><path d="M8 3l6-1 2.500 11-6.500 1.500zM10 14.500L11 19l1.500 2.500 1.500-1 .5 1 1.500-1 1-3-1-4.500M9 7l6-1.200M9.500 10.500l6.200-1.300"/></symbol>
+  <symbol id="i-shin" viewBox="0 0 24 24"><path d="M7.500 3h7l-.5 12 4.500 2.500c1 .6 1 3 0 3H7.500l1-5.500zM11 3v12M7.700 7h6.600M8 11h6.200"/></symbol>
+  <symbol id="i-bun" viewBox="0 0 24 24"><path d="M3.5 15.500c0-5 3.800-8 8.500-8s8.500 3 8.500 8c0 1.800-1.400 2.500-3 2.500h-11c-1.600 0-3-.7-3-2.500z"/><path d="M12 7.500c-.4 1.200-.4 2 0 3M9 8.300c.2 1 .7 1.700 1.400 2.300M15 8.300c-.2 1-.7 1.700-1.400 2.300M8.500 4.500c-.7-.8.6-1.500 0-2.500M12.500 4.500c-.7-.8.6-1.500 0-2.500"/></symbol>
+  <symbol id="i-bowl" viewBox="0 0 24 24"><path d="M3 11.500h18c0 4-2.500 6.700-5.500 7.500v1.500h-7V19C5.500 18.200 3 15.500 3 11.500z"/><path d="M12.500 9L20 2.500M15 9.500l6.500-5M6 9c1-1.500 2-1.500 3 0M8.500 5.500c-.8-.9.8-1.700 0-2.700"/></symbol>
+  <symbol id="i-sake" viewBox="0 0 24 24"><path d="M9.500 3h5v2.500c0 1.500 2.500 3 2.500 6.500v7.500c0 .8-.7 1.500-1.500 1.500h-7c-.8 0-1.500-.7-1.500-1.500V12c0-3.500 2.500-5 2.500-6.500z"/><path d="M7 13.500h10M9.500 5.500h5"/></symbol>
+  <symbol id="i-anvil" viewBox="0 0 24 24"><path d="M7 8h14c-.5 2.500-2.500 3.500-5 3.700V14c0 1 .8 1.800 2 2v2.500H8V16c1.200-.2 2-1 2-2v-1.500C6 12.500 3 11 2.500 8.500 4 9 5.500 9 7 9z"/><path d="M12 5.500l4-3 1.500 2"/></symbol>
+  <symbol id="i-steam" viewBox="0 0 24 24"><path d="M3 15c0 3.300 4 5.500 9 5.500s9-2.200 9-5.500M8 14.500c-2-2.500 1.500-4 0-7M12 14c-2-3 1.500-5 0-9M16 14.500c-2-2.500 1.500-4 0-7"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="3" y="8" width="10.500" height="10.500" rx="2"/><path d="M12 6l5.500-2.500L22 13l-6 3"/><circle cx="6.300" cy="11.300" r=".9"/><circle cx="10.200" cy="15.200" r=".9"/><circle cx="17" cy="8.500" r=".8"/></symbol>
+  <symbol id="i-cake" viewBox="0 0 24 24"><path d="M3 12l12-5c3.500 0 6 2.500 6 5v6H3z"/><path d="M3 12h18M3 15h18"/></symbol>
+  <symbol id="i-comb" viewBox="0 0 24 24"><path d="M3 11c0-4 4-6.500 9-6.500s9 2.500 9 6.500z"/><path d="M5 11v7.500M8 11v7.500M11 11v7.500M14 11v7.500M17 11v7.500M19.800 11v7.500M8 8c1.500-1.200 3-1.200 4 0s2.500 1.200 4 0"/></symbol>
+  <symbol id="i-wing" viewBox="0 0 24 24"><path d="M12 5C8 5 4 7.500 1.500 13.500c3-1.800 5.500-1.500 7.200.3 1-1.300 2.100-1.900 3.300-1.900s2.300.6 3.300 1.900c1.700-1.800 4.200-2.100 7.200-.3C20 7.500 16 5 12 5z"/><path d="M12 5v7M12 12l-3 6.500h6zM6.500 7.300l2.200 6.500M17.500 7.300l-2.200 6.500"/></symbol>
+  <symbol id="i-eagle" viewBox="0 0 24 24"><path d="M12 8.500C9.500 5.500 5.500 4.500 1.500 6c1 .8 1.500 1.700 1.700 2.700 1 .2 1.800.8 2.300 1.800 1.200 0 2.100.5 2.700 1.500 1.200.1 2.200.7 2.800 1.700L9.500 19.500l2.500-1.700 2.500 1.700-1.500-5.800c.6-1 1.600-1.600 2.800-1.700.6-1 1.500-1.500 2.700-1.500.5-1 1.300-1.600 2.300-1.800.2-1 .7-1.900 1.700-2.700-4-1.500-8-.5-10.500 2.500z"/><path d="M12 5.500v3"/></symbol>
+  <symbol id="i-dive" viewBox="0 0 24 24"><path d="M12 3v14M6.500 12.500L12 18l5.500-5.500M5 21.500h14"/></symbol>
+  <symbol id="i-whistle" viewBox="0 0 24 24"><path d="M3 11h9.500a4.700 4.700 0 1 1-4.500 6L3 14.500z"/><circle cx="12.500" cy="15.700" r="1.300"/><path d="M15.500 7.500L17 4M19 9l3.200-2M12 6V2.500"/></symbol>
+  <symbol id="i-horse" viewBox="0 0 24 24"><path d="M4 21c0-5 1.500-7.500 4-9L6.500 9.500 9 4.500l2.500 1.200C15.500 6 19 8.500 20 13l-.5 3-2.300.8L14 13.500l-2 .5c.5 3-.5 5-1.500 7"/><path d="M12.500 9.300h.01M9 4.500L8.500 2"/></symbol>
+  <symbol id="i-fist" viewBox="0 0 24 24"><path d="M6 11V8.5a1.7 1.7 0 0 1 3.4 0V7.6a1.7 1.7 0 0 1 3.4 0v.6a1.7 1.7 0 0 1 3.4 0v1a1.6 1.6 0 0 1 3.1.6V14a6 6 0 0 1-6 6h-2.4A5 5 0 0 1 6 15z"/><path d="M6 11.5h5a1.8 1.8 0 0 1 0 3.6H9"/></symbol>
+  <symbol id="i-ono" viewBox="0 0 24 24"><path d="M7 21L16 5"/><path d="M14 3.5c3 .2 5.6 1.7 7 4.3-2.4.2-4.700 1.200-6.500 3L12.200 6.800z"/></symbol>
+  <symbol id="i-kama" viewBox="0 0 24 24"><path d="M10 21V7"/><path d="M10 7C14 3 19 4 21 9c-3.500-2.500-7-2.500-11 1z"/></symbol>
+  <symbol id="i-sai" viewBox="0 0 24 24"><path d="M12 3v18M7 8v3.500a5 5 0 0 0 10 0V8"/></symbol>
+  <symbol id="i-nito" viewBox="0 0 24 24"><path d="M5 20L19 4M4 16.500l4.500 3.500M19 20L10.500 10.300M20 16.500L15.500 20"/></symbol>
+  <symbol id="i-otsuchi" viewBox="0 0 24 24"><path d="M6 21l7-9"/><path d="M8.500 6.500l5-4 7 8.500-5 4z"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M7 12V6.500a1.500 1.500 0 0 1 3 0V11V4.500a1.500 1.500 0 0 1 3 0V11V5.500a1.500 1.500 0 0 1 3 0V12V8.500a1.500 1.500 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.500c-2.500 0-4-1.200-5.200-3.200L3.500 13.500c-.8-1.500 1-2.600 2-1.500z"/></symbol>
+  <symbol id="i-throw" viewBox="0 0 24 24"><circle cx="17" cy="7" r="3"/><path d="M3 20c2-6 5-9.500 9.500-11.500M4 13c1.500-2 3-3.500 5-5M10 20c.8-3 2-5.200 4-7"/></symbol>
+  <symbol id="i-guard" viewBox="0 0 24 24"><path d="M12 3l7 2.500V11c0 5-3 8.500-7 10-4-1.500-7-5-7-10V5.500z"/><path d="M12 7v9M8.500 11h7"/></symbol>
+  <symbol id="i-foot" viewBox="0 0 24 24"><path d="M8 3v9l-3 5.500A2 2 0 0 0 6.800 20.500H19a2 2 0 0 0 1.500-3.200L15 12.500V3"/><path d="M8 7h7"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-3.500-3.500M20 16H6l3.500 3.500"/></symbol>
+  <symbol id="i-rice" viewBox="0 0 24 24"><path d="M4 12h16a8 8 0 0 1-16 0z"/><path d="M7 9c1-2 3-3 5-3s4 1 5 3"/></symbol>
+  <symbol id="i-wood" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="17" cy="12" r="1.6"/><path d="M7 11h5M8 14h3"/></symbol>
+  <symbol id="i-stone" viewBox="0 0 24 24"><path d="M5 17l-1-5 4-5h7l5 4-1 6z"/><path d="M8 7l3 5 9-1M11 12l-1 5"/></symbol>
+  <symbol id="i-pop" viewBox="0 0 24 24"><circle cx="12" cy="9" r="3"/><path d="M5 9l7-5 7 5M6 20c0-4 3-6 6-6s6 2 6 6"/></symbol>
+  <symbol id="i-select" viewBox="0 0 24 24"><path d="M6 4l12 7-5 1.5L10.5 18z"/></symbol>
+  <symbol id="i-house" viewBox="0 0 24 24"><path d="M3 12l9-7 9 7M6 11v8h12v-8M10.5 19v-5h3v5"/></symbol>
+  <symbol id="i-store" viewBox="0 0 24 24"><path d="M3 10l9-5 9 5M6 10v9h12v-9M6 15h12M11 19v-3h2v3"/></symbol>
+  <symbol id="i-katana" viewBox="0 0 24 24"><path d="M4 20l3-3M6 15l3 3M8 16C12 13 17 8 20 3c-1 6-5 11-10 15"/></symbol>
+  <symbol id="i-naginata" viewBox="0 0 24 24"><path d="M3 21L15 9M14 8l2 2M15 9c1-3 3-5 6-6c0 4-2 6-5 8"/></symbol>
+  <symbol id="i-yari" viewBox="0 0 24 24"><path d="M3 21L16 8M16 8l-1-4 6-1-1 6-4-1zM13 9l2 2"/></symbol>
+  <symbol id="i-kanabo" viewBox="0 0 24 24"><path d="M4 20l5-5M8 13l3 3 9-9c1-1 1-3 0-4s-3-1-4 0zM13 8l.01 0M16 9l.01 0M14 11l.01 0M17 6l.01 0"/></symbol>
+  <symbol id="i-tessen" viewBox="0 0 24 24"><path d="M12 20L3 9a11.5 11.5 0 0 1 18 0zM12 20V5.5M12 20L7.2 6.6M12 20l4.8-13.4"/></symbol>
+  <symbol id="i-yumi" viewBox="0 0 24 24"><path d="M7 2c8 3 8 17 0 20M7 2v20M7 12h13M17 9l3 3-3 3"/></symbol>
+  <symbol id="i-field" viewBox="0 0 24 24"><path d="M3 19h18M4 15h16M6 15v-3M10 15V9M14 15v-5M18 15v-3M6 12c0-2 1-3 0-5M10 9c0-2 1-3 0-5M14 10c0-2 1-3 0-5M18 12c0-2 1-3 0-5"/></symbol>
+  <symbol id="i-workshop" viewBox="0 0 24 24"><path d="M3 11l9-6 9 6M5 11v8h14v-8M8 19v-5h8v5M8 16h8M12 14v5"/></symbol>
+  <symbol id="i-market" viewBox="0 0 24 24"><path d="M3 9l2-4h14l2 4M3 9c0 2 3 2 3 0c0 2 3 2 3 0c0 2 3 2 3 0c0 2 3 2 3 0c0 2 3 2 3 0M5 11v8h14v-8M9 19v-4h6v4"/></symbol>
+  <symbol id="i-shop" viewBox="0 0 24 24"><path d="M4 10v9h16v-9M3 6h18l-1 4H4zM9 19v-5h6v5M8 6v4M12 6v4M16 6v4"/></symbol>
+  <symbol id="i-hall" viewBox="0 0 24 24"><path d="M2 13l10-5 10 5M6 9l6-5 6 5M5 13v7h14v-7M10 20v-4h4v4"/></symbol>
+  <symbol id="i-jail" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 5v14M12 5v14M16 5v14"/></symbol>
+  <symbol id="i-grave" viewBox="0 0 24 24"><path d="M7 20V9a5 5 0 0 1 10 0v11M4 20h16M10 11h4M12 9v5"/></symbol>
+  <symbol id="i-post" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 8v7M9 11h6"/></symbol>
+  <symbol id="i-school" viewBox="0 0 24 24"><path d="M2 11l10-6 10 6M5 12v7h14v-7M12 5V2M10 19v-4h4v4M8 14h1M15 14h1"/></symbol>
+  <symbol id="i-mill" viewBox="0 0 24 24"><circle cx="9" cy="14" r="6"/><path d="M9 8v12M3 14h12M4.8 9.8l8.4 8.4M13.2 9.8l-8.4 8.4M15 11l5-4v12h-5"/></symbol>
+  <symbol id="i-tower" viewBox="0 0 24 24"><path d="M6 8l6-4 6 4M8 8v3h8V8M7 11h10M9 11l-1 9M15 11l1 9M9 15h6"/></symbol>
+  <symbol id="i-bridge" viewBox="0 0 24 24"><path d="M3 15c5-6 13-6 18 0M3 15v3M21 15v3M8 11.5V18M16 11.5V18M12 10.5V18M3 9c5-5 13-5 18 0"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M3 12s3.4-6 9-6 9 6 9 6-3.4 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></symbol>
+  <symbol id="i-ff" viewBox="0 0 24 24"><path d="M4 6l8 6-8 6zM13 6l8 6-8 6z"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-no" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-rot" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 4v4h-4"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol>
+  <symbol id="i-evo" viewBox="0 0 24 24"><path d="M12 21v-8M12 13c0-4 3-6 7-6 0 4-3 6-7 6zM12 16c0-3-2.5-5-6-5 0 3 2.5 5 6 5z"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4M6 5h11l-2 3.5 2 3.5H6"/></symbol>
+  <symbol id="i-staff" viewBox="0 0 24 24"><path d="M5.5 20.5L16.6 6.4"/><circle cx="18.2" cy="4.6" r="2.3"/><path d="M14.6 9.9l1.9 1.5"/></symbol>
+  <symbol id="i-fire" viewBox="0 0 24 24"><path d="M12 3c.5 4 5.500 5.500 5.500 11a5.500 5.500 0 0 1-11 0c0-2.500 1.200-4 2.500-5.500.3 1.500.8 2.300 1.500 2.800C10.300 8 10.500 5.500 12 3z"/></symbol>
+  <symbol id="i-coal" viewBox="0 0 24 24"><path d="M4 17l3-6 5-2 3 3 4 1 1 5z"/><path d="M9 13l3 1M14 15l2 1M11 5c1 1.200 0 2 .5 3M15 6c1 1.200 0 1.800.500 3"/></symbol>
+  <symbol id="i-axe" viewBox="0 0 24 24"><path d="M5.500 20.500L14.500 8"/><path d="M12 5.500c2.500-2 6-2.200 8.500-.5-1 2.700-3.500 5.200-6.500 6l-3.500-2.700z"/></symbol>
+  <symbol id="i-leap" viewBox="0 0 24 24"><path d="M4 20c1.500-9 5-13 8-13s6.500 4 8 13"/><path d="M8.500 9.800L12 5.500l3.500 4.300M12 5.500V14"/></symbol>
+  <symbol id="i-roll" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 8-8"/><path d="M12 4L8.8 2.2M12 4L9.4 6.8"/></symbol>
+  <symbol id="i-lamp" viewBox="0 0 24 24"><path d="M12 3v3.5M9 6.5h6M8 9h8v8.5a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 8 17.5zM10.2 14.6c0-1.5 1.8-2.9 1.8-2.9s1.8 1.4 1.8 2.9a1.8 1.8 0 0 1-3.6 0z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M5.5 16.5c1.7-1.6 2.3-3.8 2.3-6.5a4.2 4.2 0 0 1 8.4 0c0 2.7.6 4.9 2.3 6.5zM10.4 19.5a1.6 1.6 0 0 0 3.2 0M12 5.6V3.5"/></symbol>
+  <symbol id="i-talk" viewBox="0 0 24 24"><path d="M4.5 5.5h15v9.5h-8.5l-4 3.3v-3.3h-2.5z"/><path d="M8.5 9h7M8.5 11.8h4.5"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14"/></symbol>
+  <symbol id="i-hero" viewBox="0 0 24 24"><circle cx="10" cy="6" r="2.5"/><path d="M10 9v6M10 15l-3 5M10 15l3 5M6.5 12h7M17.5 4v16"/></symbol>
+  <symbol id="i-mon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><rect x="9.6" y="9.6" width="4.8" height="4.8"/></symbol>
+  <symbol id="i-snd" viewBox="0 0 24 24"><path d="M5 10v4h3l4 3V7l-4 3zM15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></symbol>
+  <symbol id="i-build" viewBox="0 0 24 24"><path d="M14 5l5 5-2 2-5-5zM12.5 8.5L5 16l3 3 7.5-7.5"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H5zM19 5h-4a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h4z"/></symbol>
+  <symbol id="i-mind" viewBox="0 0 24 24"><circle cx="5" cy="7" r="2"/><circle cx="5" cy="17" r="2"/><circle cx="12.5" cy="12" r="2.2"/><circle cx="19.5" cy="12" r="2"/><path d="M6.8 8.1l3.8 2.7M6.8 15.9l3.8-2.7M14.7 12h2.8"/></symbol>
+  <symbol id="i-rice2" viewBox="0 0 24 24"><path d="M12 3.6c1.5 0 2.4 1 3.3 2.6l4.6 8.2c1.2 2.2.2 5-3.2 5H7.3c-3.4 0-4.4-2.8-3.2-5l4.6-8.2C9.6 4.6 10.5 3.6 12 3.600z"/><path d="M8.6 19.2v-5h6.8v5"/></symbol>
+  <symbol id="i-tea" viewBox="0 0 24 24"><path d="M5.5 10.500h11v3.2a5.5 5.5 0 0 1-11 0z"/><path d="M16.500 11.600h1.400a2.100 2.100 0 0 1 0 4.200h-1.700M8.500 3.500c-.9 1.200.9 2 0 3.400M12 3.500c-.9 1.200.9 2 0 3.400M6 20.500h10"/></symbol>
+  <symbol id="i-ward" viewBox="0 0 24 24"><path d="M8 3h8v15.500l-4 2.500-4-2.500z"/><path d="M10.500 7h3M12 7v6M10.300 10h3.400M10.500 13.500l1.500 1.300 1.500-1.300"/></symbol>
+  <symbol id="i-oil" viewBox="0 0 24 24"><path d="M10 3.500h4M10.600 3.500v3.700L7.700 11a4 4 0 0 0-.7 2.300v5.200a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-5.200a4 4 0 0 0-.7-2.300l-2.900-3.800V3.500"/><path d="M12 17.500a1.900 1.900 0 0 0 1.900-1.900c0-1.300-1.900-3.100-1.900-3.100s-1.900 1.800-1.900 3.100a1.900 1.900 0 0 0 1.900 1.900z"/></symbol>
+  <symbol id="i-shard" viewBox="0 0 24 24"><path d="M12 2.500l5.500 7.500-5.500 11.500-5.500-11.500z"/><path d="M6.500 10h11M12 2.500l-2 7.500 2 11.500 2-11.500z"/></symbol>
+  <symbol id="i-pearl" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.200"/><path d="M8.600 10.600a3.800 3.800 0 0 1 2.500-2.300"/></symbol>
+  <symbol id="i-tanto" viewBox="0 0 24 24"><path d="M7.500 16.500l8-8c1.200-.300 2-.300 2.500-.500-.200.500-.200 1.300-.500 2.500l-8 8zM5.500 15l3.500 3.500M4 20l2.800-2.800"/></symbol>
+  <symbol id="i-nodachi" viewBox="0 0 24 24"><path d="M6 15.500L18.500 3c1 .500 2 .500 2.500.500 0 .500 0 1.500.500 2.500L9 18.500zM4.500 14l5.500 5.500M2.500 21.500l3.300-3.300"/></symbol>
+  <symbol id="i-shuriken" viewBox="0 0 24 24"><path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/><circle cx="12" cy="12" r="1.200"/></symbol>
+  <symbol id="i-horoku" viewBox="0 0 24 24"><circle cx="11" cy="14.500" r="6"/><path d="M9 8.500h4M11 8.500c0-2.500 2-3 3.500-4M16.800 3.200l.4-1M18.200 4.600l1-.4M17.600 3.800l.8-.8"/></symbol>
+  <symbol id="i-mushroom" viewBox="0 0 24 24"><path d="M4 12.500c0-4.700 3.400-8 8-8s8 3.300 8 8c0 .800-.600 1.300-1.400 1.300H5.400c-.800 0-1.400-.500-1.400-1.300z"/><path d="M10 13.800v4.700c0 1 .900 1.700 2 1.700s2-.700 2-1.700v-4.700"/></symbol>
+  <symbol id="i-fish" viewBox="0 0 24 24"><path d="M3 12c2.200-3.400 5-5 8-5 2.600 0 4.800 1.600 6.500 5-1.700 3.400-3.900 5-6.500 5-3 0-5.800-1.600-8-5z"/><path d="M17.500 12l3.500-3.500v7zM7.600 11.200v.1"/></symbol>
+  <symbol id="i-dig" viewBox="0 0 24 24"><path d="M12 3.500v9M9.500 3.500h5M8 12.500h8v3.500a4 4 0 0 1-8 0z"/></symbol>
+  <symbol id="i-rings" viewBox="0 0 24 24"><circle cx="12" cy="6.500" r="3.400"/><circle cx="7.200" cy="14.500" r="2.700"/><circle cx="16.800" cy="14.500" r="2.700"/><path d="M12 9.900V21"/></symbol>
+  <symbol id="i-pack" viewBox="0 0 24 24"><path d="M6 9.500h12l1 10.500H5z"/><path d="M9 9.500V7a3 3 0 0 1 6 0v2.500M5.600 14h12.800"/></symbol>
+  <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 6l8 6-8 6zM17 6v12"/></symbol>
+  <symbol id="i-fox" viewBox="0 0 24 24"><path d="M6 4l3.2 4.2h5.6L18 4l.6 6.4c1 1.3 1.4 2.8 1.4 4.3 0 3.2-3.4 5.3-8 5.3s-8-2.1-8-5.3c0-1.5.4-3 1.4-4.3z"/><path d="M9.2 13.4h.1M14.7 13.4h.1M11 16.6l1 .9 1-.9"/></symbol>
+  <symbol id="i-koto" viewBox="0 0 24 24"><path d="M2.8 16.2l17.3-8.6 1.2 2.6-17.3 8.6z"/><path d="M7.600 13.900l1.100 2.300M11.800 11.800l1.100 2.300M16 9.700l1.100 2.300"/></symbol>
+  <symbol id="i-shamisen" viewBox="0 0 24 24"><path d="M7.200 12.200l4.600 4.600-3.400 3.400a1.100 1.100 0 0 1-1.500 0l-3.100-3.100a1.100 1.100 0 0 1 0-1.500z"/><path d="M10 14l10.200-10.200M16.900 4.700l2.400 2.400M18.700 2.900l2.400 2.400"/></symbol>
+  <symbol id="i-shakuhachi" viewBox="0 0 24 24"><path d="M18.800 3.200l2 2L7.300 18.700a2.300 2.300 0 0 1-3 .2l-.2-.2a2.300 2.300 0 0 1 .2-3z"/><path d="M15.200 8.900h.01M12.600 11.500h.01M10 14.100h.01"/></symbol>
+  <symbol id="i-drum" viewBox="0 0 24 24"><ellipse cx="12" cy="7.200" rx="7" ry="2.700"/><path d="M5 7.200v8.100c0 1.500 3.100 2.700 7 2.700s7-1.200 7-2.700V7.200M7.300 17.400L5.800 21M16.700 17.400l1.500 3.600M9 10.600v6.700M15 10.600v6.700"/></symbol>
+  <symbol id="i-blossom" viewBox="0 0 24 24"><g transform="translate(12 12.3)"><path d="M0-1.4C-3.4-4.8-3.2-9 0-10.8 3.2-9 3.4-4.8 0-1.4z"/><path d="M0-1.4C-3.4-4.8-3.2-9 0-10.8 3.2-9 3.4-4.8 0-1.4z" transform="rotate(72)"/><path d="M0-1.4C-3.4-4.8-3.2-9 0-10.8 3.2-9 3.4-4.8 0-1.4z" transform="rotate(144)"/><path d="M0-1.4C-3.4-4.8-3.2-9 0-10.8 3.2-9 3.4-4.8 0-1.4z" transform="rotate(216)"/><path d="M0-1.4C-3.4-4.8-3.2-9 0-10.8 3.2-9 3.4-4.8 0-1.4z" transform="rotate(288)"/></g></symbol>
+</svg>
+
+<canvas id="gl" tabindex="0" aria-label="The valley of Kawabe. Move with the left thumb or WASD, turn the view by dragging, strike or talk with J, jump with Space, roll with Shift."></canvas>
+
+<div id="hud">
+  <div class="glass" id="res" role="status" aria-label="Resources">
+    <span title="Rice"><svg class="i"><use href="#i-rice"/></svg><b class="num" data-r="rice">0</b></span>
+    <span title="Wood"><svg class="i"><use href="#i-wood"/></svg><b class="num" data-r="wood">0</b></span>
+    <span title="Stone"><svg class="i"><use href="#i-stone"/></svg><b class="num" data-r="stone">0</b></span>
+    <span title="Village treasury, in mon" hidden><svg class="i"><use href="#i-mon"/></svg><b class="num" data-r="mon">0</b></span>
+    <span title="Villagers"><svg class="i"><use href="#i-pop"/></svg><b class="num" data-r="pop">0</b></span>
+  </div>
+  <div class="glass" id="goal"><svg class="i"><use href="#i-flag"/></svg><span></span></div>
+  <div class="glass" id="clock">
+    <div class="when"><small id="day">Spring · Day 1</small><b class="num" id="time">06:30</b></div>
+    <button class="ib" id="b-evo" aria-pressed="false" aria-label="Evolution mode: years pass, people age and the settlement grows on its own" title="Evolution mode"><svg class="i"><use href="#i-evo"/></svg></button>
+    <button class="ib" id="b-speed" aria-pressed="false" aria-label="Time-lapse: speed up the build clock" title="Time-lapse"><svg class="i"><use href="#i-ff"/></svg><b class="num">1×</b></button>
+    <button class="ib" id="b-dusk" aria-pressed="false" aria-label="Time of day: automatic cycle, or hold day, evening or night" title="Day and night"><svg class="i"><use href="#i-sun"/></svg><b class="num">A</b></button>
+    <button class="ib" id="b-ledger" aria-pressed="false" aria-expanded="false" aria-label="Open the village ledger (RuVector and rvlite)" title="Ledger"><svg class="i"><use href="#i-db"/></svg></button>
+    <button class="ib" id="b-hero" aria-label="Back to the adventure" title="Back to the adventure" style="background:rgba(255,217,138,.2);color:var(--accent)"><svg class="i"><use href="#i-hero"/></svg></button>
+  </div>
+
+  <div id="marks"></div>
+  <section class="glass" id="insp" hidden aria-live="polite"></section>
+
+  <aside class="glass" id="ledger" hidden aria-label="Village ledger">
+    <h2>Village ledger <button class="ib" id="b-ledger-x" aria-label="Close ledger"><svg class="i"><use href="#i-no"/></svg></button></h2>
+    <div id="eng"></div>
+    <h3>Ask the graph (Cypher, rvlite)</h3>
+    <textarea id="cy" rows="2" spellcheck="false" aria-label="Cypher query">MATCH (b:Building) RETURN b.id, b.kind, b.tier</textarea>
+    <div class="chips">
+      <button data-q="MATCH (b:Building) RETURN b.id, b.kind, b.tier">All buildings</button>
+      <button data-q="MATCH (b:Building) WHERE b.tier > 1 RETURN b.id, b.kind">Upgraded</button>
+      <button data-q="MATCH (p:Person) WHERE p.alive = 1 RETURN p.name, p.born, p.role, p.home">People</button>
+      <button data-q="MATCH (e:Event) RETURN e.year, e.text">Chronicle</button>
+      <button data-q="MATCH (s:State) RETURN s">State</button>
+      <button id="cyrun" style="background:#f3d489;color:#2a2412;font-weight:700">Run</button>
+    </div>
+    <div id="cyout">Results appear here.</div>
+    <div class="row"><button class="btn" id="b-save">Save now</button><button class="btn" id="b-new">New game</button></div>
+  </aside>
+
+  <nav class="glass" id="tools" role="toolbar" aria-label="Tools">
+    <button data-tool="select" aria-pressed="true"><svg class="i"><use href="#i-select"/></svg>Select</button>
+    <button data-tool="clear" aria-pressed="false"><svg class="i"><use href="#i-axe"/></svg>Clear land</button>
+    <button data-tool="house" aria-pressed="false"><svg class="i"><use href="#i-house"/></svg>House</button>
+    <button data-tool="store" aria-pressed="false"><svg class="i"><use href="#i-store"/></svg>Store</button>
+    <button data-tool="tower" aria-pressed="false"><svg class="i"><use href="#i-tower"/></svg>Tower</button>
+    <button data-tool="bridge" aria-pressed="false"><svg class="i"><use href="#i-bridge"/></svg>Bridge</button>
+    <button data-tool="field" aria-pressed="false" hidden><svg class="i"><use href="#i-field"/></svg>Field</button>
+    <button data-tool="workshop" aria-pressed="false" hidden><svg class="i"><use href="#i-workshop"/></svg>Workshop</button>
+    <button data-tool="market" aria-pressed="false" hidden><svg class="i"><use href="#i-market"/></svg>Market</button>
+    <button data-tool="school" aria-pressed="false" hidden><svg class="i"><use href="#i-school"/></svg>School</button>
+    <button data-tool="shop" aria-pressed="false" hidden><svg class="i"><use href="#i-shop"/></svg>Shop</button>
+    <button data-tool="hall" aria-pressed="false" hidden><svg class="i"><use href="#i-hall"/></svg>Hall</button>
+    <button data-tool="jail" aria-pressed="false" hidden><svg class="i"><use href="#i-jail"/></svg>Lock-up</button>
+    <button data-tool="grave" aria-pressed="false" hidden><svg class="i"><use href="#i-grave"/></svg>Graves</button>
+    <button data-tool="post" aria-pressed="false" hidden><svg class="i"><use href="#i-post"/></svg>Guard</button>
+    <button data-tool="mill" aria-pressed="false" hidden><svg class="i"><use href="#i-mill"/></svg>Mill</button>
+    <button data-tool="tea" aria-pressed="false" hidden><svg class="i"><use href="#i-tea"/></svg>Tea house</button>
+    <button data-tool="bakery" aria-pressed="false" hidden><svg class="i"><use href="#i-bun"/></svg>Bakery</button>
+    <button data-tool="ramen" aria-pressed="false" hidden><svg class="i"><use href="#i-bowl"/></svg>Noodles</button>
+    <button data-tool="sake" aria-pressed="false" hidden><svg class="i"><use href="#i-sake"/></svg>Sake shop</button>
+    <button data-tool="eatery" aria-pressed="false" hidden><svg class="i"><use href="#i-fish"/></svg>Eating house</button>
+    <button data-tool="smithy" aria-pressed="false" hidden><svg class="i"><use href="#i-anvil"/></svg>Smithy</button>
+    <button data-tool="lantern" aria-pressed="false" hidden><svg class="i"><use href="#i-lamp"/></svg>Lantern house</button>
+    <button data-tool="bath" aria-pressed="false" hidden><svg class="i"><use href="#i-steam"/></svg>Hot spring</button>
+    <button data-tool="inn" aria-pressed="false" hidden><svg class="i"><use href="#i-house"/></svg>Inn</button>
+    <button data-tool="music" aria-pressed="false" hidden><svg class="i"><use href="#i-koto"/></svg>Music house</button>
+    <button id="b-adv" aria-pressed="true" aria-label="Site advisor: suggest sites with RuVector"><svg class="i"><use href="#i-star"/></svg>Advisor</button>
+  </nav>
+  <div id="adv">
+    <div class="ink" id="vit" role="status" aria-label="Health"><img id="myface" class="face" alt="Your portrait" hidden><span id="hp"></span><span id="mon" title="Mon"><svg class="i"><use href="#i-mon"/></svg><b class="num">0</b></span><span class="lv" aria-hidden="true">Lv</span><button id="lvl" type="button" aria-label="Level 1. Open your path."><b class="num">1</b></button></div>
+    <div class="glass" id="sky" role="status"><svg class="i"><use href="#i-sun"/></svg><b>Spring</b></div>
+    <div class="ink" id="obj" hidden><svg class="i"><use href="#i-flag"/></svg><span id="objt"></span><b class="num" id="objd"></b></div>
+    <div id="mapbox"><canvas id="mini" width="192" height="192" role="img" aria-label="Map of the valley. Open the journal."></canvas><button id="b-menu" aria-label="Menu" aria-expanded="false"><svg class="i"><use href="#i-menu"/></svg></button><span id="gfxtip" aria-hidden="true"></span></div>
+    <div class="glass" id="bossbar" hidden><span id="bossn"></span><i><u id="bossf"></u></i></div>
+    <div id="card"><small id="cardk"></small><h2 id="cardt"></h2><p id="cards"></p></div>
+    <div id="arrow" aria-hidden="true" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 2l8.5 19-8.5-5.2L3.5 21z"/></svg></div>
+    <div id="joy" aria-hidden="true"><i></i></div>
+    <div id="pad">
+      <div id="fan" role="group" aria-label="More actions">
+        <button class="pb fb" id="bw" aria-label="Choose an arm or something you carry"><span class="fc"><svg class="i"><use href="#i-swap"/></svg><small data-key="R">Arms</small></span></button>
+        <button class="pb fb" id="bh" aria-label="Whistle for your horse"><span class="fc"><svg class="i"><use href="#i-whistle"/></svg><small data-key="V">Whistle</small></span></button>
+        <button class="pb fb" id="bq" hidden aria-label="Use the quick item"><span class="fc"><svg class="i"><use href="#i-rice2"/></svg><small data-key="3">Item</small><b class="num" id="bqn">1</b></span></button>
+        <button class="pb fb" id="bl" hidden aria-label="Ember lantern"><span class="fc"><svg class="i"><use href="#i-lamp"/></svg><small data-key="1">Lamp</small><em></em></span></button>
+        <button class="pb fb" id="bn" hidden aria-label="Waking bell"><span class="fc"><svg class="i"><use href="#i-bell"/></svg><small data-key="2">Bell</small><em></em></span></button>
+        <button class="pb fb" id="fbf" hidden aria-label="Leap with the wing"><span class="fc"><svg class="i"><use href="#i-wing"/></svg><small data-key="T">Wing</small></span></button>
+        <button class="pb fb" id="fbe" hidden aria-label="Call the eagle"><span class="fc"><svg class="i"><use href="#i-eagle"/></svg><small data-key="Y">Eagle</small></span></button>
+        <button id="fanx" aria-label="Close the fan"><svg class="i"><use href="#i-no"/></svg></button>
+      </div>
+      <button class="pb" id="bfan" aria-label="More actions: swap, whistle, item" aria-expanded="false" aria-controls="fan"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="#e9c477" stroke="#6f5120" stroke-width=".7" stroke-linejoin="round"><path d="M16 25.5L2.6 15.2A17 17 0 0 1 7 9.6z"/><path d="M16 25.5L7.6 9.2a17 17 0 0 1 5.6-2.3z"/><path d="M16 25.5L13.9 6.8a17 17 0 0 1 4.2 0z"/><path d="M16 25.5l2.8-18.6a17 17 0 0 1 5.6 2.3z"/><path d="M16 25.5l9-15.9a17 17 0 0 1 4.4 5.6z"/></g><circle cx="16" cy="26" r="2.1" fill="#f6dc9c" stroke="#6f5120" stroke-width=".7"/><path d="M12.6 29.4h6.8" stroke="#e9c477" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+      <button class="pb" id="bj" aria-label="Jump"><svg class="i"><use href="#i-leap"/></svg><small data-key="Space">Jump</small></button>
+      <button class="pb" id="bk" aria-label="Kick"><svg class="i"><use href="#i-foot"/></svg><small data-key="F">Kick</small></button>
+      <button class="pb" id="bg" aria-label="Guard: hold"><svg class="i"><use href="#i-guard"/></svg><small data-key="C">Guard</small><em></em></button>
+      <button class="pb" id="bf" hidden aria-label="Leap with the wing"><svg class="i"><use href="#i-wing"/></svg><small data-key="T">Wing</small></button>
+      <button class="pb" id="be" hidden aria-label="Call the eagle"><svg class="i"><use href="#i-eagle"/></svg><small data-key="Y">Eagle</small></button>
+      <button class="pb" id="bb" aria-label="Roll"><svg class="i"><use href="#i-roll"/></svg><small data-key="Shift">Roll</small></button>
+      <button class="pb big" id="ba" aria-label="Strike"><svg class="i"><use href="#i-staff"/></svg><small id="bat" data-key="J">Strike</small></button>
+    </div>
+    <section class="glass" id="dlg" hidden><b id="dwho"></b><p id="dtxt"></p><div id="dopt"></div><i id="dnext" aria-hidden="true">▾</i></section>
+    <div class="sr" id="sr" aria-live="polite"></div>
+    <aside class="glass panel" id="menu" hidden aria-label="Menu">
+      <h2><span class="ttl"><span id="place">Kawabe</span><span class="jp" id="placejp" lang="ja">川辺</span></span><i class="sprig" aria-hidden="true"></i><button class="ib" data-m="close" aria-label="Close menu"><svg class="i"><use href="#i-no"/></svg></button></h2>
+      <img class="hero" data-pic="village" alt="" width="621" height="621">
+      <div class="mlist">
+        <button class="big" data-m="journal"><img data-pic="journal" alt=""><span>Journal<small>Map, tale, pack, path, finds</small></span></button>
+        <button class="big" data-m="shops"><img data-pic="shop" alt=""><span>Shops<small>Open, own, visit</small></span></button>
+        <button class="big" data-m="look"><img data-pic="robe" alt=""><span>Your look<small>Clothes, hair, name</small></span></button>
+        <button class="big" data-m="build"><img data-pic="build" alt=""><span>Build mode<small>Raise the village</small></span></button>
+        <button class="big" data-m="land"><img data-pic="village" alt=""><span>Claim land<small>Build out in the country</small></span></button>
+        <button class="big" data-m="film"><img data-pic="day" alt=""><span>Opening film<small>Watch it again, or save it</small></span></button>
+        <div class="set">
+          <button data-m="light"><img data-pic="day" alt="">Time of day<b id="m-light">Auto</b></button>
+          <button data-m="pace"><img data-pic="duration" alt="">Day length<b id="m-pace">10 min</b></button>
+          <button data-m="season"><img data-pic="season" alt="">Season<b id="m-season">Turning</b></button>
+          <button data-m="sky"><img data-pic="weather" alt="">Weather<b id="m-sky">Changing</b></button>
+        </div>
+        <details class="fold"><summary><img data-pic="combat" alt="">Controls &amp; combat</summary><div class="in">
+          <button data-m="help">Controls and fighting</button>
+          <button data-m="skip"><span>Skip the story (free play)</span></button>
+        </div></details>
+        <details class="fold"><summary><img data-pic="sound" alt="">Display &amp; sound<b id="m-sound">On</b></summary><div class="in">
+          <button data-m="sound">Sound: on or off</button>
+          <button data-m="gfx">Graphics<b id="m-gfx">Auto</b></button>
+          <button data-m="fps">Frame rate<b id="m-fps">Auto</b></button>
+          <button data-m="bench">Measure this device</button>
+          <button type="button" data-full hidden>Full screen</button>
+          <button type="button" tabindex="-1">Game controller<b id="m-pad">None</b></button>
+          <button data-m="voices">Voices by Claude<b id="m-voices"></b></button>
+        </div></details>
+        <details class="fold"><summary><img data-pic="evolution" alt="">Evolution<b id="m-evo"></b></summary><div class="in">
+          <button data-m="evo">Evolution: on or off</button>
+          <button data-m="minds">Minds of the valley</button>
+          <button data-m="ledger">Village ledger</button>
+          <button data-m="new">New game</button>
+        </div></details>
+      </div>
+      <p class="keys">With a keyboard, press H to see every key.</p>
+    </aside>
+    <aside class="glass panel" id="look" hidden aria-label="Your look">
+      <h2><span class="ttl">Your look<span class="jp" lang="ja">姿</span></span> <span class="turns"><button class="ib" data-turn="0.8" aria-label="Turn left"><svg class="i"><use href="#i-rot"/></svg></button><button class="ib" data-any="1" aria-label="Surprise me"><svg class="i"><use href="#i-dice"/></svg></button></span><button class="ib" data-m="close" aria-label="Close your look"><svg class="i"><use href="#i-no"/></svg></button></h2>
+      <div class="rows"></div>
+    </aside>
+    <aside class="glass panel" id="shops" hidden aria-label="Shops">
+      <h2><span class="ttl">Shops<span class="jp" lang="ja">店</span></span> <span class="purse"><svg class="i"><use href="#i-mon"/></svg><b class="num" id="shopmon">0</b></span> <button class="ib" data-m="close" aria-label="Close shops"><svg class="i"><use href="#i-no"/></svg></button></h2>
+      <p class="lead">Open one and it goes up by the road, with somebody to keep it. Shops and houses you own earn money all day, even while you are away.</p>
+      <ul id="shoplist"></ul>
+    </aside>
+    <aside class="glass panel" id="help" hidden aria-label="Controls and fighting">
+      <h2><span class="ttl">Controls<span class="jp" lang="ja">手引</span></span><i class="sprig" aria-hidden="true"></i><button class="ib" data-m="close" aria-label="Close controls"><svg class="i"><use href="#i-no"/></svg></button></h2>
+      <table><thead><tr><th>To</th><th>Touch</th><th>Keys and mouse</th></tr></thead><tbody>
+        <tr><td>Walk, run</td><td>Left thumb</td><td>W A S D, arrows</td></tr>
+        <tr><td>Look round</td><td>Drag on the right</td><td>Q and E, or drag</td></tr>
+        <tr><td>Strike, talk, chop</td><td>Strike</td><td>J, Enter, click</td></tr>
+        <tr><td>Kick</td><td>Kick</td><td>F or K</td></tr>
+        <tr><td>Guard</td><td>Hold Guard</td><td>Hold C, L or right button</td></tr>
+        <tr><td>Jump: over fences, stones and low sweeps; strike in the air for a heavier blow</td><td>Jump; hold for higher</td><td>Space</td></tr>
+        <tr><td>Heavy blow</td><td>Guard + Strike</td><td>Guard + J</td></tr>
+        <tr><td>Roll</td><td>Roll</td><td>Shift</td></tr>
+        <tr><td>Choose an arm or a belonging, or throw</td><td>Arms / Throw</td><td>R (X next, Z back or drop)</td></tr>
+        <tr><td>Choose a weapon</td><td>Journal, Pack</td><td>4 to 9, and 0</td></tr>
+        <tr><td>Search the fallen</td><td>Stand over them, Search</td><td>J</td></tr>
+        <tr><td>Levels and skills</td><td>The number beside your mon</td><td>M, then Path</td></tr>
+        <tr><td>Call your horse</td><td>Whistle</td><td>V or G</td></tr>
+        <tr><td>Leap and glide</td><td>Wing, then steer with the stick; hold Dive to drop</td><td>T, then Space to dive</td></tr>
+        <tr><td>Call the eagle</td><td>Eagle, then Let go when you are high enough</td><td>Y, then T</td></tr>
+        <tr><td>Look up at the peaks</td><td>Drag up on the view</td><td>Drag with the mouse</td></tr>
+        <tr><td>Riding</td><td>Kick spurs, Roll gets down</td><td>F spurs, Shift gets down</td></tr>
+        <tr><td>Lantern, bell, item</td><td>Their buttons</td><td>1, 2, 3</td></tr>
+        <tr><td>Journal, menu, build</td><td>Map, menu</td><td>M, Esc, B</td></tr>
+        <tr><td>Game controller</td><td colspan="2">Sticks walk and look. A strike or talk, B roll, X kick, Y jump, LB guard, RB swap, LT item. Cross: lantern, bell, whistle. Start menu, Back journal.</td></tr>
+      </tbody></table>
+      <h3>Fighting</h3>
+      <ul><li><b>Three in a row.</b> Strike, strike, strike: the third is the hard one. Kicks run in threes too, and may be mixed in. The third kick sweeps the legs away.</li>
+        <li><b>Guard in time.</b> Raise it just as a blow lands and it is turned aside. They reel, a gold ring shows, and your next blow does far more.</li>
+        <li><b>Heavy blow.</b> From behind the guard, Strike goes slowly through any shield and throws them down.</li>
+        <li><b>Out of a roll.</b> Press Strike while rolling to rush in, or Kick to slide and sweep the legs.</li>
+        <li><b>Hold, then let go.</b> Strike: strong cut, whirlwind, mountain breaker, the longer the better. Kick: flying kick, then wheel kick.</li>
+        <li><b>Chains.</b> Strike Strike Kick is the crane sweep (one more Strike: thousand petals). Kick Kick Strike is the rising dragon. Strike Kick Strike is the turning reed. Strike and Kick together is the palm burst.</li>
+        <li><b>In the air,</b> Strike is the falling star and Kick the diving heel. <b>From a guard,</b> Kick is a shoulder charge, and after a long moment Strike is the still-water cut. A short tap of Guard flicks a blow aside.</li>
+        <li><b>Hold Roll</b> as you run for the fleet step.</li>
+        <li><b>Whatever is to hand.</b> Branches, stones, jars, pot lids, torches: pick them up, swing them, throw them. A tree felled on top of someone counts.</li>
+        <li><b>Left in peace you mend</b> slowly, and faster by a fire or indoors. Sleep mends everything.</li>
+        <li><b>Music.</b> Old Neiro, at the music house, teaches koto, shamisen, shakuhachi and drum. Buy one and it can be played anywhere, from your pack. People stop to listen.</li></ul>
+    </aside>
+    <aside class="glass panel" id="journal" hidden aria-label="Journal">
+      <h2><span class="ttl">Journal<span class="jp" lang="ja">旅日記</span></span><i class="seal jp" id="jseal" lang="ja" aria-hidden="true">地図</i><i class="sprig" aria-hidden="true"></i><button class="ib" data-m="close" aria-label="Close journal"><svg class="i"><use href="#i-no"/></svg></button></h2>
+      <div class="tabs" role="tablist" aria-label="Journal pages">
+        <button role="tab" data-tab="map" aria-selected="true"><svg class="i"><use href="#i-map"/></svg>Map</button>
+        <button role="tab" data-tab="tale" aria-selected="false"><svg class="i"><use href="#i-book"/></svg>Tale</button>
+        <button role="tab" data-tab="pack" aria-selected="false"><svg class="i"><use href="#i-pack"/></svg>Pack</button>
+        <button role="tab" data-tab="path" aria-selected="false"><svg class="i"><use href="#i-path"/></svg>Path</button>
+        <button role="tab" data-tab="finds" aria-selected="false"><svg class="i"><use href="#i-star"/></svg>Finds</button>
+      </div>
+      <section id="j-map" role="tabpanel" aria-label="Map">
+        <div id="mapwrap">
+          <canvas id="bigmap" width="900" height="900" role="img" aria-label="Map of the valley. Drag to move it, pinch or use the buttons to zoom, tap a mark to read about it."></canvas>
+          <div id="mapbtns"><button data-z="in" aria-label="Zoom in"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button><button data-z="out" aria-label="Zoom out"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button data-z="me" aria-label="Centre on the wayfarer"><svg class="i"><use href="#i-hero"/></svg></button></div>
+        </div>
+        <div id="mapinfo" aria-live="polite"></div>
+        <details class="fold" id="mapfold"><summary><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>Legend</summary><div id="mapkey"></div></details>
+      </section>
+      <section id="j-tale" role="tabpanel" aria-label="Tale" hidden><img class="banner" data-pic="journey" alt="" width="621" height="621"><div id="jbody"></div></section>
+      <section id="j-pack" role="tabpanel" aria-label="Pack" hidden><div id="packbody"></div><img class="foot" data-pic="footer" alt="" width="479" height="142"></section>
+      <section id="j-path" role="tabpanel" aria-label="Path" hidden><div id="pathbody"></div></section>
+      <section id="j-finds" role="tabpanel" aria-label="Finds" hidden><div id="findsbody"></div><img class="foot" data-pic="hills" alt="" width="467" height="93"></section>
+    </aside>
+    <aside class="glass panel" id="otoya" hidden aria-label="Music">
+      <h2><span class="ttl"><span id="mu-t">Music house</span><span class="jp" id="mu-jp" lang="ja">音屋</span></span><i class="seal jp" id="mu-seal" lang="ja" aria-hidden="true">箏</i><i class="sprig" aria-hidden="true"></i><button class="ib" data-mu="close" aria-label="Close"><svg class="i"><use href="#i-no"/></svg></button></h2>
+      <div id="mu-list">
+        <div class="tabs" id="mu-tabs" role="tablist" aria-label="Instruments"></div>
+        <p id="mu-say"></p>
+        <div id="mu-songs"></div>
+        <div id="mu-foot"></div>
+        <div id="mu-set"><button class="btn" type="button" id="mu-beat" data-mu="beat" aria-pressed="true">Keep the beat</button><button class="btn" type="button" id="mu-slow" data-mu="slow" aria-pressed="false">Slowly</button><button class="btn" type="button" id="mu-lag" data-mu="lag" aria-pressed="false">Sound: no delay</button></div>
+      </div>
+      <div id="mu-stage" hidden>
+        <div id="mu-top"><button class="ib" type="button" data-mu="back" aria-label="Back to the pieces"><svg class="i" viewBox="0 0 24 24"><path d="M14.500 5.500L8 12l6.500 6.500"/></svg></button><b id="mu-name"></b><span id="mu-info" aria-live="polite"></span></div>
+        <div id="mu-play"><canvas id="mu-lanes" aria-hidden="true"></canvas><div id="mu-end" hidden></div></div>
+        <div id="mu-pads" role="group" aria-label="Play"></div>
+        <div id="mu-ctl"><button class="btn" type="button" data-mu="again">Start again</button><button class="btn" type="button" data-mu="hear" hidden>Hear it back</button><button class="btn pri" type="button" data-mu="keep" hidden>Keep this tune</button></div>
+      </div>
+    </aside>
+    <aside class="glass panel" id="mindsp" hidden aria-label="Minds of the valley">
+      <h2><span class="ttl">Minds of the valley<span class="jp" lang="ja">心</span></span><button class="ib" data-m="close" aria-label="Close"><svg class="i"><use href="#i-no"/></svg></button></h2>
+      <div id="mbody"></div>
+    </aside>
+  </div>
+  <div id="toast" role="status"></div>
+</div>
+<div id="fade"></div>
+<div class="glass" id="trouble" hidden role="alert"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

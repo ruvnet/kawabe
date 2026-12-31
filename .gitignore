@@ -1,0 +1,10 @@
+node_modules/
+__pycache__/
+*.blend1
+tests/out/
+desktop/windows/dist/
+desktop/windows/src-tauri/target/
+desktop/windows/src-tauri/gen/
+desktop/windows/pack/*.exe
+desktop/windows/pack/*.dll
+.DS_Store

@@ -1,0 +1,31 @@
+# 0045 A Mac's graphics: Apple's chips and screens with small pixels
+
+## Why
+The player asked whether the game can be tuned for a Mac's graphics where they are there. The game was looked at on the player's own Mac mini (an Apple chip, a screen with two pixels to the point), in the desktop app's browser, at the version before this one.
+
+## Found
+- **There is no separate "Mac mode" to switch on.** WebGPU on a Mac already draws through Metal, in Chrome and the desktop app as in Safari. What can differ is how the buffers are kept, how many pixels are drawn, and which settings a Mac is given.
+- **The Mac was given a phone's settings.** The game took any window under 700 points on its short side for a small device. The app's browser pane is 1024 by 768 and the game's frame inside it a little under 700 high, so the Mac mini got the phone's lot: pixels capped at one and a half to the point, scanned surfaces at half size, coarser ground, 110,000 grass blades for 280,000, a start at High.
+- **At a desk-sized window it began at Ultra with 2880 by 1800 pixels and then gave way step by step.** Pictures at 7, 13, 20, 28 and 37 seconds show the picture getting softer and softer, and after four minutes the plain colours of Low. Whether the chip really could not keep up or the frames were held back by the pane (it was not on the screen) could not be told from pictures. The clock that decides only sees how often the screen is served, not how long the chip worked.
+- The renderer's passes already suit a chip that draws tile by tile: the many-sampled scene and its depth are cleared at the start of their pass and thrown away at the end, and only the resolved picture is kept.
+
+## Decided
+- **What the chip is** (`js/chip.js`). From the little a browser says (the maker's name, sometimes the family; Safari says "apple" and nothing more): one of Apple's own chips or not, a Mac or not (an iPad calls itself a Mac, but a Mac has no touch screen), no chip at all. It is never a promise about speed.
+- **A Mac with an Apple chip is not a small device,** however narrow the game's pane is. It keeps the full settings. A phone, a tablet and every other computer are judged as before.
+- **Buffers that need no memory.** Where the browser knows them (`GPUTextureUsage.TRANSIENT_ATTACHMENT`, Chrome 146 and later), the many-sampled scene, its depth buffer and the mirror's depth buffer are marked as lasting one pass only. A chip that draws tile by tile can then keep them in the tile's own memory and never give them a place in the computer's: at 2880 by 1800 that is some 250 MB for the scene and its depth. It is tried once on an 8 by 8 picture before the first frame, in passes built as the game builds its own; a refusal costs only the saving. Not only on a Mac: every browser that knows the flag is told.
+- **A screen with small pixels** (two to the point, on a computer; `js/look.js`). Half size there is as sharp as full size on an ordinary monitor, and full size is four times the work. So the steps of picture size go deeper (100, 85, 72, 61, 52 per cent), all of them are used before a level is given up (mist, soft shadows and the water's mirror are worth more than pixels too small to see), the next level down begins at 72 per cent, and the start is the largest size within a number of pixels guessed from the chip (3.4, 4.6 or 6.4 million on a Mac by its count of cores, 3 million elsewhere), which the clock corrects: up after four good seconds, down after a second and a half of bad ones. A window of ordinary size on such a Mac starts at full size as before. On a screen that shows more than sixty frames a second, a frame under 11.5 ms climbs four times as fast.
+- **A steady thirty only at the very end** on such a screen: once the levels are spent too, not as soon as the picture is small.
+- **One line in the console,** `[kawabe] graphics {…}`: near the start, a while in, and whenever the level or the size changes. It says what the chip calls itself, the level and size, the time between frames, the game's own code time, and on a Mac how long the chip worked on a frame (one frame in eight is timed from its first pass to its last, and by when the chip reports it finished). These two are measured and shown, not yet acted on.
+- The panel's Renderer lines name the chip, say whether the scene's buffers stay on it, and at what size the picture is drawn. "Measure this device" may choose any of the deeper steps on such a screen.
+
+## Not done
+- **Acting on the chip's own time.** A frame clock that only sees the screen cannot tell a slow chip from frames that are held back by something else (a pane out of sight, a battery saver, the game's own code), and gives way all the same. The chip's time would tell them apart. It is measured now; the rule waits for numbers from a real Mac.
+- **Wide colour and high dynamic range.** A Mac's screen can show more than the game sends. Sending it means a different last step for every picture, and it could not be looked at here.
+- **Sharper filtering of the ground at a low angle** (anisotropic). Tried at eight samples: at the game's steep view no difference could be seen, and what it does to the water's glitter in motion could not be judged.
+- Found by the way and left alone: the rule that drops a level at once when the game hardly moves (`crawl`) never runs, because the count of drawn frames it waits for stops at two.
+
+## Checked
+- Without a browser: what the game makes of thirteen kinds of browser and chip (65 checks); the clock on ordinary screens against the clock of the version before, step for step over 400 random runs, and on dense screens for a fast, a middling, a slow and a hopeless chip, a side pane, a 5K screen and a 120-a-second screen (416 checks).
+- In the test browser (no chip: the processor draws): the lean buffers accepted at every level with no error, a picture with and without them side by side, the whole-frame time and the finished-work time agreeing (2724 ms and 2734 ms against 2713 ms for the passes added up); pretending to be a Mac in a narrow pane (full settings, 2000 by 1300 drawn) and in a larger window (start at 85 per cent).
+- The play-through batteries.
+- On the player's Mac: the version before this one was seen drawing correctly on the Apple chip. This version there: see the notes for what was read back after it passed review.

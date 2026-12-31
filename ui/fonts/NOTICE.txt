@@ -1,0 +1,11 @@
+The fonts in this folder are subsets, made for this game, of two open fonts.
+
+crimson-400.woff2, crimson-400i.woff2, crimson-600.woff2
+  Crimson Text. Copyright 2010 The Crimson Text Project Authors (https://github.com/googlefonts/Crimson).
+  SIL Open Font License, Version 1.1. Its full text is in OFL-CrimsonText.txt.
+
+mincho-600.woff2
+  Noto Serif CJK JP SemiBold, 172 characters of it. Copyright 2017-2023 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+  SIL Open Font License, Version 1.1: the same licence, whose text is in OFL-CrimsonText.txt.
+
+The game's style sheet calls them "Kawabe Serif" and "Kawabe Mincho". Those are only names used inside this page.

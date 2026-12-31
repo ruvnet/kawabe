@@ -1,0 +1,38 @@
+# 0041 Matsynth's snow, fires that know the weather, and a rougher world
+
+## Why
+The player sent word of Matsynth, an open-source Rust library that makes materials by working out how they form instead of storing pictures of them ("a 28 MB stone road became 85 kB"), and had asked before for: better snow with more light and air in it; a fire that melts the snow round it and leaves the ground green and wet, but not indoors; rain that wears a fire down to smoke and steam; newer models for the hares, the things picked up and the rocks; and better waterfalls.
+
+## What Matsynth is, and what it can do for this game
+Read from github.com/xirtus/Matsynth at commit `8b407c5` (the crate now calls itself `mapsynth`; MPL-2.0):
+- **Generators that run on the processor** (Rust): 22 barks, 35 rock faces, 35 grounds, judged against photo scans. They write ordinary maps.
+- **Shaders with no pictures at all**: 27 building materials that are solid all the way through (with burnt, wet and worn states), six soils, snow and ice, cloth, pile. Each is a function of a point in space.
+- **Tracing**: a scanned pavement of laid stones kept as a drawing. This is the 28 MB to 85 kB case, and it needs a scan of laid stones to start from.
+
+Where Kawabe's 23.4 MB are (seq 66): the people and animals 13.2, code 2.6, the RuVector, ruv-FANN and Pulse engines 2.5, music 2.4, **textures 1.6 (the ten ground scans 1.1)**, the interface 1.0. Matsynth cannot make a person. If it replaced every ground scan the download would be 5 % smaller, so size was not the reason to use it. What it has that the game lacked is **snow that is worked out**, and that was already asked for.
+
+Tried before deciding: its shader files compile unchanged in the browser's WebGPU. Asked once per point, in a compute pass, two squares of snow at 512 × 512 take 8.5 s on a renderer with no graphics chip at all (two processor cores), 2.3 s at 256; a real chip is expected to be far quicker, and that has not been measured. The same shader asked at every pixel of the screen every frame would be far too slow on a phone, so it is not used that way.
+
+## Decided
+- **Two of its files are carried unchanged**: `vendor/matsynth/tools.wgsl` and `snow.wgsl`, with its licence and a note of where they are from. `js/matsynth.js` fetches them as text and compiles them **by themselves**, never as part of the game's own drawing code: if a chip will not have them, nothing else is affected.
+- **Grown after the valley is up** (2.6 s after it is first drawn), with pipelines made in the background. Not on a renderer that only stands in for a chip. Every step is watched for faults inside its own error scope, so a refusal never reaches the game's own fault notice. `?ms=64` grows it at that size anywhere, for trials.
+- **What is grown**: two squares that repeat, written over two new layers of the surface stack (`js/grain.js`, now ten layers): snow the wind has packed into low ridges, and snow that has been trodden. A square is made to repeat by fading, near two of its edges, into the snow one square further on. Until they are grown, or if they never are, plainer ones of the game's own stand in those layers.
+- **The colour of snow comes from Matsynth** (`snow_optics`: what ice was measured to do to light, grain size and density): powder 0.975 0.986 0.996, slush 0.876 0.930 0.978. The game draws snow a little under its true whiteness to leave room for the sun on it; the hue is Matsynth's. The numbers are the same on every chip, so they are also built in for where the shader cannot run.
+- **Where the layers lie**: packed snow where the ground is open and level (in patches), trodden snow on the roads, powder elsewhere. Wet snow (rained on, or at the edge of a thaw) takes the slush colour and shines.
+- **Crystals** (`sparkle` in `js/gfx.js`, the game's own): here and there one throws the sun back, or the wayfarer's lantern; which one changes as the eye moves. Never finer than a pixel.
+- **Deeper snow**: once much has fallen it lies on steeper ground. Lying snow throws the sky's light back up, so everything is lit from below as well. Falling snow hangs in the air as haze, so lamps and a low sun show in it (the misty air was already lit by lamps and cut by shadows).
+- **A fire out of doors thaws its ring** (`F.melt` in `js/flame.js`, `meltAt` in the shaders): the four nearest fires are told to every shader in the shared block (which grows from 496 to 592 bytes). Inside the ring no snow lies, the ground is wet, the turf is green and the grass stands up again. Snowflakes near a fire are lit by it, and right over it none are left. A newly lit fire takes about five seconds to clear its ring; one first seen from far off has already cleared it. Lanterns, fires under a roof and fires that are carried thaw nothing. Rooms have no weather.
+- **Rain wears a fire down** (`js/flame.js`): a camp fire lasts about 75 seconds of steady rain. It shrinks, throws fewer sparks, smokes more and steams; then it is out and the steam dies away over half a minute. Its lamp dims with it. Fifty seconds after the rain it has caught again from its coals. Snowfall only damps it. A house on fire soaks three times more slowly (the game's rules already let rain put such fires out). Hearths, kilns and lanterns are sheltered and are left alone.
+- **Rocks** (`stone` in `js/geo.js`): a lump split along seven flat faces, worn at the edges, with moss where it faces the sky, in place of a ball with dents. It draws exactly the 32 random numbers the old stone drew, so nothing placed after a stone has moved (checked: where things stand and what blocks the way are unchanged). The scenery has 237,705 points where it had 198,783.
+- **The hare** has a body and a skeleton like the fox and the cat (`tools/skeleton/critter.py`, 3,049 points, 146 kB), and a gait of its own: hind feet together, then the fore. Its winter coat is a second skin on the same shape (25 kB).
+- **Things picked up**: the coin is a cast coin with a rim and a square hole right through it; the blossom has five notched petals and stamens; the pearl is round.
+- **The waterfall** leaves the rock where the rock drops away and falls free, as a thrown stone would, and lands lower down (`buildFalls` in `js/water.js`). Where it is in the air it draws together, frays and turns white; the sun and the sky show on its skin; spray stands at its foot. Its normals say how far off the rock it is, by their length.
+
+## Not done, and why
+- **Matsynth's solid and earth shaders** (64 kB of text between them) are not carried. Burnt and soaked timber and wet soil are what they would add; the game already darkens and glosses what is wet, and has its own charred ruins.
+- **Its processor generators** (bark, rock faces, grounds) would need the Rust crate built and run here. It is somebody else's code and was only read, not run. They would also produce maps as large as the scans they replace.
+- **The ground scans stay.** Nothing grown here replaces one, so the download is not smaller: it is 0.2 MB larger (the hare, the shader text, the licence).
+- **Hens and chicks** are not in the game and were not added.
+
+## Checked, and not
+Checked on the renderer without a graphics chip: every graphics level starts; the fire rules by themselves (`t/fireunit.mjs`, 15 checks); Matsynth's snow grown inside the game at 64 and 256; pictures of a fire in snow by day and by night, a half-drowned fire in rain, the rocks, the hare in both coats, the things picked up and the waterfall. Not checked: any real graphics chip, an iPhone or iPad (whose WGSL compiler is a different one: if it refuses the files the game's own snow stays), how long the growing takes there, and the frame rate.
