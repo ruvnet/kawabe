@@ -202,7 +202,30 @@ fn contact(xz: vec2f) -> f32 { if (g.camPos.w > 1.5) { return 1.0; }      // ind
 // the shadow of the cloud deck overhead: the same field the clouds themselves are drawn from (deck() in atmos.js), carried down the sun's light
 ${CLOUDSHADE}
 fn grade(c: vec3f) -> vec3f { let x = max(c, vec3f(0.0)); return x * 1.12 / (1.0 + x * 0.30); }
+// ---- seen from under the water (g.cold.z: the eye is under)
+const SEA: f32 = ${WATER_Y.toFixed(2)};
+fn seaNet(p: vec2f) -> f32 { let t = g.misc.x; let a = vn(p * 0.62 + vec2f(t * 0.31, -t * 0.22)); let b = vn(p * 0.97 + vec2f(-t * 0.27, t * 0.25) + 7.0); let c = 1.0 - min(abs(a + b - 1.0) * 5.5, 1.0); return c * c; }      // light gathered by the waves into a moving net
+fn dayIn() -> f32 { return clamp(dot(g.sunCol.rgb, vec3f(0.30, 0.45, 0.15)) * 0.85 + dot(g.sky.rgb, vec3f(0.3, 0.5, 0.2)) * 0.75, 0.05, 1.4); }
+fn seaCol(y: f32) -> vec3f { let d = clamp((SEA - y) / 9.0, 0.0, 1.0); return mix(vec3f(0.13, 0.66, 0.70), vec3f(0.025, 0.24, 0.38), sqrt(d)) * dayIn(); }
+// the top of the water from below: a round window onto the sky straight up, and outside it a mirror of the deep
+fn ceiling(p: vec3f, dir: vec3f, seen: vec3f, real: f32) -> vec3f {
+  let t = g.misc.x; let w = vec2f(vn(p.xz * 0.9 + vec2f(t * 0.7, t * 0.3)) - 0.5, vn(p.zx * 0.9 + vec2f(-t * 0.5, t * 0.6) + 11.0) - 0.5) + 0.5 * vec2f(vn(p.xz * 2.7 - vec2f(t, t * 0.6)) - 0.5, vn(p.zx * 2.7 + vec2f(t * 0.8, -t) + 5.0) - 0.5);
+  let up = dir.y + w.x * 0.22; let win = smoothstep(0.60, 0.74, up); let bent = normalize(vec3f(dir.x * 1.35 + w.x * 0.5, max(dir.y - 0.42, 0.06), dir.z * 1.35 + w.y * 0.5));
+  let sky = mix(skyLight(bent) * 1.15, seen, real * 0.7) + g.sunCol.rgb * pow(max(dot(bent, normalize(g.sunDir.xyz)), 0.0), 60.0) * 2.2;
+  return mix(seaCol(SEA - 3.0) * (0.75 + 0.5 * w.y) + vec3f(0.35, 0.62, 0.62) * seaNet(p.xz * 1.3) * 0.22 * dayIn(), sky, win);
+}
+fn drowned(col: vec3f, wpos: vec3f, sky: bool) -> vec3f {
+  let eye = g.camPos.xyz; let v = wpos - eye; var d = length(v); let dir = v / max(d, 0.001); var c = col; var end = wpos;
+  if (sky && dir.y <= 0.015) { d = 160.0; c = seaCol(eye.y - 6.0); end = eye + dir * d; }
+  else if (sky || wpos.y > SEA) { d = min((SEA - eye.y) / max(dir.y, 0.015), 160.0); end = eye + dir * d; c = ceiling(end, dir, col, select(1.0, 0.0, sky)); }
+  else { let l = normalize(g.sunDir.xyz); let deep = SEA - wpos.y; c = col * exp(-deep * vec3f(0.036, 0.016, 0.012)) * (1.02 + 1.5 * seaNet(wpos.xz + l.xz / max(l.y, 0.3) * deep) * exp(-deep * 0.16) * smoothstep(0.02, 0.25, g.sunDir.y) * (1.0 - g.sunDir.w)); }
+  let t = exp(-d * vec3f(0.066, 0.043, 0.039)); let mid = eye + dir * min(d, 14.0) * 0.5; var fill = seaCol(mid.y + dir.y * 3.0) * (0.80 + 0.45 * clamp(dir.y, -0.6, 1.0));
+  // shafts: the same net of light, seen edge on as it comes down
+  let l = normalize(g.sunDir.xyz); if (g.sunDir.w < 0.6 && l.y > 0.05) { var s = 0.0; let far = min(d, 20.0); let j = fract(52.9829189 * fract(dot(floor(dir.xz * 900.0), vec2f(0.0671, 0.00584)))); for (var i = 0; i < 6; i++) { let p = eye + dir * far * (f32(i) + 0.3 + 0.5 * j) / 6.0; if (p.y > SEA) { break; } let q = p.xz + l.xz / max(l.y, 0.35) * (SEA - p.y); s += smoothstep(0.45, 0.95, vn(q * 0.42 + vec2f(g.misc.x * 0.10, -g.misc.x * 0.07)) * 0.75 + seaNet(q * 0.8) * 0.35) * exp(-(SEA - p.y) * 0.14); } fill += g.sunCol.rgb * vec3f(0.30, 0.62, 0.60) * s / 6.0 * far * 0.026 * (1.0 - g.sunDir.w); }
+  return c * t + fill * (1.0 - t);
+}
 fn fogged(col: vec3f, wpos: vec3f) -> vec3f {
+  if (g.cold.z > 0.5) { return drowned(col, wpos, false); }
   let d = distance(wpos, g.camPos.xyz) * g.fog.a * (1.0 - 0.42 * smoothstep(7.0, 48.0, wpos.y));      // (the air is thinner the higher it lies: feet are lost in haze, summits stand clear)
   let low = 1.0 + 0.5 * clamp(1.0 - wpos.y * 0.25, 0.0, 1.0);
   let dir = normalize(wpos - g.camPos.xyz); let air = mix(g.fog.rgb, skyLight(vec3f(dir.x, max(dir.y, 0.0) * 0.5 + 0.06, dir.z)), 0.45);      // what lies far off takes the colour of the air that lies between: bluer first, and brighter toward the sun
@@ -430,7 +453,7 @@ fn fibre(t: vec3f, v: vec3f, l: vec3f, alb: vec3f, jit: f32) -> vec3f {
   return (vec3f(r) + trt + tt) / max(cd * cd, 0.12) * cl;
 }
 fn shade(i: VO) -> vec4f {
-  if (abs(kind() - 2.0) < 0.5) { return vec4f(skyColor(normalize(i.wpos - g.camPos.xyz)), 1.0); }
+  if (abs(kind() - 2.0) < 0.5) { if (g.cold.z > 0.5) { return vec4f(drowned(vec3f(0.0), i.wpos, true), 1.0); } return vec4f(skyColor(normalize(i.wpos - g.camPos.xyz)), 1.0); }
   let n0 = normalize(i.n); let l = normalize(g.sunDir.xyz); let toEye = g.camPos.xyz - i.wpos; let away = length(toEye); farOff = away; let v = toEye / away; let rich = g.atm.z > 0.5;
   var sway = max(i.a, 0.0); var emis = 0.0; var glow = 0.0;
   if (i.a < 0.0 && i.a > -1.1) { emis = -i.a; } else if (i.a <= -1.1 && i.a > -1.5) { glow = 1.0; }
@@ -1249,7 +1272,7 @@ export async function createRenderer(canvas, opts = {}) {
 
   if (!W.bglR) W.bglR = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: 2, texture: { sampleType: 'unfilterable-float' } }] });
   const Fi = createFlames({ device, GSTRUCT, HDR, SAMPLES, bglG, bglS, see: W.bglR, buffer });
-  const drops = (G) => (G.indoor || !G.wx ? 0 : Math.floor(FALL_MAX[rich] * Math.min(1, Math.max(G.wx[0], G.wx[2]) * 1.05)));      // how many streaks or flakes are in the air
+  const drops = (G) => (G.indoor || G.under || !G.wx ? 0 : Math.floor(FALL_MAX[rich] * Math.min(1, Math.max(G.wx[0], G.wx[2]) * 1.05)));      // how many streaks or flakes are in the air
   // a pass that is not told what it already knows
   function terse(p) { let pipe = null, ib = null; const g = [], v = []; return { setPipeline(x) { if (x !== pipe) p.setPipeline(pipe = x); }, setBindGroup(i, x) { if (g[i] !== x) p.setBindGroup(i, g[i] = x); }, setVertexBuffer(i, x, o, s) { if (o !== undefined) { v[i] = null; p.setVertexBuffer(i, x, o, s); } else if (v[i] !== x) p.setVertexBuffer(i, v[i] = x); }, setIndexBuffer(x, f) { if (ib !== x) p.setIndexBuffer(ib = x, f); }, draw(...a) { p.draw(...a); }, drawIndexed(...a) { p.drawIndexed(...a); }, drawIndirect(...a) { p.drawIndirect(...a); }, drawIndexedIndirect(...a) { p.drawIndexedIndirect(...a); }, end() { p.end(); } }; }
   let beats = 0;
@@ -1279,7 +1302,7 @@ export async function createRenderer(canvas, opts = {}) {
     gData.set(globals.lamp || [0, 0, 0, 0], 60); gData.set(globals.lampCol || [0, 0, 0, 0], 64); gData.set(globals.hero || [0, 0, 0, 0], 68);
     gData.set(inverse(globals.viewProj), 72); gData.set(prevVP || globals.viewProj, 88); prevVP = globals.viewProj.slice(); gData.set([2 * Math.tan((globals.fov || 0.5) / 2) / ch, globals.cover ?? 0.5, rich, globals.mist ?? 0], 104); gData.set([...(globals.sunTrue || globals.sunDir.slice(0, 3)), rich > 1 ? globals.blur || 0 : 0], 108);
     gData.set(globals.wx || [0, 0, 0, 0], 112); gData.set([...globals.look0, (globals.dist || 17) < 26 ? 30 : 64], 116); gData.set(globals.drift || [0, 0, 1, 0], 120); gData.set(globals.indoor ? NOMELT : Fi.melt(globals.wx), 124); { const sn = matsynth.snow, wetSnow = Math.min(1, ((globals.wx && globals.wx[0]) || 0) * 1.5); gData.set([...sn.powder, rich > 0 ? 1 : 0], 140); gData.set([...sn.slush, wetSnow], 144); }
-    gData.set([land[0], land[1], globals.base || 0, globals.peaks || 0], 148); gData.set([globals.lies ?? globals.sunCol[3], prints.on ? 1 : 0, 0, 0], 152);      // cold: how much of the season's own snow lies; whether there are footprints to look up
+    gData.set([land[0], land[1], globals.base || 0, globals.peaks || 0], 148); gData.set([globals.lies ?? globals.sunCol[3], prints.on ? 1 : 0, globals.under ? 1 : 0, 0], 152);      // cold: how much of the season's own snow lies; whether there are footprints to look up; whether the eye is under water
     device.queue.writeBuffer(gBuf, 0, gData);
     const post = (i, tx, ty, dx, dy) => device.queue.writeBuffer(uPost[i], 0, new Float32Array([tx, ty, dx, dy, globals.time % 97, globals.dof * oh / 700, globals.bloom, globals.dusk, ...look.lift, ...look.gamma, ...look.gain, ...(window.__film || look.film)])), look = globals.look || PLAIN;
     device.queue.writeBuffer(uPost[3], 96, Fi.haze(globals.viewProj, globals.fov || 0.5, ow / oh)); post(0, 1 / bw, 1 / bh, 0, 0); post(1, 1 / bw, 1 / bh, 1, 0); post(2, 1 / bw, 1 / bh, 0, 1); post(3, 1 / ow, 1 / oh, cw < ow ? 1 / cw : 0, 1 / ch);
@@ -1295,7 +1318,7 @@ export async function createRenderer(canvas, opts = {}) {
       if (d.mesh.tiles && view) for (const [f0, n] of runs(d.mesh.tiles, view)) { pass.draw(n, 1, f0); drawnV += n; } else { pass.draw(d.count, 1, d.first || 0); drawnV += d.count; } }
       if (later.length) { pass.setPipeline(own); for (const h of later) { pass.setBindGroup(1, h.o.bind); pass.setVertexBuffer(0, h.it.mesh.buf); pass.draw(h.it.mesh.count); drawnV += h.it.mesh.count; } } };      // (what hands hold comes after all the bodies: fewer changes of tool)
     const high = rich > 1, clock = stats.on || stats.once ? stats : null, tw = (name) => clock ? clock.mark(name) : undefined; stats.once = false;
-    { const L = rich > 0 || globals.indoor ? gatherLamps(opaque, globals.look0, globals.night || 0, globals.time, globals.lamps) : [], m = high ? Math.min(L.length, rich > 2 ? LAMP_MAX : 8) : Math.min(L.length, Math.max(rich * 4, globals.indoor ? 4 : 0)); lampData.fill(0); lampData[0] = m; if (rich > 2 && !window.__flat) { const c = NEAR_SIZE / NEAR_N, H = globals.hero || globals.look0; lampData[1] = Math.round(H[0] / c) * c; lampData[2] = Math.round(H[2] / c) * c; lampData[3] = NEAR_SIZE / 2; if (Math.max(Math.abs(lampData[1] - land[0] - 90), Math.abs(lampData[2] - land[1] - 90)) > N / 2 + 14) lampData[3] = 0; } for (let k = 0; k < m; k++) { lampData.set(L[k].at, 4 + k * 4); lampData.set(L[k].col, 4 + LAMP_MAX * 4 + k * 4); } device.queue.writeBuffer(lampBuf, 0, lampData); }
+    { const L = rich > 0 || globals.indoor ? gatherLamps(opaque, globals.look0, globals.night || 0, globals.time, globals.lamps) : [], m = high ? Math.min(L.length, rich > 2 ? LAMP_MAX : 8) : Math.min(L.length, Math.max(rich * 4, globals.indoor ? 4 : 0)); lampData.fill(0); lampData[0] = m; if (rich > 2 && !window.__flat) { const c = NEAR_SIZE / NEAR_N, H = globals.hero || globals.look0; lampData[1] = Math.round(H[0] / c) * c; lampData[2] = Math.round(H[2] / c) * c; lampData[3] = NEAR_SIZE / 2; if (globals.under) lampData[3] = 0; else if (Math.max(Math.abs(lampData[1] - land[0] - 90), Math.abs(lampData[2] - land[1] - 90)) > N / 2 + 14) lampData[3] = 0; } for (let k = 0; k < m; k++) { lampData.set(L[k].at, 4 + k * 4); lampData.set(L[k].col, 4 + LAMP_MAX * 4 + k * 4); } device.queue.writeBuffer(lampBuf, 0, lampData); }
     if (high) before(enc, globals, tw); W.drops.length = W.emits.length = 0;
     { const p = enc.beginRenderPass({ timestampWrites: tw('sky'), colorAttachments: [{ view: lutView, loadOp: 'clear', storeOp: 'store' }] }); p.setPipeline(pLut); p.setBindGroup(0, gBind); p.draw(3); p.end(); }
     // which plants each view needs, and how finely

@@ -1,5 +1,7 @@
 // The adventure engine: a wayfarer you steer, a camera that follows, staff, lantern and bell,
 // the still things that hunt you, pickups, effects, and the save. The tale itself lives in story.js.
+import { createSwim } from './swim.js';
+import { createSeabed } from './seabed.js';
 import { OUT, N, WATER_Y, M, heightAt, riverDist, riverX } from './geo.js';
 import * as P from './props.js';
 import { FIG } from './people.js';
@@ -79,7 +81,7 @@ export function createQuest(X) {
       for (const [a, v, t] of [['x', 'vx', tx], ['y', 'vy', ty], ['z', 'vz', tz]]) { HS[v] += ((t - HS[a]) * 90 - HS[v] * 11) * h; HS[a] += HS[v] * h; }
       HS.px = px; HS.py = py; HS.pz = pz; }
     H.obj.sway(HS.x, HS.y, HS.z); };
-  const heroMesh = () => { const w = Q.air?.aloft ? Q.pack.stats('fists') : arms(), own = H.hand ? H.hand.kind : w.made || (w.base === 'fists' ? 'fists' : null); if (own) return armed[own] || (armed[own] = X.cast.dress({ ...mesh.hero }, 'hero', { body: who, more: worn2, hold: PLAIN, outfit, made: own === 'fists' ? null : own, style: { idle: own === 'fists' ? 'stand' : 'stand' } }));
+  const heroMesh = () => { const w = Q.air?.aloft || Q.swim?.on ? Q.pack.stats('fists') : arms(), own = H.hand ? H.hand.kind : w.made || (w.base === 'fists' ? 'fists' : null); if (own) return armed[own] || (armed[own] = X.cast.dress({ ...mesh.hero }, 'hero', { body: who, more: worn2, hold: PLAIN, outfit, made: own === 'fists' ? null : own, style: { idle: own === 'fists' ? 'stand' : 'stand' } }));
     const key = w.model ? `${w.model}/${w.len || 1}/${w.temper || ''}` : H.rings ? 'staff3' : 'staff'; return armed[key] || (armed[key] = X.cast.dress(w.model ? R.mesh(P.buildHero(false, w.model, { steel: w.steel, wlen: w.len })) : H.rings ? mesh.hero2 : mesh.hero, 'hero', { body: who, more: worn2, hold: w.model ? { weapon: w.model, steel: w.steel || undefined, wlen: w.len || 1, heroLantern: true, heroBell: true } : { staff: { rings: H.rings ? 3 : 1 }, heroLantern: true, heroBell: true }, outfit, style: { idle: 'stand' } })); };
   X.cast.dress(mesh.still, 'still', { hold: { staff: { long: true, col: [0.17, 0.16, 0.20] } }, style: { idle: 'idle', walk: 'walk_heavy', heavy: true } });
   // the still things: boulders that stand up, hollow robes, and thorn (js/../cast/golem.js, wraith.js, briar.js: made by tools/skeleton/beast.py)
@@ -97,7 +99,7 @@ export function createQuest(X) {
   // ---------------------------------------------------------------- ground rules
   // in the story's winter the water is a road, and drifted snow lets you down the low banks to it
   const cellOK = (x, z) => { const i = Math.floor(x), j = Math.floor(z); return walkable(i, j) || (Q.ice > 0.6 && !X.solid(i, j) && riverDist(i + 0.5, j + 0.5) < 8); };
-  const canStand = Q.canStand = (x, z, r = 0.3) => cellOK(x, z) && cellOK(x + r, z) && cellOK(x - r, z) && cellOK(x, z + r) && cellOK(x, z - r);
+  const canStand = Q.canStand = (x, z, r = 0.3) => (Q.ice > 0.6 || (x > 0 && z > 0 && x < N && z < N) || groundY(x, z) > WATER_Y - 1.25) && cellOK(x, z) && cellOK(x + r, z) && cellOK(x - r, z) && cellOK(x, z + r) && cellOK(x, z - r);
   // the wayfarer goes where others do not: through water, up any bank or hill, and out past the last field into the country beyond, which has no edge. Only trees, walls and boulders stand in the way
   const sq = (i, j) => i * 1048576 + j;      // one number for a square, unlike any other however far out it lies
   const outer = new Set(); for (const b of X.blockers) for (let j = Math.floor(b.z - b.r); j <= Math.floor(b.z + b.r); j++) for (let i = Math.floor(b.x - b.r); i <= Math.floor(b.x + b.r); i++) if (i < 1 || j < 1 || i > N - 2 || j > N - 2) outer.add(sq(i, j));
@@ -206,7 +208,7 @@ export function createQuest(X) {
     if (U.dlg) { if (a === 'a' || a === 'jump') U.advance(); return; }
     if (U.paused || Q.mode !== 'adv' || Q.cut > 0 || H.st === 'dead') return;
     if (a === 'wheel') { if (H.hand) a = 'x'; else { Q.wheel.show('arms'); return; } }
-    if (Q.air.aloft && a === 'jump') a = 'a'; if (Q.air.aloft && Q.air.press(a)) return; if (a === 'jump') return leap(); if (a === 'wing') return Q.air.wing(); if (a === 'eagle') return Q.air.call();
+    if (Q.air.aloft && a === 'jump') a = 'a'; if (Q.air.aloft && Q.air.press(a)) return; if (Q.swim.on) { if (a === 'jump') { Q.swim.climb(); return; } if (a === 'b' || a === 'k' || a === 'g' || a === 'wing' || a === 'eagle' || a === 'l' || a === 'n') return; if (a === 'a' && !Q.near) return Q.swim.surge(); } if (a === 'jump') return leap(); if (a === 'wing') return Q.air.wing(); if (a === 'eagle') return Q.air.call();
     if ((a === 'a' || a === 'k') && Q.combat.finish()) return;
     if (Q.moves.press(a)) return;
     if (a === 'a') { const it = Q.near; if (it && H.st === 'free' && it.person) Q.press1 = { t: 0, it }; else if (it && H.st === 'free') { U.held.a = false; it.use.act(it); } else if (it && H.st === 'free' && H.guard && !it.use.quiet) attack(); else attack(); }
@@ -228,7 +230,7 @@ export function createQuest(X) {
   }
   Q.fightKit = { kick, heavy, using, arms, kicks: KICKS, start: (k, w) => startSwing(k, w) };
   Q.combat = createCombat(Q);
-  Q.moves = createMoves({ H, U, sound, arms, kicks: KICKS, swing: (k, w) => startSwing(k, w), burst: (...a) => burst(...a), ring: (o) => addFx('ring', o), blocked: () => !!U.dlg || Q.cut > 0 || U.paused || Q.mode !== 'adv' || !!Q.room || Q.air.aloft || (H.deep || 0) > 0.6 });
+  Q.moves = createMoves({ H, U, sound, arms, kicks: KICKS, swing: (k, w) => startSwing(k, w), burst: (...a) => burst(...a), ring: (o) => addFx('ring', o), blocked: () => !!U.dlg || Q.cut > 0 || U.paused || Q.mode !== 'adv' || !!Q.room || Q.air.aloft || Q.swim?.on || (H.deep || 0) > 0.6 });
   const slideMove = () => ({ ...KICKS, heavy: true, acts: ['kick3', 'kick3', 'kick3'], dur: [0.55, 0.55, 0.55], reach: KICKS.reach.map(v => v * 1.2), arc: [2.4, 2.4, 2.4], add: [1, 1, 1], trip: [1.7, 1.7, 1.7], lunge: 7.5, hitAt: 0.4 });
   const quake = (r) => { for (const d of [0, 0.12]) addFx('ring', { x: H.x, y: floorY(H.x, H.z) + 0.12, z: H.z, life: 0.55, delay: d, r0: 0.5, r1: r, col: [1.7, 1.3, 0.8], a: 0.5 }); if (!Q.room) dust(10, 0.18); sound.sfx('slam'); };
   function startSwing(k, move, rush) {
@@ -332,7 +334,7 @@ export function createQuest(X) {
   Q.harm = (e, dmg, kb, from) => hurtEnemy(e, dmg, kb, true, null, from);      // (what the sky does to a foe)
   Q.over = () => (H.ride ? H.ride.hop || 0 : H.hop ? H.high : 0) > 0.5;      // high enough for a low blow to pass beneath
   Q.hurt = (dmg, fx, fz, kb = 4) => {
-    if (H.inv > 0 || H.st === 'dead' || Q.cut > 0 || U.dlg || (Q.air.aloft && Q.air.alt > 2.2)) return false;
+    if (H.inv > 0 || H.st === 'dead' || Q.cut > 0 || U.dlg || (Q.air.aloft && Q.air.alt > 2.2) || Q.swim.under) return false;
     if (H.parry > 0 && kb < 7 && Math.abs(angDiff(Math.atan2(fx - H.x, fz - H.z), H.yaw)) < 1.7) { H.parry = 0; H.inv = 0.35; H.riposte = 1.2; sound.sfx('clank'); Q.combat.turned(fx, fz, false); burst(H.x + Math.sin(H.yaw) * 0.6, H.y + 1.1, H.z + Math.cos(H.yaw) * 0.6, 8, [1.7, 1.6, 1.2], 3); Q.moves.flicked(); return false; }
     if (H.guard && kb < 7 && Math.abs(angDiff(Math.atan2(fx - H.x, fz - H.z), H.yaw)) < 1.45) {      // behind the guard, from in front
       const gx = H.x + Math.sin(H.yaw) * 0.6, gz = H.z + Math.cos(H.yaw) * 0.6;
@@ -350,7 +352,7 @@ export function createQuest(X) {
     return true;
   };
   Q.pose = (sec) => { H.st = 'pose'; H.t = 0; H.dur = sec; H.vx = H.vz = 0; };
-  Q.moveYaw = moveYaw; Q.place = (x, z, yaw) => { const w = heroStand(x, z) ? null : X.nearestWalkable(x, z); H.x = w ? w.i + 0.5 : x; H.z = w ? w.j + 0.5 : z; H.y = floorY(H.x, H.z); H.vx = H.vz = 0; if (yaw != null) H.yaw = yaw; cam.tx = H.x; cam.tz = H.z; cam.ty = H.y + 1; };
+  Q.moveYaw = moveYaw; Q.place = (x, z, yaw) => { Q.swim?.leave(); const w = heroStand(x, z) ? null : X.nearestWalkable(x, z); H.x = w ? w.i + 0.5 : x; H.z = w ? w.j + 0.5 : z; H.y = floorY(H.x, H.z); H.vx = H.vz = 0; if (yaw != null) H.yaw = yaw; cam.tx = H.x; cam.tz = H.z; cam.ty = H.y + 1; };
   function respawn() {
     if (Q.street.taken()) return;
     for (const e of Q.E) { e.dead = true; e.gone = true; }
@@ -367,6 +369,7 @@ export function createQuest(X) {
     // Left in peace, he mends: half a blossom every nine seconds, three times as fast by a fire or under a roof
     { const near = !Q.room && Q.E.some(e => !e.dead && Math.hypot(e.x - H.x, e.z - H.z) < 12); H.calm = near ? 0 : (H.calm || 0) + dt; if (H.calm > 6 && H.hp < H.max && H.st !== 'dead' && Q.hazards.chill < 0.9) { H.mend = (H.mend || 0) + dt * (Q.hazards.warm() ? 3 : 1) * (H.fed > 0 ? 2 : 1) * Q.path.mend(); if (H.mend > 9) { H.mend = 0; H.hp = Math.min(H.max, H.hp + 1); burst(H.x, H.y + 1.1, H.z, 3, [1.3, 0.75, 0.85], 1.4); } } else if (near) H.mend = 0; }
     const [mx, my] = U.dlg || Q.cut > 0 ? [0, 0] : U.move(), mag = Math.min(1, Math.hypot(mx, my)); let tvx = 0, tvz = 0;
+    if (Q.swim.step(dt, mag, mag > 0.01 ? moveYaw(mx, my) : H.yaw)) { Q.press1 = null; return; }
     if (Q.air.aloft) { H.deep = 0; Q.press1 = null; Q.air.fly(dt, mag, mag > 0.01 ? moveYaw(mx, my) : H.yaw); return; }
     if (H.st === 'free') {
       if (mag > 0.01 && !H.ride) { const yw = moveYaw(mx, my), ahead = floorY(H.x + Math.sin(yw) * 0.8, H.z + Math.cos(yw) * 0.8), here = floorY(H.x, H.z), steep = clamp((ahead - here) / 0.8 - 0.35, 0, 1.6), deep = Q.ice > 0.6 ? 0 : clamp((WATER_Y - here) / 0.85, 0, 1);
@@ -404,7 +407,7 @@ export function createQuest(X) {
   function drawHero(dt, opaque) {
     if (Q.cage && !Q.room) return;
     let act = null, u, fade, at = H; if (H.ride) { const s = H.ride.seat(), b = heroMesh().as?.body, hip = b ? b.joints[1] : 0.92; at = { x: s.x, y: s.y - hip * FIG * 0.94, z: s.z }; } let m = scaled(M.trs(at.x, at.y, at.z, H.ride ? H.ride.yaw : H.yaw), FIG * look2.wide, FIG * look2.tall, FIG * look2.wide);
-    const fly = Q.air.hero(); if (fly) m = fly;
+    const fly = Q.air.hero(); if (fly) m = fly; const wet = Q.swim.on; if (wet) m = Q.swim.body(FIG, look2.wide, look2.tall);
     if (H.st === 'attack') { act = using().acts[H.combo] || using().acts[0]; u = clamp(H.t / H.dur * 1.2, 0, 1); fade = 0.05; const w = H.w, f = clamp(H.t / H.dur, 0, 1); if (w?.spin) u = (f * w.spin) % 1 * 0.8 + 0.15; if (w?.spin || w?.lift) { const up = (w.lift || 0) * Math.sin(Math.PI * f); m = scaled(M.trs(at.x, at.y + up, at.z, H.yaw + (w.spin || 0) * 6.2832 * f), FIG * look2.wide, FIG * look2.tall, FIG * look2.wide); } }
     else if (H.st === 'roll') { act = 'roll'; fade = 0.06; if (whole()) u = H.t / H.dur; else m = M.mul(m, pitchAbout(0.50, H.t / H.dur * 6.2832)); }
     else if (H.st === 'hurt') { act = 'hurt'; fade = 0.05; }
@@ -413,8 +416,8 @@ export function createQuest(X) {
     else if (H.st === 'pose') act = 'receive'; else if (H.hop && !H.ride) { act = 'leap'; u = clamp(H.hopT / Math.max(0.2, H.air), 0, 1); if (u > 0.82 && H.high > 0.7) u = 0.82; fade = 0.09; } else if (H.guard && H.amp < 0.25) { act = 'brace'; fade = 0.08; }
     let amp = H.amp, phase = H.phase; if (U.lookOpen && !look2.show && look2.zoom()) { act = 'bow'; u = 0; fade = 0.25; }      /* (for the face and the hair he stands straight and still, looking ahead: the first moment of a bow, before it begins) */
     if (U.lookOpen && look2.show) { const s = look2.show; if (s.act) { act = s.act; u = s.dur > 1e6 ? undefined : ((Q.t - s.t0) / s.dur) % 1; fade = 0.1; } else { amp = s.amp; phase = (Q.t - s.t0) * s.rate; } }      // (the builder's page shows a move on the spot)
-    const lan = !fly && H.lantern && H.st !== 'attack' && H.st !== 'roll' && (S.nightF > 0.45 || H.lit > 0 || (H.st === 'item' && H.item === 'l')), ms = U.lookOpen && !look2.show && look2.zoom() ? (armed.fists || (armed.fists = X.cast.dress({ ...mesh.hero }, 'hero', { body: who, more: worn2, hold: PLAIN, outfit, made: null, style: { idle: 'stand' } }))) : heroMesh();      /* (for the face and the hair his hands are empty: a staff would stand before his face) */
-    const j = heroAnim.pose(dt, { hang: fly ? (Q.air.mode === 'drop' ? 0.35 : 1) : 0, ride: !!H.ride, twist: H.ride ? angDiff(H.yaw, H.ride.yaw) : 0, stoop: H.ride ? 0.10 + 0.22 * clamp((H.ride.v - 6) / 8, 0, 1) : 0, amp, phase, act, u, fade, props: lan ? LAN_L : 0 });
+    const lan = !fly && !wet && H.lantern && H.st !== 'attack' && H.st !== 'roll' && (S.nightF > 0.45 || H.lit > 0 || (H.st === 'item' && H.item === 'l')), ms = U.lookOpen && !look2.show && look2.zoom() ? (armed.fists || (armed.fists = X.cast.dress({ ...mesh.hero }, 'hero', { body: who, more: worn2, hold: PLAIN, outfit, made: null, style: { idle: 'stand' } }))) : heroMesh();      /* (for the face and the hair his hands are empty: a staff would stand before his face) */
+    const j = heroAnim.pose(dt, { swim: Q.swim.pose(), hang: fly ? (Q.air.mode === 'drop' ? 0.35 : 1) : 0, ride: !!H.ride, twist: H.ride ? angDiff(H.yaw, H.ride.yaw) : 0, stoop: H.ride ? 0.10 + 0.22 * clamp((H.ride.v - 6) / 8, 0, 1) : 0, amp, phase, act, u, fade, props: lan ? LAN_L : 0 });
     if (H.inv > 0 && H.st !== 'roll' && H.st !== 'dead' && Math.floor(Q.t * 18) % 2 === 0) return;      // blink while untouchable
     H.obj.set(m, H.slow > 0 ? [0.55, 0.8, 1.25, 0.3] : null, 0, 4, H.amp, 0, j);
     if (look2.real()) swingHair(dt, m);      /* (after set: the joints it writes would cover these numbers) */
@@ -521,7 +524,7 @@ export function createQuest(X) {
   function stepLife(dt) {
     const night = S.nightF > 0.55, wx = X.weather.now, dry = wx.rain < 0.05 && wx.wind < 1.6;
     const warm = dry && (S.season === 'Spring' || S.season === 'Summer');       // butterflies: while it is warm and dry
-    const want = warm && S.nightF < 0.35 ? 7 : 0;
+    const want = warm && !Q.swim.on && S.nightF < 0.35 ? 7 : 0;
     while (flutters.length < want) { const a = Math.random() * 6.28, r = 5 + Math.random() * 6; flutters.push({ x: H.x + Math.cos(a) * r, z: H.z + Math.sin(a) * r, h: 0.5 + Math.random() * 0.8, tx: H.x, tz: H.z, yaw: a, t: Math.random() * 9, col: WING[flutters.length % WING.length], obj: getObj() }); }
     for (const b of flutters) {
       b.t += dt; const far = Math.hypot(b.x - H.x, b.z - H.z);
@@ -582,6 +585,7 @@ export function createQuest(X) {
   Q.hall = () => hall(); Q.watchTalk = () => DOORS.post.act();
   function findNear() {
     if (Q.air.aloft) { Q.near = null; Q.tree = null; U.prompt(Q.air.mode === 'glide' ? 'Dive' : Q.air.mode === 'carry' ? 'Hold on' : 'Fall', 'dive'); return; }
+    if (Q.swim.on) { let b = null, bd = 9; for (const t of Q.things) { if (!t.use || t.gone || t.hide) continue; const d = Math.hypot(t.x - H.x, t.z - H.z) - (t.r || 0); if (d < (t.use.r || 1.7) && d < bd && (t.use.when ? t.use.when(t) : !Q.swim.under)) { bd = d; b = t; } } Q.near = b; Q.tree = null; U.prompt(b ? b.use.label : 'Surge', b ? b.use.icon || 'hand' : 'dive'); return; }
     if (Q.room) { const n = Q.rooms.near(); Q.near = H.st === 'dead' ? null : n; U.prompt(n ? n.use.label : 'Strike', n ? n.use.icon || 'talk' : Q.pack.icon()); U.kit({ ride: !!H.ride, swap: H.hand ? 'Throw' : 'Arms', icon: H.hand ? 'throw' : Q.pack.icon(), guard: false, poise: 1 }); return; }
     let best = null, bd = 1e9; const fight = Q.ginger.st === 'stand' || Q.E.some(e => !e.dead && Math.hypot(e.x - H.x, e.z - H.z) < 4.5);      // with an adversary this close, the hand strikes: reading and talking wait
     if (!fight) for (const t of Q.things) { if (!t.use || t.gone || t.hide) continue; const d = Math.hypot(t.x - H.x, t.z - H.z) - (t.r || 0); if (d < (t.use.r || 1.7) && d < bd && (!t.use.when || t.use.when(t))) { bd = d; best = t; } }
@@ -631,7 +635,7 @@ export function createQuest(X) {
     if (Q.room) { const side = Math.max(0, Q.room.w / 2 - 2.6); cam.tx = clamp(cam.tx, Q.room.cx - side, Q.room.cx + side); }
     cam.ty = (cam.ty ?? H.y + 1) + (H.y - (H.hop ? H.high * 0.6 : 0) + (aloft ? 2.1 : H.ride ? 1.75 : 1) - (cam.ty ?? H.y + 1)) * Math.min(1, dt * (aloft ? 9 : 5));
     const vista = Q.room || aloft || U.dlg ? 0 : Q.landmarks?.vista(H.x, H.z) || 0, wide0 = Math.min(view.dist * (1 + 0.6 * vista), Math.max(view.dist, 30)), close = Q.room || aloft || U.dlg ? 0 : fight.fin, far = (wide0 - Math.max(0, wide0 - 11) * 0.5 * fight.w) * (1 - close) + Math.min(wide0, 8.4) * close;      // near a great landmark the eye stands back and lowers, so the whole of it shows
-    cam.pitch += ((aloft ? view.air ?? 0.27 : U.dlg ? Math.min(view.pitch, 0.44) : view.pitch - (vista * 0.85 + close * 0.9) * Math.max(0, view.pitch - 0.36)) - cam.pitch) * Math.min(1, dt * (aloft ? 2.4 : U.dlg ? 3 : 8)); cam.dist += (far * (aloft ? 0.92 + 0.02 * Q.air.v : 1) * (U.dlg ? 0.66 : 1) * (H.ride ? 1.12 + 0.02 * H.ride.v : 1) - cam.dist) * Math.min(1, dt * 5);
+    cam.pitch += ((aloft ? view.air ?? 0.27 : U.dlg ? Math.min(view.pitch, 0.44) : view.pitch - (vista * 0.85 + close * 0.9) * Math.max(0, view.pitch - 0.36)) - cam.pitch) * Math.min(1, dt * (aloft ? 2.4 : U.dlg ? 3 : 8)); cam.dist += (far * (aloft ? 0.92 + 0.02 * Q.air.v : 1) * (U.dlg ? 0.66 : 1) * (H.ride ? 1.12 + 0.02 * H.ride.v : 1) * (Q.swim.under ? 0.62 : 1) - cam.dist) * Math.min(1, dt * 5);
     cam.fov = (innerWidth < innerHeight ? 46 : 34) * Math.PI / 180;
     clearView(dt);
   }
@@ -639,7 +643,7 @@ export function createQuest(X) {
   const lie = (x, z) => Math.max(X.groundY(x, z), Q.air?.floor(x, z) ?? -99), clearAt = (pitch, dist) => { const cp = Math.cos(pitch), sp = Math.sin(pitch), sx = Math.sin(cam.yaw) * cp, sz = Math.cos(cam.yaw) * cp; for (let k = 1; k <= 12; k++) { const s = dist * k / 12; if (cam.ty + sp * s < lie(cam.tx + sx * s, cam.tz + sz * s) + 0.6 + 0.06 * s) return false; } return true; };
   let climb = 0, near = 1, seen = 0; cam.rise = 0; cam.pull = 1;
   function clearView(dt) {
-    if (Q.room) { cam.rise = climb = 0; cam.pull = near = 1; return; }
+    if (Q.room || Q.swim.under) { cam.rise = climb = 0; cam.pull = near = 1; return; }
     if ((seen -= dt) <= 0) { seen = 0.09; let up = 0; while (up < 1.2 && cam.pitch + up < 1.45 && !clearAt(cam.pitch + up, cam.dist)) up += 0.07; climb = up; near = 1; if (up > 0 && !clearAt(cam.pitch + up, cam.dist)) for (near = 0.9; near > 0.15 && !clearAt(cam.pitch + up, cam.dist * near); near -= 0.1); }
     cam.rise += (climb - cam.rise) * Math.min(1, dt * (climb > cam.rise ? 9 : 1.6)); cam.pull += (near - cam.pull) * Math.min(1, dt * (near < cam.pull ? 9 : 1.6));
   }
@@ -716,9 +720,9 @@ export function createQuest(X) {
       stepHero(dt); if (Q.room && !frozen) Q.rooms.step(dt); Q.trade.step(dt); Q.music.step(dt); if (Q.cage) Q.street.step(dt); stepCamera(dt); findNear(); U.dist(null); U.arrow(0, 0, 0, false); U.boss(null, 0); U.hearts(H.hp, H.max); U.mon(H.mon); U.level(Q.path); U.items(H.lantern, H.bell, H.cdL / 2.6, H.cdN / 4); U.quick(Q.pack.quickState()); sound.set('mood', 0); sound.set('scene', night() ? 'night' : 'country'); return;
     }
     const up = Q.air.aloft || Q.air.high;                                // off the ground, nothing down there takes any notice of him, nor he of it
-    Q.combat.step(dt); stepHero(dt); if (!frozen) { stepEnemies(dt); if (!up) ambient(dt); stepLife(dt); minds?.hush.watch(dt, H, Q.E); }
+    Q.combat.step(dt); stepHero(dt); if (!frozen) { stepEnemies(dt); if (!up && !Q.swim.on) ambient(dt); stepLife(dt); minds?.hush.watch(dt, H, Q.E); }
     if (minds && !Q.toldHush && minds.hush.trust > 0.25 && !U.dlg && Q.cut <= 0) { Q.toldHush = true; toast('The still things have begun to guess your step. The pale ring shows where they expect you: change how you move.'); }
-    if (!Q.air.aloft) stepDrops(dt); Q.story.step(dt, frozen || up); if (!frozen) { if (!up) { Q.missions.step(dt); Q.sites.step(dt); Q.foes.step(dt); } Q.street.step(dt); Q.blaze.step(dt); Q.blaze.sky(dt); Q.wilds.step(dt); Q.beasts?.step(dt); Q.holdings?.step(dt); Q.landmarks?.step(dt); Q.mountain?.step(dt); Q.tracks.step(dt); Q.towns?.step(dt); Q.ginger.step(dt); Q.shura.step(dt); Q.folk.step(dt); if (!up) Q.duels.step(dt); Q.path.step(dt); } if (!frozen) Q.air.step(dt); if (!frozen) Q.hamlets?.step(dt); Q.trade.step(dt); Q.music.step(dt); Q.belfry.step(dt); if (!frozen) Q.stable.step(dt); Q.horse.step(dt); stepCamera(dt); findNear(); stepGuide(); stepMap(dt);
+    if (!Q.air.aloft) stepDrops(dt); Q.story.step(dt, frozen || up); if (!frozen) { if (!up) { Q.missions.step(dt); Q.sites.step(dt); Q.foes.step(dt); } Q.street.step(dt); Q.blaze.step(dt); Q.blaze.sky(dt); Q.wilds.step(dt); Q.beasts?.step(dt); Q.holdings?.step(dt); Q.landmarks?.step(dt); Q.mountain?.step(dt); Q.seabed.step(dt); Q.tracks.step(dt); Q.towns?.step(dt); Q.ginger.step(dt); Q.shura.step(dt); Q.folk.step(dt); if (!up) Q.duels.step(dt); Q.path.step(dt); } if (!frozen) Q.air.step(dt); if (!frozen) Q.hamlets?.step(dt); Q.trade.step(dt); Q.music.step(dt); Q.belfry.step(dt); if (!frozen) Q.stable.step(dt); Q.horse.step(dt); stepCamera(dt); findNear(); stepGuide(); stepMap(dt);
     U.hearts(H.hp, H.max); U.mon(H.mon); U.level(Q.path); U.items(H.lantern, H.bell, H.cdL / 2.6, H.cdN / 4); U.quick(Q.pack.quickState());
     const bb = Q.story.bossBar() || Q.foes.bossBar() || Q.duels.bar() || Q.shura.bar() || Q.horse.bar(); U.boss(bb ? bb[0] : null, bb ? bb[1] : 0);
     const threat = Q.E.some(e => !e.dead && Math.hypot(e.x - H.x, e.z - H.z) < 11);
@@ -730,7 +734,7 @@ export function createQuest(X) {
   let dark = false; const night = () => (dark = S.nightF > (dark ? 0.45 : 0.62));      // (it does not dither at dusk)
   Q.drawIn = (dt, opaque, blended) => { drawHero(dt, opaque); drawFx(U.paused ? 0 : dt, blended); };
   Q.draw = (dt, opaque, blended) => {
-    if (Q.slow > 0) dt *= 0.34; Q.dt = dt; Q.combat.hud(); Q.animals.draw(dt, opaque); drawThings(opaque, blended); Q.sites.draw(opaque, blended); Q.foes.draw(opaque); Q.hazards.draw(opaque); Q.wilds.draw(opaque); Q.beasts?.draw(U.paused ? 0 : dt, opaque); Q.towns?.draw(opaque); Q.landmarks?.draw(opaque); Q.mountain?.draw(opaque); Q.ginger.draw?.(opaque); Q.stable.draw(dt, opaque); Q.horse.draw(dt, opaque); Q.air.draw(U.paused ? 0 : dt, opaque, blended); if (Q.mode === 'adv' && !Q.air.aloft) mark(opaque, blended); drawEnemies(dt, opaque, blended); drawDrops(opaque); drawLife(opaque); if (Q.mode === 'adv') Q.street.draw(dt, opaque); if (Q.mode === 'adv' || H.st !== 'dead') drawHero(dt, opaque);
+    if (Q.slow > 0) dt *= 0.34; Q.dt = dt; Q.combat.hud(); Q.animals.draw(dt, opaque); Q.seabed.draw(dt, opaque); drawThings(opaque, blended); Q.sites.draw(opaque, blended); Q.foes.draw(opaque); Q.hazards.draw(opaque); Q.wilds.draw(opaque); Q.beasts?.draw(U.paused ? 0 : dt, opaque); Q.towns?.draw(opaque); Q.landmarks?.draw(opaque); Q.mountain?.draw(opaque); Q.ginger.draw?.(opaque); Q.stable.draw(dt, opaque); Q.horse.draw(dt, opaque); Q.air.draw(U.paused ? 0 : dt, opaque, blended); if (Q.mode === 'adv' && !Q.air.aloft) mark(opaque, blended); drawEnemies(dt, opaque, blended); drawDrops(opaque); drawLife(opaque); if (Q.mode === 'adv') Q.street.draw(dt, opaque); if (Q.mode === 'adv' || H.st !== 'dead') drawHero(dt, opaque);
     const g = Q.goal;
     const gd = g && g.x != null ? Math.hypot(g.x - H.x, g.z - H.z) : 0;
     if (Q.mode === 'adv' && gd > 12) {                                  // a thread of gold over where the tale goes next: fine up close, bolder from afar
@@ -757,14 +761,14 @@ export function createQuest(X) {
     return { lamp: [H.x, H.y + 1.1, H.z, rad], lampCol: [1.5 * k, 1.0 * k, 0.5 * k, 0], hero: [H.x, H.y, H.z, Q.mode === 'adv' ? 1.15 : 0], ice: Q.ice,
       kick: sh > 0.001 ? [(Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh * 0.6, (Math.random() - 0.5) * sh] : null };
   };
-  Q.save = () => ({ v: 1, look: Q.look2.save(), ash: Q.blaze.save(), cut: Q.wilds.save(), ginger: Q.ginger.save(), shura: Q.shura.save(), folk: Q.folk.save(), music: Q.music.save(), horse: Q.horse.save(), stable: Q.stable.save(), moves: Q.moves.save(), path: Q.path.save(), gear: Q.gear.save(), duels: Q.duels.save(), belfry: Q.belfry.save(), air: Q.air.save(), trade: Q.trade.save(), street: Q.street.save(), missions: Q.missions.save(), weapon: H.weapon !== 'staff' ? H.weapon : undefined, hp: H.hp, max: H.max, mon: H.mon, dmg: H.dmg, lantern: H.lantern, bell: H.bell, rings: H.rings, x: +(Q.air.where()?.x ?? H.x).toFixed(1), z: +(Q.air.where()?.z ?? H.z).toFixed(1), yaw: +H.yaw.toFixed(2), cyaw: +cam.yaw.toFixed(2), muted: !(Q.heldSound ?? sound.on), voices: Q.talk.on ? undefined : false, kills: Q.stats.kills, toldHush: Q.toldHush ? 1 : undefined, pack: Q.pack.save(), way: Q.way || undefined, fog: map.save(), story: Q.story.save(), sites: Q.sites.save(), foes: Q.foes.save() });
+  Q.save = () => ({ v: 1, sea: Q.seabed.save(), look: Q.look2.save(), ash: Q.blaze.save(), cut: Q.wilds.save(), ginger: Q.ginger.save(), shura: Q.shura.save(), folk: Q.folk.save(), music: Q.music.save(), horse: Q.horse.save(), stable: Q.stable.save(), moves: Q.moves.save(), path: Q.path.save(), gear: Q.gear.save(), duels: Q.duels.save(), belfry: Q.belfry.save(), air: Q.air.save(), trade: Q.trade.save(), street: Q.street.save(), missions: Q.missions.save(), weapon: H.weapon !== 'staff' ? H.weapon : undefined, hp: H.hp, max: H.max, mon: H.mon, dmg: H.dmg, lantern: H.lantern, bell: H.bell, rings: H.rings, x: +(Q.air.where()?.x ?? H.x).toFixed(1), z: +(Q.air.where()?.z ?? H.z).toFixed(1), yaw: +H.yaw.toFixed(2), cyaw: +cam.yaw.toFixed(2), muted: !(Q.heldSound ?? sound.on), voices: Q.talk.on ? undefined : false, kills: Q.stats.kills, toldHush: Q.toldHush ? 1 : undefined, pack: Q.pack.save(), way: Q.way || undefined, fog: map.save(), story: Q.story.save(), sites: Q.sites.save(), foes: Q.foes.save() });
   // a game with no veil saved: what the wayfarer has plainly seen already is known
   const firstFog = () => { const st = Q.story; map.load(null); map.reveal(H.x, H.z, 20); map.reveal(st.keeperAt.x, st.keeperAt.z, 22); st.SITE.forEach((p, i) => { if (st.T.awake[i]) map.reveal(p.x, p.z, 20); }); for (const b of S.buildings) if (b.done) map.reveal(b.x, b.z, 12); if (st.done) map.revealAll(); };
   Q.load = (d, legacy) => {
     Q.fresh = !(d && d.v === 1);                                        // nothing kept for this valley yet
     if (d && d.v === 1) { for (const k of ['hp', 'max', 'mon', 'dmg', 'lantern', 'bell', 'rings']) if (d[k] != null) H[k] = d[k]; Q.stats.kills = d.kills || 0; Q.toldHush = !!d.toldHush; Q.pack.load(d.pack); H.weapon = d.weapon && Q.pack.has(d.weapon) ? d.weapon : 'staff'; Q.way = d.way && Number.isFinite(d.way.x) ? { x: d.way.x, z: d.way.z, name: String(d.way.name || 'My mark').slice(0, 40) } : null; if (d.muted) sound.mute(true); if (d.voices === false) Q.talk.on = false; if (d.cyaw != null) cam.yaw = d.cyaw; Q.story.load(d.story, false); Q.place(d.x ?? H.x, d.z ?? H.z, d.yaw); Q.missions.load(d.missions); if (typeof d.fog === 'string') map.load(d.fog); else firstFog(); Q.sites.load(d.sites); Q.foes.load(d.foes); }
     else { Q.story.load(null, legacy); Q.place(H.x, H.z); firstFog(); Q.sites.load(null); Q.foes.load(null); }
-    if (H.hp <= 0) H.hp = H.max; Q.street.load(d && d.street); Q.wilds.load(d && d.cut); Q.blaze.load(d && d.ash); Q.look2.load(d && d.look); Q.moves.load(d && d.moves); Q.ginger.load(d && d.ginger); Q.shura.load(d && d.shura); Q.folk.load(d && d.folk); Q.music.load(d && d.music); Q.stable.load(d && d.stable, !!(d && d.horse)); Q.horse.load(d && d.horse); Q.gear.load(d && d.gear); Q.duels.load(d && d.duels); Q.belfry.load(d && d.belfry); Q.air.load(d && d.air); Q.trade.load(d && d.trade); Q.path.load(d && d.path, d && d.v === 1 ? Q.stats.kills * 4 + Q.story.T.awake.reduce((a, b) => a + b, 0) * 60 + Q.story.T.pearls.length * 8 + (Q.missions.done | 0) * 25 : 0);
+    if (H.hp <= 0) H.hp = H.max; Q.seabed.load(d && d.sea); Q.street.load(d && d.street); Q.wilds.load(d && d.cut); Q.blaze.load(d && d.ash); Q.look2.load(d && d.look); Q.moves.load(d && d.moves); Q.ginger.load(d && d.ginger); Q.shura.load(d && d.shura); Q.folk.load(d && d.folk); Q.music.load(d && d.music); Q.stable.load(d && d.stable, !!(d && d.horse)); Q.horse.load(d && d.horse); Q.gear.load(d && d.gear); Q.duels.load(d && d.duels); Q.belfry.load(d && d.belfry); Q.air.load(d && d.air); Q.trade.load(d && d.trade); Q.path.load(d && d.path, d && d.v === 1 ? Q.stats.kills * 4 + Q.story.T.awake.reduce((a, b) => a + b, 0) * 60 + Q.story.T.pearls.length * 8 + (Q.missions.done | 0) * 25 : 0);
     cam.pitch = view.pitch; cam.dist = view.dist; stepCamera(0.016); Q.loaded = true;      // (until now there is nothing here worth keeping: a save must not be written from it)
   };
   Q.fires = [];                                                         // fires that no shape brings with it: { x, y, z, s, kind, gone }
@@ -784,7 +788,7 @@ export function createQuest(X) {
   Q.stable = createStable(Q);                                           // the horse yard, his horses, the wild ones
   Q.horse = createHorse(Q);                                             // a whistle, and she comes
   Q.trade = createTrades(Q);                                            // shops, inns, a forge, a hot spring: who owns them and what they earn
-  Q.pillar = mesh.pillar; Q.air = createAir(Q);                         // the wing, the eagle, and the white shelf
+  Q.pillar = mesh.pillar; Q.swim = createSwim(Q); Q.seabed = createSeabed(Q); Q.air = createAir(Q);                         // the wing, the eagle, and the white shelf
   if (X.beyond) { Q.hamlets = createHamlets(Q); Q.air.wildLift = Q.hamlets.lift; map.world = Q.hamlets.world; Q.beasts = createBeasts(Q, { beyond: X.beyond }); }      // the country beyond: what is met with out there
   Q.shura = createShura(Q);                                             // the great adversary, under his burnt gate
   Q.folk = createFolk(Q);                                               // the six of Takenomori, who remember and learn

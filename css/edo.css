@@ -81,6 +81,14 @@
 #bf, #be { display: none; }
 body.aloft :is(#bg, #bb, #bj, #bk, #bfan, #fan) { display: none !important; }
 body.aloft #bf:not([hidden]) { display: grid; right: 111px; bottom: 22px; width: 62px; height: 62px; } body.aloft #be:not([hidden]) { display: grid; right: 13px; bottom: 124px; }
+body.afloat :is(#bg, #bk) { display: none !important; }
+/* breath: a ring drawn with one stroke, that runs dry */
+#breath { position: fixed; left: 50%; top: max(136px, calc(env(safe-area-inset-top) + 124px)); width: 58px; height: 58px; margin-left: -29px; display: grid; place-items: center; border-radius: 50%; pointer-events: none; color: #f6ecd2; filter: drop-shadow(0 2px 5px rgba(8, 26, 34, .55)); }
+#breath[hidden] { display: none; }
+#breath::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, #bfe9ef 0 var(--b), rgba(10, 34, 44, .42) var(--b) 100%); -webkit-mask: radial-gradient(closest-side, transparent 76%, #000 78%); mask: radial-gradient(closest-side, transparent 76%, #000 78%); }
+#breath b { font: 700 24px/1 var(--jp); } #breath small { position: absolute; top: 62px; font-size: 12px; }
+#breath.low::before { background: conic-gradient(from 20deg, #e2553a 0 var(--b), rgba(10, 34, 44, .42) var(--b) 100%); } #breath.low { animation: gasp .7s ease-in-out infinite alternate; } @keyframes gasp { to { scale: 1.12; } }
+@media (prefers-reduced-motion: reduce) { #breath.low { animation: none; } }
 body.talk #pad, body.talk #joy { display: none; }
 body.looking :is(#touch, #joy, #mini, .pb, #fan, #sky, #obj) { visibility: hidden; }
 

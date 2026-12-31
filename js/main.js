@@ -99,7 +99,7 @@ await loading.stage(0.45, 'Planting the woods…', 0.69, 1100);
 const scen = buildScenery();
 const scenery = R.mesh(scen.mesh, 15);
 // the trees: only the species that stand in this valley are grown, and planted where the scenery says
-const WOODS_WILD = [...WOODS, 'willow', 'ginkgo', 'spruce', 'dwarfpine', 'cattail', 'lotus', 'palm', 'snowpine', 'camphor', 'susuki', 'pillar', 'basalt', 'charred', 'plum', 'wisteria', 'hydrangea', 'iris', 'dunegrass', 'mushroom', 'log', 'driftwood', 'drift'];      // everything that may grow or lie in the country beyond
+const WOODS_WILD = [...WOODS, 'willow', 'ginkgo', 'spruce', 'dwarfpine', 'cattail', 'lotus', 'palm', 'snowpine', 'camphor', 'susuki', 'pillar', 'basalt', 'charred', 'plum', 'wisteria', 'hydrangea', 'iris', 'dunegrass', 'mushroom', 'log', 'driftwood', 'drift', 'tubecoral', 'heapcoral', 'braincoral', 'staghorn', 'tablecoral', 'fancoral', 'kelp', 'eelgrass', 'anemone', 'seastar'];      // everything that may grow or lie in the country beyond
 const herbs = await growAll([...new Set([...FLORA.map(f => f.kind), 'fern', 'shrub', 'daisy', 'lupine', 'spiderlily', 'alpine', ...WOODS_WILD])], () => loading.stage(0.6, 'Growing the trees…', 0.69, 300));
 const flora = createField(herbs.slots, { height: heightAt, water: WATER_Y, wet: riverDist, free: (x, z) => freeGround(x, z) && !(inPatch(patches().fields, x, z, 0.05) > 0.3), seed: LAND ? LAND.seed || 7 : 1 }); const soft = [];      // (low things a house or a path covers: they are not drawn where one stands)
 for (const f of FLORA) { const it = flora.add(f.kind, f.x, f.y, f.z, f.s, f.yaw, f.t); if (it && (f.extra || f.kind === 'fern')) { it.soft = true; soft.push(it); } if (it && (f.kind === 'fern' || f.kind === 'shrub') && inPatch(patches().fields, f.x, f.z, 0.05) > 0.3) it.gone = true; } R.setFlora(herbs, flora);
@@ -791,11 +791,13 @@ const snapshot = () => { if (wiping) return { v: 1 }; const ok = performance.now
 const offerSnapshot = () => { try { window.claude?.hot?.snapshot?.(snapshot); } catch { /* no such hook here */ } };
 
 // ------------------------------------------------------------------ camera + input
-let camKick = null, fogWait = 0, fogBase = 0, fogAim = 0, peaksNow = 0, peaksAim = 0, fogSet = false;
+let camUnder = false, camKick = null, fogWait = 0, fogBase = 0, fogAim = 0, peaksNow = 0, peaksAim = 0, fogSet = false;
 function camVectors() {
   if (film?.on) { const c = film.camera(film.aspect || pane.w / Math.max(1, pane.h)), [ex, ey, ez] = c.eye, [tx, ty, tz] = c.target, h = Math.hypot(ex - tx, ez - tz); cam.tx = tx; cam.tz = tz; cam.ty = ty; cam.dist = c.cull; cam.pitch = Math.atan2(ey - ty, h); cam.yaw = Math.atan2(ex - tx, ez - tz); cam.fov = c.fov; return { eye: [ex, ey, ez], target: [tx, ty, tz] }; }
   const adv = S.mode === 'adv', pitch = cam.pitch + (adv ? cam.rise || 0 : 0), dist = cam.dist * (adv ? cam.pull || 1 : 1), cp = Math.cos(pitch), sp = Math.sin(pitch), ty = cam.ty ?? 0.9, k = camKick || [0, 0, 0];
   const eye = [cam.tx + Math.sin(cam.yaw) * cp * dist + k[0], ty + sp * dist + k[1], cam.tz + Math.cos(cam.yaw) * cp * dist + k[2]];
+  // the eye is in the water or out of it, never at the skin of it; and under water it keeps off the bed
+  const wet = adv && quest?.swim, dunk = wet && wet.on && wet.under; if (dunk) { eye[1] = Math.min(eye[1], WATER_Y - 0.30); eye[1] = Math.max(eye[1], Math.min(WATER_Y - 0.30, groundY(eye[0], eye[2]) + 0.45)); } else if (adv && !quest?.room && eye[1] < WATER_Y + 0.45 && heightAt(eye[0], eye[2]) < WATER_Y) eye[1] = WATER_Y + 0.45; camUnder = !!dunk;
   const up = adv && cam.gaze > 0.002 ? sp * dist + Math.tan(Math.min(1.2, cam.gaze - pitch)) * cp * dist : 0;      // the gaze lifted to the sky: the eye stays, what it looks at rises
   return { eye, target: [cam.tx + k[0], ty + up + k[1], cam.tz + k[2]], base: [cam.tx + k[0], ty + k[1], cam.tz + k[2]] };
 }
@@ -1390,7 +1392,7 @@ function step(now) {
     sky: [...c3([0.115, 0.15, 0.27], [0.52, 0.58, 0.62], [0.88, 0.72, 0.92]), autumn], ground: [...mixv(c3([0.05, 0.06, 0.10], [0.36, 0.37, 0.28], [0.62, 0.48, 0.47]), c3([0.10, 0.12, 0.18], [0.54, 0.60, 0.68], [0.70, 0.60, 0.68]), snow * 0.85), bloom],      // (snow throws back far more than turf does, and it throws it back white)
     fires: fallsMist && (qv.ice || 0) < 0.5 ? [...(quest?.fires.filter(f => !f.gone) || []), fallsMist] : quest?.fires.filter(f => !f.gone), camPos: [...eye, qv.ice], lamp: qv.lamp, lampCol: qv.lampCol, hero: qv.hero, fog: [...c3([0.04, 0.06, 0.12], [0.78, 0.86, 0.84], [0.96, 0.68, 0.58]), 0.0050], time: S.time, dt, hidden: cam.pitch < 0.75 ? behindHill : null, grassThick: grassQ, look0: target, night: S.nightF, dusk: d, fov: cam.fov, dist: cam.dist, quality: quality.level, scale: quality.scale, sunTrue: moon ? sun : norm([Math.cos(az) * 0.8, el, 0.45]), cover: clamp(0.42 + 0.22 * Math.sin(S.time * 0.004 + S.day * 2.1) + 0.12 * autumn + 0.25 * snow, 0, 1),
     mist: clamp(0.16 + 0.95 * Math.exp(-(((S.hv - 6.4) / 1.7) ** 2)) + 0.35 * Math.exp(-(((S.hv - 20) / 1.8) ** 2)) + 0.18 * autumn + 0.10 * snow, 0, 1) * (reduceMotion.matches ? 0.6 : 1),
-    base: fogBase, peaks: peaksNow, lies: wx.lie,
+    base: fogBase, peaks: peaksNow, lies: wx.lie, under: camUnder && !quest?.room && !film?.on,
     blur: window.__hold ? window.__blur || 0 : reduceMotion.matches ? 0 : Math.min(1, 0.016 / Math.max(dt, 0.004)) * 0.55, look: gradeFor({ warm, amb, morning: S.hv < 12, low: 1 - sstep(-0.02, 0.20, el), autumn, snow, bloom }),
     shadowSoft: 0.17 / (2 * r), dof: S.mode === 'adv' ? 2.4 : 4, bloom: (0.55 + 0.35 * d) * (1 - 0.6 * snow), grassDraws: grassChunks.filter(c => Math.hypot(c.x - cam.tx, c.z - cam.tz) < cam.dist * 0.95 + 34).map(c => ({ first: c.first, count: Math.floor(c.count * grassQ * (quest.air?.thin ?? 1)) })), sway: reduceMotion.matches ? 0 : wx.wind,
   };
@@ -1423,7 +1425,7 @@ function step(now) {
   { const H = quest.H, mv = H.amp > 0.25, touch = airy ? R.disturb : null; koi.step(dt, target, { x: H.x, z: H.z, moving: mv && S.mode === 'adv' }, qv.ice, opaque, touch, (x, z) => { if (airy) R.emit({ x, y: WATER_Y + 0.08, z, n: 9, speed: 1.6, col: [0.85, 0.97, 1.05] }); });
     if (airy && S.mode === 'adv' && qv.ice < 0.3 && mv && (wadeT -= dt) < 0) { const g0 = groundY(H.x, H.z); if (g0 < WATER_Y + 0.02) { wadeT = 0.13; R.disturb(H.x, H.z, 0.34, 0.045); if (Math.random() < 0.5) R.emit({ x: H.x, y: WATER_Y + 0.05, z: H.z, n: 5, speed: 1.2, col: [0.85, 0.97, 1.05] }); } } }      // whoever wades leaves rings and a little spray
   if (falls) G.falls = [{ mesh: fallsMesh, obj: objStatic, count: fallsMesh.count }];
-  G.waterSeen = riverInView();
+  G.waterSeen = !G.under && riverInView(); if (G.under) wet.length = 0;
   if (!reduceMotion.matches) {                             // blossom in spring, leaves in autumn, snow in winter
     if (airy) { /* (see above) */ } else if (FALL) { if (snow < 0.5) { objPetals.set(null, FALL, 1, 1); opaque.push({ mesh: petals, obj: objPetals, count: Math.floor(petals.count * (autumn > 0.2 ? 1 : 0.45) / 3) * 3, noShadow: true }); } }      // a maple or ginkgo valley sheds its own colour, most of all in autumn
     else if (bloom > 0.25) { objPetals.set(null, null, 1, 1); opaque.push({ mesh: petals, obj: objPetals, count: Math.floor(petals.count * bloom / 3) * 3, noShadow: true }); }

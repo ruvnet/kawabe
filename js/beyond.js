@@ -348,10 +348,12 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
   function wild(x, z) {
     let h = land(x, z);
     { const c = crags(x, z, h); if (c) { const d = path(x, z); h += c * (d < 7 ? ss(2, 7, d) : 1); } }
+    // the sea, and any other water that is more than a wade, is deep: what lay a little under the surface lies far under it (the river keeps its bed)
+    { const d = WATER_Y - 0.72 - h; if (d > 0) { const w = R.at(x, z, W2)[COAST], k = lerp(4.2, 7.4, ss(0.3, 0.8, w)) * ss(7, 16, riverDist(x, z)); if (k > 0) h -= d * k + ss(0.25, 0.9, d) * k * 0.30 * (noise(x / 13, z / 13, 621) - 0.55 + 0.4 * (noise(x / 5.2, z / 5.2, 623) - 0.5)); } }
     const g = gorge(x, z); if (g > 0) h -= g * Math.min(13, Math.max(0, h + 1.1));
     const fen = marsh(x, z); if (fen > 0) h = lerp(h, WATER_Y + 0.16 + (noise(x / 4.6, z / 4.6, 171) - 0.5) * 0.85, fen);
     const lk = lakeAt(Math.floor(x / LAKE), Math.floor(z / LAKE));      // a tarn, with an uneven shore
-    if (lk) { const dx = x - lk.x, dz = z - lk.z; if (dx * dx + dz * dz < lk.r * lk.r * 2.8) { const a = Math.atan2(dz, dx), rr = lk.r * (1 + 0.2 * Math.sin(a * 3 + lk.turn) + 0.12 * Math.sin(a * 5 - lk.turn * 2)); h = lerp(h, Math.min(h, WATER_Y - 1.15), 1 - ss(rr * 0.5, rr * 1.2, Math.hypot(dx, dz))); } }
+    if (lk) { const dx = x - lk.x, dz = z - lk.z; if (dx * dx + dz * dz < lk.r * lk.r * 2.8) { const a = Math.atan2(dz, dx), rr = lk.r * (1 + 0.2 * Math.sin(a * 3 + lk.turn) + 0.12 * Math.sin(a * 5 - lk.turn * 2)); const far = Math.hypot(dx, dz); h = lerp(h, Math.min(h, WATER_Y - 1.0), 1 - ss(rr * 0.72, rr * 1.2, far)); h = lerp(h, Math.min(h, WATER_Y - 2.4 - lk.r * 0.12 + 1.1 * (noise(x / 6, z / 6, 625) - 0.5)), 1 - ss(rr * 0.30, rr * 0.94, far)); } }
     const p = cellOf(x, z);
     if (p) {
       const t = terrace(x, z, p); if (t > 0) { const s = h / 1.1, f = Math.floor(s); h = lerp(h, (f + ss(0.72, 1.0, s - f)) * 1.1, t); }
@@ -361,12 +363,12 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
     if (q) {
       const d = Math.hypot(x - q.x, z - q.z);
       if (q.kind === 'hollow' && d < 36) { h = lerp(h, q.y, 1 - ss(14, 20, d)); h += 9.5 * ss(15, 21, d) * (1 - ss(25, 35, d)) * ss(0.16, 0.36, turned(x, z, q)) * (0.85 + 0.3 * noise(x / 4, z / 4, 173)); if (turned(x, z, q) < 0.3 && d < 34) h = lerp(h, q.y, (1 - ss(0.14, 0.3, turned(x, z, q))) * (1 - ss(24, 34, d))); }
-      else if (q.kind === 'isle' && d < 24) { const pool = 1 - ss(16, 23, d); h = lerp(h, -1.15, pool); if (d < 10) h = lerp(h, 0.55, 1 - ss(5.5, 9.5, d)); if (turned(x, z, q) < 0.2) h = Math.max(h, lerp(h, WATER_Y - 0.12, 1 - ss(0.1, 0.2, turned(x, z, q)))); }      // (stepping shallows, on one side only)
+      else if (q.kind === 'isle' && d < 24) { const pool = 1 - ss(16, 23, d); h = lerp(h, -3.6, pool); if (d < 10) h = lerp(h, 0.55, 1 - ss(5.5, 9.5, d)); if (turned(x, z, q) < 0.2) h = Math.max(h, lerp(h, WATER_Y - 0.12, 1 - ss(0.1, 0.2, turned(x, z, q)))); }      // (stepping shallows, on one side only)
       else if (q.kind === 'stones' && d < 16) h = lerp(h, q.y, 1 - ss(9, 16, d));
     }
     const e = eyrieAt(Math.floor(x / EYRIE), Math.floor(z / EYRIE));
     if (e) { const d = Math.hypot(x - e.x, z - e.z); if (d < 13) h = lerp(h, e.y, 1 - ss(7, 13, d)); }
-    if (h < WATER_Y + 0.02) { const d = path(x, z); if (d < 3.4) h = lerp(h, WATER_Y - 0.1, 1 - ss(1.6, 3.4, d)); }
+    if (h < WATER_Y + 0.02) { const d = path(x, z); if (d < 3.4 && h > WATER_Y - 2.6) h = lerp(h, WATER_Y - 0.1, (1 - ss(1.6, 3.4, d)) * ss(-2.6, -1.7, h - WATER_Y)); }      // (no causeway over the deeps: they are swum)
     return h;
   }
   // how much of the answer at a point is the wild country's: 0 in the valley's square, 1 well away from it
@@ -427,7 +429,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
   }
   // [earth, rock, pebbles, forest floor] for the close ground (the shader picks the surface by these)
   function kind(x, z, y, ny) {
-    const n2 = noise(x * 0.9, z * 0.9 + 9, 127), n3 = noise(x * 0.05 + 12, z * 0.05 + 44, 131), bed = 1 - ss(WATER_Y - 0.05, WATER_Y + 0.35, y), road = 1 - ss(1.0, 2.2, path(x, z)), bank = 1 - ss(WATER_Y + 0.3, WATER_Y + 0.85, y);
+    const n2 = noise(x * 0.9, z * 0.9 + 9, 127), n3 = noise(x * 0.05 + 12, z * 0.05 + 44, 131), sea = R.at(x, z, W)[COAST] * ss(-0.9, -1.8, y), bed = (1 - ss(WATER_Y - 0.05, WATER_Y + 0.35, y)) * (1 - 0.9 * sea), road = 1 - ss(1.0, 2.2, path(x, z)), bank = 1 - ss(WATER_Y + 0.3, WATER_Y + 0.85, y);
     const w = R.at(x, z, W), soft = Math.min(1, w[DUNES] + w[COAST] * (1 - ss(1.2, 2.2, y)));
     const earth = Math.max(road, bank * 0.7, (1 - ss(0.62, 0.8, ny)) * 0.9, fields(x, z) * 0.45, sulfur(x, z) * 0.95, soft * 0.9, w[SNOW] * 0.55, w[FOREST] * 0.35, w[EMBER] * 0.7, den(x, z)), rock = 1 - Math.max(ss(0.52, 0.68, ny), 1 - ss(17, 30, y + n3 * 6)) * (1 - ss(32, 44, y + n3 * 8));
     return [earth * (1 - bed), rock * (1 - bed), Math.max(bed, bank * ss(0.45, 0.75, n2) * 0.8), woodland(x, z) * 0.9 * (1 - rock) * (1 - road) * (1 - w[SNOW])];

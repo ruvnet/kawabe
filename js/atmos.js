@@ -100,6 +100,7 @@ fn deck(p: vec3f) -> f32 {
 }
 fn hg(mu: f32, k: f32) -> f32 { return (1.0 - k * k) / pow(1.0 + k * k - 2.0 * k * mu, 1.5) * 0.0796; }
 @fragment fn fs(@builtin(position) q: vec4f) -> @location(0) vec4f {
+  if (g.cold.z > 0.5) { return vec4f(0.0, 0.0, 0.0, 1.0); }      // (under water there is no air to march through)
   let dim = vec2f(textureDimensions(scene)); let px = floor(q.xy) * 4.0 + 1.5; let dist = textureLoad(scene, vec2i(min(px, dim - 1.0)), 0).a; let nd = vec2f(px.x / dim.x * 2.0 - 1.0, 1.0 - px.y / dim.y * 2.0);
   let far = g.invVP * vec4f(nd, 1.0, 1.0); let ro = g.camPos.xyz; let rd = normalize(far.xyz / far.w - ro); let l = normalize(g.sunDir.xyz); let mu = dot(rd, l);
   let jit = fract(52.9829189 * fract(dot(floor(q.xy), vec2f(0.06711056, 0.00583715))) + fract(g.misc.x * 7.0));

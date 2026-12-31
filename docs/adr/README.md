@@ -70,3 +70,4 @@ Why the engine is built as it is. Newest numbers are measured on a machine witho
 - [0066](0066-snow-and-mountains.md) Snow, trails, and what a mountain does
 - [0067](0067-a-pcs-pace.md) A PC's pace: fast screens, levels that can give way, programs made side by side
 - [0068](0068-shapes-from-distances.md) Shapes made of distances: stones, bridges of rock, caves, and ice
+- [0069](0069-deep-water.md) Deep water: swimming, diving, and what lives down there

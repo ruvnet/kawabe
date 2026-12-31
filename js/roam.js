@@ -106,6 +106,16 @@ export function createRoam({ R, beyond, flora, low, homeBlocked, homeGrass, setC
       if (u > fl * 0.85 || y < WATER_Y + 0.2 || beyond.path(x, z) < 2.4 || beyond.clear(x, z, 0)) continue;
       const k = beyond.bloom(x, z), kind = ['daisy', 'spiderlily', 'lupine'][k];      /* (the other countries keep their own: beyond.flowers is nothing there) */ list.push({ kind, x, y: y - 0.02, z, s: (k === 0 ? 0.9 : 1.0) + size * 0.5, yaw, t: k === 0 ? 0.05 + tint * 0.02 : tint });
     }
+    // under deep water: reefs in the sea, forests of kelp where it is deepest, meadows of eelgrass on the sand between; in lakes and tarns grass alone
+    { const Q = rng((beyond.seed ^ Math.imul(a + 977, 7919) ^ Math.imul(b + 313, 104729)) >>> 0), P = new Float32Array(NR), REEF = ['staghorn', 'tablecoral', 'heapcoral', 'braincoral', 'tubecoral', 'fancoral', 'heapcoral', 'staghorn'], step = 3.0, n = Math.floor(CH / step); let many = 0;
+      for (let j = 0; j < n && many < 420; j++) for (let i = 0; i < n; i++) {
+        const x = x0 + (i + Q()) * step, z = z0 + (j + Q()) * step, u = Q(), w = Q(), t = Q(), yaw = Q() * 6.2832; if (inGrid(x, z, 62)) continue; const y = heightAt(x, z), deep = WATER_Y - y; if (deep < 1.5) continue;
+        beyond.parts(x, z, P); const sea = P[COAST] > 0.35, reef = sea ? ss(0.50, 0.66, beyond.noise(x / 24 + 3, z / 24 + 8, 641)) : 0, wood = ss(0.56, 0.68, beyond.noise(x / 31 + 40, z / 31, 643)) * ss(3.0, 4.6, deep), grass = ss(0.44, 0.62, beyond.noise(x / 17, z / 17 + 60, 645));
+        if (u < reef * 0.95) { const big = 0.75 + w * w * 1.5; list.push({ kind: REEF[Math.floor(beyond.noise(x / 7, z / 7, 647) * 5.99 + t * 2) % 8], x, y: y - 0.05, z, s: big, yaw, t }); many++; for (let k = 0; k < 2; k++) { const q = Q() * 6.2832, r = 0.7 + Q() * 0.9, xx = x + Math.cos(q) * r, zz = z + Math.sin(q) * r; list.push({ kind: Q() < 0.5 ? 'anemone' : Q() < 0.5 ? 'seastar' : REEF[Math.floor(Q() * 8)], x: xx, y: heightAt(xx, zz) - 0.02, z: zz, s: 0.5 + Q() * 0.6, yaw: q, t: Q() }); many++; } }
+        else if (u < Math.max(wood * 0.75, reef)) { list.push({ kind: 'kelp', x, y: y - 0.05, z, s: Math.min(1.25, (deep - 0.6) / 5.2) * (0.75 + w * 0.4), yaw, t }); many++; }
+        else if (u < grass * 0.85) { for (let k = 0; k < 3; k++) { const xx = x + (Q() - 0.5) * 2.4, zz = z + (Q() - 0.5) * 2.4; list.push({ kind: 'eelgrass', x: xx, y: heightAt(xx, zz) - 0.03, z: zz, s: 0.8 + Q() * 0.7, yaw: Q() * 6.2832, t: Q() }); many++; } }
+        else if (sea && t < 0.03) { list.push({ kind: 'seastar', x, y, z, s: 0.8 + w * 0.6, yaw, t }); many++; }
+      } }
     return list;
   }
   // boulders: where it is rocky, and a few in the meadows

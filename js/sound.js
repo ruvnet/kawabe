@@ -134,6 +134,9 @@ export function createSound() {
     talk: (t) => tone('sine', 620 + Math.random() * 80, 0, t, 0.05, 0.05, sfxG),
     ui: (t) => tone('sine', 880, 0, t, 0.05, 0.06, sfxG),
     find: (t) => [[0, 0], [7, 0.13], [12, 0.26]].forEach(([s, d]) => bell(hz(s + 12), t + d, 0.13, 1.9)),
+    bubble: (t) => { for (let i = 0; i < 3; i++) tone('sine', 300 + Math.random() * 260, 560 + Math.random() * 380, t + i * 0.07 + Math.random() * 0.03, 0.07, 0.05); },
+    gasp: (t) => { noise(t, 0.32, 0.12, 'bandpass', 900, 2100, 1.2); },
+    lap: (t) => { noise(t, 0.5, 0.05, 'bandpass', 700, 380, 0.7); },
     splash: (t) => { noise(t, 0.26, 0.2, 'bandpass', 1500, 500, 0.8); noise(t + 0.05, 0.3, 0.1, 'highpass', 3000, 0); },
     build: (t) => { tone('sine', 165, 100, t, 0.08, 0.12, sfxG); noise(t, 0.05, 0.12, 'lowpass', 900, 250, 0.8); },
   };
