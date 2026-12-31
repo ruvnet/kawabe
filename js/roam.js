@@ -156,19 +156,30 @@ export function createRoam({ R, beyond, flora, low, homeBlocked, homeGrass, setC
       } }
     return { ground: mb.finish(), water: wet ? wet.finish() : null };
   }
+  // A leafy crown seen from far off: a lumpy round of a few dozen faces, lit as a round thing is, dark beneath and bright above, and no two alike
+  const RINGS = [[-0.92, 0.34], [-0.45, 0.90], [0.18, 1.0], [0.68, 0.66], [1.0, 0.0]];
+  function crown(mb, x, y, z, rx, ry, c, seed, sw, n = 6) {
+    const P = RINGS.map(([h, w], j) => { const o = []; for (let i = 0; i < n; i++) { const g = Math.sin(seed * 12.9 + (i % n) * 78.2 + j * 37.7) * 43758.5, q = g - Math.floor(g), a = (i + j * 0.5) / n * Math.PI * 2 + seed, r = w * (0.80 + 0.36 * q), k = 0.70 + 0.40 * (h * 0.5 + 0.5) + (q - 0.5) * 0.14, nx = Math.cos(a) * w, nz = Math.sin(a) * w, l = Math.hypot(nx, h, nz) || 1;
+      o.push([[x + Math.cos(a) * r * rx, y + (h + (q - 0.5) * 0.22 * w) * ry, z + Math.sin(a) * r * rx], [nx / l, h / l, nz / l], [c[0] * k, c[1] * k, c[2] * k]]); } return o; });
+    const f = (a, b, d) => { mb.raw(...a, sw); mb.raw(...b, sw); mb.raw(...d, sw); };
+    for (let j = 0; j < P.length - 1; j++) for (let i = 0; i < n; i++) { const a = P[j][i], b = P[j][(i + 1) % n], d = P[j + 1][(i + 1) % n], e = P[j + 1][i]; f(a, e, b); if (j < P.length - 2) f(b, e, d); }
+  }
+  const BARK = [0.20, 0.16, 0.12], LEAFFALL = new Set(['oak', 'zelkova', 'aspen', 'maple', 'willow', 'ginkgo', 'birch']);
   function decorMesh(a, b, far) {
     const mb = new MB(); mb.ao = 0.3;
     for (const k of rocks(a, b)) { if (far && k.s < 0.9) continue; const Q = rng(k.seed), tone = 0.44 + Q() * 0.14; const at = mb.stone(k.x, k.y + k.s * 0.15, k.z, k.s, k.s * (0.6 + Q() * 0.4), k.s * (0.75 + Q() * 0.4), [tone, tone * 0.98, tone * 0.93], Q, 0.22);
       if (k.s > 0.4 && beyond.snowy(k.x, k.z, k.y) > 0.5) mb.cap(at); }      // (snow lies on it)
     if (far) for (const t of trees(a, b)) { if (t.kind === 'bamboo' && !t.r) continue; const c = FARCOL[t.kind] || FARCOL.pine, s = t.s, needle = t.kind === 'pine' || t.kind === 'cedar' || t.kind === 'spruce';
-      mb.sw = 0.3; if (needle) mb.cyl(t.x, t.y + 0.8 * s, t.z, 1.9 * s, 0, (t.kind === 'cedar' ? 8 : 5.6) * s, 6, c);
+      const low = [c[0] * 0.82, c[1] * 0.82, c[2] * 0.82]; mb.sw = 0.3; if (needle) { const h = (t.kind === 'cedar' ? 8 : 5.6) * s; mb.cyl(t.x, t.y, t.z, 0.2 * s, 0.16 * s, 1.1 * s, 3, BARK); mb.cyl(t.x, t.y + 0.8 * s, t.z, 1.9 * s, 0.35 * s, h * 0.56, 6, low); mb.cyl(t.x, t.y + 0.8 * s + h * 0.42, t.z, 1.25 * s, 0, h * 0.58, 6, c); }
       else if (t.kind === 'dwarfpine') mb.cyl(t.x, t.y, t.z, 1.1 * s, 0, 1.6 * s, 5, c);
       else if (t.kind === 'pillar') { mb.sw = 0; mb.cyl(t.x, t.y, t.z, 1.3 * s, 0.95 * s, ([7.0, 10.5, 8.4][Math.floor(t.t * 977) % 3]) * s, 6, c); mb.cyl(t.x, t.y + ([7.0, 10.5, 8.4][Math.floor(t.t * 977) % 3]) * s, t.z, 1.6 * s, 0, 1.3 * s, 5, [0.17, 0.29, 0.17]); }
       else if (t.kind === 'snowpine') mb.cyl(t.x, t.y + 0.6 * s, t.z, 1.7 * s, 0, 6 * s, 6, c);
       else if (t.kind === 'camphor') { mb.cyl(t.x, t.y, t.z, 0.6 * s, 0.4 * s, 4.4 * s, 6, [0.20, 0.15, 0.11]); mb.cyl(t.x, t.y + 3.8 * s, t.z, 2.4 * s, 4.4 * s, 2.2 * s, 8, c); mb.cyl(t.x, t.y + 6.0 * s, t.z, 4.4 * s, 0.6 * s, 2.6 * s, 8, [c[0] * 1.14, c[1] * 1.14, c[2] * 1.14]); }
       else if (t.kind === 'charred' || t.kind === 'snag') mb.cyl(t.x, t.y, t.z, 0.22 * s, 0.04, 3.2 * s, 4, c);
       else if (t.kind === 'basalt' || t.kind === 'drift' || t.kind === 'log' || t.kind === 'driftwood') { if (t.kind !== 'driftwood' && t.kind !== 'log') mb.cyl(t.x, t.y, t.z, 0.9 * s, 0.4 * s, (t.kind === 'basalt' ? 1.8 : 0.4) * s, 5, c); }
-      else { mb.cyl(t.x, t.y + 1.2 * s, t.z, 0.5 * s, 2.0 * s, 1.5 * s, 6, c); mb.cyl(t.x, t.y + 2.7 * s, t.z, 2.0 * s, 0.2 * s, 1.9 * s, 6, [c[0] * 1.14, c[1] * 1.14, c[2] * 1.14]); }
+      else { const tall = t.kind === 'aspen' || t.kind === 'birch' || t.kind === 'ginkgo' ? 1.35 : 1; mb.cyl(t.x, t.y, t.z, 0.17 * s, 0.12 * s, 2.0 * s, 3, BARK); const seed = t.x * 0.37 + t.z * 0.71, sw = t.kind === 'cherry' ? 0.55 : LEAFFALL.has(t.kind) ? 0.5 : 0.2;      /* (the number says how its leaves take the seasons: js/gfx.js) */
+        if (tall > 1) { crown(mb, t.x, t.y + 3.3 * s, t.z, 1.35 * s, 1.5 * s, c, seed, sw); crown(mb, t.x + Math.cos(seed) * 0.35 * s, t.y + 4.9 * s, t.z + Math.sin(seed) * 0.35 * s, 0.95 * s, 1.35 * s, c, seed + 2, sw, 5); }
+        else for (let i = 0; i < (low ? 2 : 3); i++) { const g = seed * 3 + i * 2.2, r = (i ? 0.95 : 0.35) * s; crown(mb, t.x + Math.cos(g) * r, t.y + (i ? 2.45 + (seed * 7 % 1 + 1) % 1 * 0.5 * i : 3.25) * s, t.z + Math.sin(g) * r, (i ? 1.25 : 1.45) * s, (i ? 0.95 : 1.15) * s, c, seed + i, sw, i ? 5 : 6); } }
       mb.sw = 0; }
     const out = mb.finish(); return out.count ? out : null;
   }

@@ -30,8 +30,8 @@ const J = ACT.rig, fmt = (v) => v.toFixed(3);                              // th
 
 export const AO_SIZE = 384, AO_MIN = -12, AO_SPAN = N + 24;   // contact-shade map covers the valley
 
-// atm: metres a pixel covers for each metre of distance, cloud cover, quality, mist.   sunT: where the sun (or the moon) truly stands, and how strongly motion blurs
-const GSTRUCT = `struct G { viewProj: mat4x4f, lightVP: mat4x4f, sunDir: vec4f, sunCol: vec4f, sky: vec4f, ground: vec4f, camPos: vec4f, fog: vec4f, misc: vec4f, lamp: vec4f, lampCol: vec4f, hero: vec4f, invVP: mat4x4f, prevVP: mat4x4f, atm: vec4f, sunT: vec4f, wx: vec4f, at: vec4f, drift: vec4f, melt: array<vec4f, 4>, snowA: vec4f, snowB: vec4f, land: vec4f, cold: vec4f };      // wx: rain, how wet things are, snow falling, lightning   at: where the camera looks, and the side of the box rain falls in   drift: how far the wind has blown, seconds, wind
+// atm: metres a pixel covers for each metre of distance, cloud cover, quality, mist.   sunT: where the sun stands in the sky, by day and by night, and how strongly motion blurs.   glow: the sun's light on the high clouds, and how wide the eye stands open to the sky (js/sun.js)
+const GSTRUCT = `struct G { viewProj: mat4x4f, lightVP: mat4x4f, sunDir: vec4f, sunCol: vec4f, sky: vec4f, ground: vec4f, camPos: vec4f, fog: vec4f, misc: vec4f, lamp: vec4f, lampCol: vec4f, hero: vec4f, invVP: mat4x4f, prevVP: mat4x4f, atm: vec4f, sunT: vec4f, wx: vec4f, at: vec4f, drift: vec4f, melt: array<vec4f, 4>, snowA: vec4f, snowB: vec4f, land: vec4f, cold: vec4f, glow: vec4f };      // wx: rain, how wet things are, snow falling, lightning   at: where the camera looks, and the side of the box rain falls in   drift: how far the wind has blown, seconds, wind
 `;
 const COMMON = GSTRUCT + /* wgsl */`
 struct O { model: mat4x4f, tint: vec4f, params: vec4f, j: array<vec4f, 6> };
@@ -228,7 +228,7 @@ fn fogged(col: vec3f, wpos: vec3f) -> vec3f {
   if (g.cold.z > 0.5) { return drowned(col, wpos, false); }
   let d = distance(wpos, g.camPos.xyz) * g.fog.a * (1.0 - 0.42 * smoothstep(7.0, 48.0, wpos.y));      // (the air is thinner the higher it lies: feet are lost in haze, summits stand clear)
   let low = 1.0 + 0.5 * clamp(1.0 - wpos.y * 0.25, 0.0, 1.0);
-  let dir = normalize(wpos - g.camPos.xyz); let air = mix(g.fog.rgb, skyLight(vec3f(dir.x, max(dir.y, 0.0) * 0.5 + 0.06, dir.z)), 0.45);      // what lies far off takes the colour of the air that lies between: bluer first, and brighter toward the sun
+  let dir = normalize(wpos - g.camPos.xyz); let air = mix(g.fog.rgb, skyLight(vec3f(dir.x, max(dir.y, 0.0) * 0.5 + 0.06, dir.z)), 0.45 + 0.27 * g.misc.y * (1.0 - g.sunDir.w));      // what lies far off takes the colour of the air that lies between: bluer first, and brighter toward the sun
   var out = mix(col, air, 1.0 - exp(-d * d * low * vec3f(0.84, 1.0, 1.22)));
   if (g.atm.z < 1.5 && g.camPos.w <= 1.5) {      // where nothing is marched (the lower settings), the fog that lies on the land is laid on what it lies on
     let amt = clamp(g.atm.w, 0.0, 1.0); let w = g.misc.x * vec2f(0.9, 0.4);
@@ -392,14 +392,24 @@ fn stars(d: vec3f) -> vec3f {
   return s * night * smoothstep(0.0, 0.16, d.y);
 }
 fn skyColor(d: vec3f) -> vec3f {
-  let l = normalize(g.sunT.xyz); let dusk = g.misc.y; let night = g.sunDir.w; var col = skyLight(vec3f(d.x, max(d.y, 0.0), d.z)); col = mix(col, g.fog.rgb, (1.0 - smoothstep(-0.02, 0.10, d.y)) * 0.55);
+  let l = normalize(g.sunT.xyz); let dusk = g.misc.y; let night = g.sunDir.w; var col = skyLight(vec3f(d.x, max(d.y, 0.0), d.z)); col = mix(col, g.fog.rgb, (1.0 - smoothstep(-0.02, 0.10, d.y)) * (0.55 - 0.33 * dusk * (1.0 - night)));
   col *= mix(vec3f(1.0), vec3f(0.16, 0.19, 0.36), night * smoothstep(0.02, 0.42, d.y));      // overhead the night is deep indigo
   col += stars(d) * (1.0 - g.sunCol.w * 0.8);      // (little is seen of them while snow falls)
-  let s = max(dot(d, select(l, normalize(g.sunDir.xyz), night > 0.5)), 0.0); col += g.sunCol.rgb * (smoothstep(0.99955, 0.9998, s) * 7.0 + pow(s, 900.0) * 2.0);
+  let s = max(dot(d, select(l, normalize(g.sunDir.xyz), night > 0.5)), 0.0); let disc = g.sunCol.rgb * mix(vec3f(1.0), vec3f(1.0, 0.62, 0.36), smoothstep(0.16, 0.0, l.y) * (1.0 - night)); col += disc * (smoothstep(0.99955, 0.9998, s) * 7.0 + pow(s, 900.0) * (2.0 - 1.2 * dusk));
+  let lit0 = g.glow.rgb * (1.0 - night) + g.sunCol.rgb * night * 0.35; let ls = normalize(vec3f(l.x, max(l.y, 0.02), l.z)); let toSun = max(dot(d, ls), 0.0);
+  // a veil of ice very far up: combed out by the wind, first to catch the sun and last to lose it
+  if (d.y > 0.015) {
+    let q = d.xz / (d.y + 0.10) * 0.62 + vec2f(g.misc.x * 0.0016, g.misc.x * 0.0007); let bent = q + (vn(q * 0.8) - 0.5) * vec2f(1.3, -0.9); let r = vec2f(bent.x * 0.83 + bent.y * 0.56, bent.y * 0.83 - bent.x * 0.56);
+    let c = vn(r * vec2f(1.1, 3.6)) * 0.52 + vn(r * vec2f(2.6, 11.0) + 5.0) * 0.30 + vn(r * vec2f(6.0, 27.0) + 13.0) * 0.18; let place = smoothstep(0.34, 0.70, vn(q * 0.55 + 60.0) + 0.10 * g.atm.y);
+    let v = smoothstep(0.42, 0.86, c) * place * smoothstep(0.015, 0.16, d.y) * (1.0 - 0.75 * g.drift.w);
+    if (v > 0.002) { let glint = 0.62 + 0.55 * pow(toSun, 5.0) + 0.9 * pow(toSun, 40.0); let e = lit0 * glint + skyLight(vec3f(0.0, 1.0, 0.0)) * 0.30; col = mix(col, e / (1.0 + dot(e, vec3f(0.3, 0.55, 0.15)) * 0.35), v * (0.62 - 0.40 * night)); }
+  }
   if (g.atm.z > 1.5) { return col; }                                                                // (the clouds are marched, and laid over this)
   let p = d.xz / (max(d.y, 0.0) + 0.16) * 1.3 + vec2f(g.misc.x * 0.006, g.misc.x * 0.002); let c = vn(p) * 0.58 + vn(p * 2.3 + 7.0) * 0.30 + vn(p * 5.1) * 0.12;
-  let m = smoothstep(0.50, 0.66, c) * smoothstep(0.0, 0.14, d.y); let lit = mix(mix(vec3f(1.0, 0.99, 0.96), vec3f(1.0, 0.70, 0.58), dusk * (1.0 - night)), vec3f(0.10, 0.12, 0.20), night) * (0.80 + 0.25 * smoothstep(0.5, 0.8, c));
-  return mix(col, lit, m * 0.92);
+  let toward = normalize(ls.xz + vec2f(0.0001)) * 0.16; let ahead = vn(p + toward) * 0.62 + vn((p + toward) * 2.3 + 7.0) * 0.38;      // how thick the cloud is on the side the sun comes from
+  let m = smoothstep(0.50, 0.66, c) * smoothstep(0.0, 0.14, d.y); let open = clamp(0.62 + (c - ahead) * 3.4, 0.12, 1.0); let edge = 1.0 - smoothstep(0.52, 0.70, c);
+  let e = lit0 * (open * 0.78 + edge * (0.25 + 1.3 * pow(toSun, 6.0))) + skyLight(vec3f(0.0, 1.0, 0.0)) * 0.38 + g.sky.rgb * mix(0.22, 0.12, night);
+  return mix(col, e / (1.0 + dot(e, vec3f(0.3, 0.55, 0.15)) * 0.30), m * 0.92);
 }
 fn under(w: vec3f) -> bool { if (!EYE) { return false; } return g.camPos.y < ${WATER_Y.toFixed(2)} && w.y < ${(WATER_Y - 0.01).toFixed(2)}; }      // the mirror's eye is under the water, and sees only what stands above it
 @fragment fn fs(i: VO) -> @location(0) vec4f { if (under(i.wpos)) { discard; } return vec4f(shade(i).rgb, select(distance(i.wpos, g.camPos.xyz), 2000.0, abs(kind() - 2.0) < 0.5)); }
@@ -425,6 +435,8 @@ fn peak(col: vec3f, w: vec3f, n0: vec3f, d: f32) -> Surf {      // w: the place 
   let steep = 1.0 - n0.y * n0.y * 0.8;
   let close = 1.0 - smoothstep(45.0, 130.0, d); if (close > 0.01) { let a = crag(vec2f(u * 0.55, w.y * 0.32)); h += (a - 0.5) * 0.35 * close; du += (crag(vec2f((u + 0.4) * 0.55, w.y * 0.32)) - a) * 1.1 * close; }      /* near to, there is finer stone in the stone */
   let n = normalize(n0 - vec3f(1.0 - k, 0.0, k) * du * 6.0 * steep - vec3f(0.0, 1.0, 0.0) * dv * 3.0 * steep);
+  // what the wind does to snow on a steep face: narrow flutes that run straight down it, close together
+  let fu = u * 0.36 + (vn(vec2f(u * 0.06, w.y * 0.05)) - 0.5) * 5.0 + w.y * 0.03; let fl = vec2f(vn(vec2f(fu, w.y * 0.028)), vn(vec2f(fu + 0.22, w.y * 0.028)));
   // bare stone: dark slate and warm grey in beds that lie nearly level
   let bed = vn(vec2f(u * 0.014, (w.y + vn(vec2f(u * 0.05, w.y * 0.02)) * 9.0) * 0.19));
   var rock = mix(vec3f(0.085, 0.10, 0.145), vec3f(0.30, 0.27, 0.27), smoothstep(0.22, 0.80, h * 0.75 + bed * 0.45 - 0.12));
@@ -434,12 +446,16 @@ fn peak(col: vec3f, w: vec3f, n0: vec3f, d: f32) -> Surf {      // w: the place 
   let wood = (1.0 - smoothstep(line - 4.0, line + 5.0, w.y)) * smoothstep(0.30, 0.55, n0.y + (vn(vec2f(u * 0.11, w.y * 0.09)) - 0.5) * 0.35);
   var firs = 0.5; if (wood > 0.01) { firs = vn(vec2f(u * 0.62, w.y * 0.40)) * 0.65 + vn(vec2f(u * 1.45, w.y * 0.95)) * 0.35; rock = mix(rock, mix(vec3f(0.030, 0.075, 0.085), vec3f(0.125, 0.19, 0.11), smoothstep(0.30, 0.74, firs * 0.7 + vn(w.xz * 0.028 + 3.0) * 0.45)), wood); }
   // snow: it lies in the gullies and on whatever is flat enough, and the ribs of rock stand dark through it
-  let grit = vn(vec2f(u * 0.85, w.y * 0.95)) - 0.5 + (vn(vec2f(u * 1.9, w.y * 1.7) + 5.0) - 0.5) * 0.6;      // the ragged edge of it
+  let speck = vn(vec2f(u * 1.9, w.y * 1.7) + 5.0); let grit = vn(vec2f(u * 0.85, w.y * 0.95)) - 0.5 + (speck - 0.5) * 0.6;      // the ragged edge of it
   let ledge = smoothstep(0.55, 0.80, vn(vec2f(u * 0.045, (w.y + vn(vec2f(u * 0.09, w.y * 0.05)) * 11.0) * 0.30)));      // snow lodges on the ledges, in thin level lines
   let snow = smoothstep(62.0, 70.0, w.y + (0.5 - h) * 34.0 + (vn(vec2f(u * 0.31, w.y * 0.23)) - 0.5) * 13.0 + grit * 9.0 + ledge * 9.0) * smoothstep(0.0, 0.055, n0.y - 0.36 + (0.46 - h) * 0.62 + (vn(vec2f(u * 0.55, w.y * 0.14)) - 0.5) * 0.24 + grit * 0.17 + ledge * 0.16 + smoothstep(105.0, 185.0, w.y) * 0.16);
-  let white = mix(vec3f(0.80, 0.86, 0.99), vec3f(0.99, 0.985, 0.975), smoothstep(0.2, 0.7, h));
+  // where the wind has scoured it the snow is only a dusting: the stone shows through it grain by grain, so that no edge is a cut edge
+  let dust = smoothstep(62.0, 78.0, w.y) * smoothstep(0.34, 0.72, speck * 0.55 + (0.62 - h) * 0.45 + ledge * 0.35 + grit * 0.25 + n0.y * 0.30) * 0.62;
+  let white = mix(vec3f(0.70, 0.79, 0.98), vec3f(0.99, 0.985, 0.975), smoothstep(0.18, 0.62, h * 0.7 + fl.x * 0.3));
   let shade = mix(0.62 + 0.62 * h, 0.55 + 0.9 * firs, wood);
-  return Surf(mix(rock, white, snow), normalize(mix(n, n0, snow * 0.35)), 0.9, 0.0, mix(shade, 0.90 + 0.14 * h, snow));
+  let lies = max(snow * (0.90 + 0.10 * smoothstep(0.2, 0.5, speck)), dust); let flute = (fl.y - fl.x) * steep * snow;
+  let nw = normalize(mix(n, n0, 0.18) - vec3f(1.0 - k, 0.0, k) * (flute * 2.2));
+  return Surf(mix(rock, white, lies), normalize(mix(n, nw, snow)), 0.9, 0.0, mix(shade, 0.72 + 0.34 * h + 0.14 * (fl.x - 0.5) * steep, lies));
 }
 // Light on a fibre of hair, after Marschner and others (2003), in the plain form that games use: it leaves a fibre by three paths. R glances off its outside: the colour of the
 // light, and thrown a little to one side of where a mirror would throw it, because the fibre's scales are tilted. TRT goes in, off the far wall and out again: the hair's own colour,
@@ -948,8 +964,8 @@ export async function createRenderer(canvas, opts = {}) {
   const linear = device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' });
   const uPost = [0, 1, 2, 3].map(() => device.createBuffer({ size: 208, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
 
-  const gData = new Float32Array(156); const land = [-30, -30];      // where the close ground's maps begin: they follow the wayfarer beyond the valley (js/roam.js)
-  const gBuf = device.createBuffer({ size: 624, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const gData = new Float32Array(160); const land = [-30, -30];      // where the close ground's maps begin: they follow the wayfarer beyond the valley (js/roam.js)
+  const gBuf = device.createBuffer({ size: 640, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const gBind = device.createBindGroup({ layout: bglG, entries: [{ binding: 0, resource: { buffer: gBuf } }] });
   const shadowTex = device.createTexture({ size: [SHADOW, SHADOW], format: 'depth32float', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST }), shadowKept = device.createTexture({ size: [SHADOW, SHADOW], format: 'depth32float', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC }), keptView = shadowKept.createView();
   const shadowView = shadowTex.createView();
@@ -996,7 +1012,7 @@ export async function createRenderer(canvas, opts = {}) {
     const bT = (n) => device.createBindGroupLayout({ entries: Array.from({ length: n }, (_, binding) => ({ binding, visibility: 2, texture: {} })) }); W.bgl1 = bT(1); W.bgl2 = bT(2);
     W.pSsil = full(SSIL(GSTRUCT), [bglG, W.bgl1], HDR, 'near light'); W.pDen = full(DENOISE, [W.bgl2], HDR, 'near light, smoothed'); W.pSet = full(SETTLE, [W.bgl2], HDR, 'settled');
     const bm = mod('bloom', BLOOM); W.bglB = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: 2, buffer: {} }, { binding: 1, visibility: 2, texture: {} }, { binding: 2, visibility: 2, sampler: {} }] }); const bl = device.createPipelineLayout({ bindGroupLayouts: [W.bglB] }), bp = (e, bld) => device.createRenderPipeline({ layout: bl, vertex: { module: bm, entryPoint: 'vs' }, fragment: { module: bm, entryPoint: e, targets: [bld ? { format: HDR, blend: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } } } : { format: HDR }] }, primitive: { topology: 'triangle-list' } }); W.pDown = bp('down'); W.pUp = bp('up', true);
-    W.gBuf2 = buffer(624, U_); W.gBind2 = device.createBindGroup({ layout: bglG, entries: [{ binding: 0, resource: { buffer: W.gBuf2 } }] });
+    W.gBuf2 = buffer(640, U_); W.gBind2 = device.createBindGroup({ layout: bglG, entries: [{ binding: 0, resource: { buffer: W.gBuf2 } }] });
     { const nm = mod('near ground', NEARGROUND), bgl = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: 1, texture: { sampleType: 'unfilterable-float' } }, { binding: 1, visibility: 1, texture: {} }] }); W.pNear = device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [bglG, bglO, bglS, bgl] }), vertex: { module: nm, entryPoint: 'vsNear' }, fragment: { module: nm, entryPoint: 'fs', targets: [{ format: HDR }] }, primitive: { topology: 'triangle-list', cullMode: 'none' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' }, multisample: { count: SAMPLES } });
       W.bNear = device.createBindGroup({ layout: bgl, entries: [{ binding: 0, resource: W.heights }, { binding: 1, resource: W.groundColor }] }); W.oNear = object().set(null, null, 1, 3.2); }
     W.pSow = comp(mod('grass, sown', SOW), 'main'); W.uS = buffer(16, U_); W.calls = buffer(32, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | CD_BUF);
@@ -1303,7 +1319,7 @@ export async function createRenderer(canvas, opts = {}) {
     gData.set(globals.lamp || [0, 0, 0, 0], 60); gData.set(globals.lampCol || [0, 0, 0, 0], 64); gData.set(globals.hero || [0, 0, 0, 0], 68);
     gData.set(inverse(globals.viewProj), 72); gData.set(prevVP || globals.viewProj, 88); prevVP = globals.viewProj.slice(); gData.set([2 * Math.tan((globals.fov || 0.5) / 2) / ch, globals.cover ?? 0.5, rich, globals.mist ?? 0], 104); gData.set([...(globals.sunTrue || globals.sunDir.slice(0, 3)), rich > 1 ? globals.blur || 0 : 0], 108);
     gData.set(globals.wx || [0, 0, 0, 0], 112); gData.set([...globals.look0, (globals.dist || 17) < 26 ? 30 : 64], 116); gData.set(globals.drift || [0, 0, 1, 0], 120); gData.set(globals.indoor ? NOMELT : Fi.melt(globals.wx), 124); { const sn = matsynth.snow, wetSnow = Math.min(1, ((globals.wx && globals.wx[0]) || 0) * 1.5); gData.set([...sn.powder, rich > 0 ? 1 : 0], 140); gData.set([...sn.slush, wetSnow], 144); }
-    gData.set([land[0], land[1], globals.base || 0, globals.peaks || 0], 148); gData.set([globals.lies ?? globals.sunCol[3], prints.on ? 1 : 0, globals.under ? 1 : 0, 0], 152);      // cold: how much of the season's own snow lies; whether there are footprints to look up; whether the eye is under water
+    gData.set([land[0], land[1], globals.base || 0, globals.peaks || 0], 148); gData.set([globals.lies ?? globals.sunCol[3], prints.on ? 1 : 0, globals.under ? 1 : 0, 0, ...(globals.glow || [1, 0.95, 0.85, 26])], 152);      // cold: how much of the season's own snow lies; whether there are footprints to look up; whether the eye is under water
     device.queue.writeBuffer(gBuf, 0, gData);
     const post = (i, tx, ty, dx, dy) => device.queue.writeBuffer(uPost[i], 0, new Float32Array([tx, ty, dx, dy, globals.time % 97, globals.dof * oh / 700, globals.bloom, globals.dusk, ...look.lift, ...look.gamma, ...look.gain, ...(window.__film || look.film)])), look = globals.look || PLAIN;
     device.queue.writeBuffer(uPost[3], 96, Fi.haze(globals.viewProj, globals.fov || 0.5, ow / oh)); post(0, 1 / bw, 1 / bh, 0, 0); post(1, 1 / bw, 1 / bh, 1, 0); post(2, 1 / bw, 1 / bh, 0, 1); post(3, 1 / ow, 1 / oh, cw < ow ? 1 / cw : 0, 1 / ch);

@@ -8,6 +8,7 @@ import { buildFigure, FIG } from './people.js';
 import { createRenderer, AO_SIZE, AO_MIN, AO_SPAN } from './gfx.js';
 import { loadSurfaces } from './surfaces.js';
 import { gradeFor, createQuality } from './look.js';
+import { skySine, onClouds, opened as eyeOpen } from './sun.js';
 import { createFilm } from './film.js';
 import { createSaver } from './filmsave.js';
 import { startPixels, systemOf, gpuAdvice } from './chip.js';
@@ -1386,15 +1387,16 @@ function step(now) {
     peaksAim = quest?.room ? 0 : clamp(beyond.weight(cam.tx, cam.tz) * beyond.mount(cam.tx, cam.tz) * 1.5, 0, 1) * clamp(when, 0, 1);
   }
   { const k = fogSet ? Math.min(1, dt * 0.7) : 1; fogSet = true; fogBase += (fogAim - fogBase) * k; peaksNow += (peaksAim - peaksNow) * k; }
+  const high = norm([Math.cos(az) * 0.8, skySine(el), 0.45]), after = sstep(0.04, -0.20, el);      // the sun as the sky sees it; how far on the afterglow is
   const d = glow, c3 = (n3, dy, dk) => mixv(n3, mixv(dy, dk, warm), amb);
   const G = {
-    viewProj: VP, lightVP, sunDir: [...sun, 1 - amb], sunCol: [...(moon ? [0.30, 0.38, 0.58].map(v => v * nightL) : mixv([1.12, 0.98, 0.76], [1.2, 0.60, 0.34], warm).map(v => v * dayL)), snow],
-    sky: [...c3([0.115, 0.15, 0.27], [0.52, 0.58, 0.62], [0.88, 0.72, 0.92]), autumn], ground: [...mixv(c3([0.05, 0.06, 0.10], [0.36, 0.37, 0.28], [0.62, 0.48, 0.47]), c3([0.10, 0.12, 0.18], [0.54, 0.60, 0.68], [0.70, 0.60, 0.68]), snow * 0.85), bloom],      // (snow throws back far more than turf does, and it throws it back white)
-    fires: fallsMist && (qv.ice || 0) < 0.5 ? [...(quest?.fires.filter(f => !f.gone) || []), fallsMist] : quest?.fires.filter(f => !f.gone), camPos: [...eye, qv.ice], lamp: qv.lamp, lampCol: qv.lampCol, hero: qv.hero, fog: [...c3([0.04, 0.06, 0.12], [0.78, 0.86, 0.84], [0.96, 0.68, 0.58]), 0.0050], time: S.time, dt, hidden: cam.pitch < 0.75 ? behindHill : null, grassThick: grassQ, look0: target, night: S.nightF, dusk: d, fov: cam.fov, dist: cam.dist, quality: quality.level, scale: quality.scale, sunTrue: moon ? sun : norm([Math.cos(az) * 0.8, el, 0.45]), cover: clamp(0.42 + 0.22 * Math.sin(S.time * 0.004 + S.day * 2.1) + 0.12 * autumn + 0.25 * snow, 0, 1),
+    viewProj: VP, lightVP, sunDir: [...sun, 1 - amb], sunCol: [...(moon ? [0.30, 0.38, 0.58].map(v => v * nightL) : mixv(mixv([1.10, 0.98, 0.81], [1.2, 0.60, 0.34], warm), [1.30, 0.50, 0.24], 0.75 * (1 - sstep(0.0, 0.20, el))).map(v => v * dayL)), snow],
+    sky: [...c3([0.115, 0.15, 0.27], [0.52, 0.58, 0.62], mixv([0.88, 0.72, 0.92], [0.62, 0.50, 0.86], after)), autumn], ground: [...mixv(c3([0.05, 0.06, 0.10], [0.36, 0.37, 0.28], [0.62, 0.48, 0.47]), c3([0.10, 0.12, 0.18], [0.54, 0.60, 0.68], [0.70, 0.60, 0.68]), snow * 0.85), bloom],      // (snow throws back far more than turf does, and it throws it back white)
+    fires: fallsMist && (qv.ice || 0) < 0.5 ? [...(quest?.fires.filter(f => !f.gone) || []), fallsMist] : quest?.fires.filter(f => !f.gone), camPos: [...eye, qv.ice], lamp: qv.lamp, lampCol: qv.lampCol, hero: qv.hero, fog: [...c3([0.04, 0.06, 0.12], [0.78, 0.86, 0.84], mixv([0.96, 0.68, 0.58], [0.50, 0.38, 0.56], after)), 0.0050], time: S.time, dt, hidden: cam.pitch < 0.75 ? behindHill : null, grassThick: grassQ, look0: target, night: S.nightF, dusk: d, fov: cam.fov, dist: cam.dist, quality: quality.level, scale: quality.scale, sunTrue: high, glow: [...onClouds(high[1]), el > -0.42 ? eyeOpen(high[1]) * sstep(-0.42, -0.24, el) : 0], cover: clamp(0.42 + 0.22 * Math.sin(S.time * 0.004 + S.day * 2.1) + 0.12 * autumn + 0.25 * snow, 0, 1),
     mist: clamp(0.16 + 0.95 * Math.exp(-(((S.hv - 6.4) / 1.7) ** 2)) + 0.35 * Math.exp(-(((S.hv - 20) / 1.8) ** 2)) + 0.18 * autumn + 0.10 * snow, 0, 1) * (reduceMotion.matches ? 0.6 : 1),
     base: fogBase, peaks: peaksNow, lies: wx.lie, under: camUnder && !quest?.room && !film?.on,
     blur: window.__hold ? window.__blur || 0 : reduceMotion.matches ? 0 : Math.min(1, 0.016 / Math.max(dt, 0.004)) * 0.55, look: gradeFor({ warm, amb, morning: S.hv < 12, low: 1 - sstep(-0.02, 0.20, el), autumn, snow, bloom }),
-    shadowSoft: 0.17 / (2 * r), dof: S.mode === 'adv' ? 2.4 : 4, bloom: (0.55 + 0.35 * d) * (1 - 0.6 * snow), grassDraws: grassChunks.filter(c => Math.hypot(c.x - cam.tx, c.z - cam.tz) < cam.dist * 0.95 + 34).map(c => ({ first: c.first, count: Math.floor(c.count * grassQ * (quest.air?.thin ?? 1)) })), sway: reduceMotion.matches ? 0 : wx.wind,
+    shadowSoft: 0.17 / (2 * r), dof: S.mode === 'adv' ? 2.4 : 4, bloom: (0.55 + 0.08 * d) * (1 - 0.6 * snow), grassDraws: grassChunks.filter(c => Math.hypot(c.x - cam.tx, c.z - cam.tz) < cam.dist * 0.95 + 34).map(c => ({ first: c.first, count: Math.floor(c.count * grassQ * (quest.air?.thin ?? 1)) })), sway: reduceMotion.matches ? 0 : wx.wind,
   };
   weatherLight(G, weather, reduceMotion.matches);
   if (filming) film.grade(G);

@@ -4,8 +4,8 @@
 const G = (lift, gamma, gain, sat, con, vig, haze, light = 1) => ({ lift: [...lift, sat], gamma: [...gamma, con], gain: [...gain, vig], film: [haze, 0.45, 1.35, light] });      // light: exposure, as an eye that opens in the evening
 const mix = (a, b, t) => { const o = {}; for (const k in a) o[k] = a[k].map((v, i) => v + (b[k][i] - v) * t); return o; };
 const DAY = G([0.004, 0.010, 0.016], [1.02, 1.01, 0.99], [1.03, 1.01, 0.97], 1.10, 0.20, 0.36, 0.022);
-const DUSK = G([0.020, 0.013, 0.026], [1.46, 1.33, 1.30], [1.34, 1.18, 1.05], 1.16, 0.26, 0.40, 0.012, 1.42);          // violet in the shadows, amber in the light
-const DAWN = G([0.014, 0.015, 0.024], [1.40, 1.35, 1.32], [1.20, 1.13, 1.05], 1.12, 0.20, 0.36, 0.024, 1.22);          // pale, soft
+const DUSK = G([0.020, 0.013, 0.026], [1.38, 1.27, 1.27], [1.13, 1.05, 1.01], 1.10, 0.30, 0.40, 0.010, 1.12);          // violet in the shadows, amber in the light
+const DAWN = G([0.014, 0.015, 0.024], [1.34, 1.29, 1.27], [1.08, 1.04, 1.00], 1.12, 0.24, 0.36, 0.018, 1.08);          // pale, soft
 const NIGHT = G([0.006, 0.013, 0.028], [1.12, 1.20, 1.30], [1.02, 1.08, 1.18], 0.96, 0.22, 0.46, 0.006, 1.14);
 const AUTUMN = G([0.010, 0.006, 0.004], [1.05, 1.00, 0.94], [1.06, 1.00, 0.92], 1.10, 0.22, 0.38, 0.024);
 const WINTER = G([0.004, 0.012, 0.024], [0.99, 1.02, 1.05], [0.98, 1.01, 1.05], 0.88, 0.16, 0.36, 0.030);

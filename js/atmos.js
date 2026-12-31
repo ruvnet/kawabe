@@ -1,4 +1,4 @@
-// Air, weather and worn ground: the WGSL for the sky's light (single scattering through Rayleigh air, haze and ozone, kept in a small table),
+// Air, weather and worn ground: the WGSL for the sky's light (through Rayleigh air, haze and ozone, with the light that bounces more than once, kept in a small table),
 // for clouds and mist (marched through a block of noise at a quarter of the size), and for erosion (gullies that run down whatever slope there is).
 // gfx.js binds it; `eroded` is the same erosion in JavaScript, for the mountains themselves (geo.js).
 export const LUT_W = 128, LUT_H = 64;
@@ -17,22 +17,36 @@ fn dens(h: f32) -> vec3f { return vec3f(exp(-h / 8.0), exp(-h / 1.2), max(0.0, 1
 fn toTop(p: vec3f, d: vec3f) -> f32 { let b = dot(p, d); return -b + sqrt(max(b * b - dot(p, p) + RA * RA, 0.0)); }
 fn blocked(p: vec3f, d: vec3f) -> f32 { let b = dot(p, d); let c = length(p + d * max(-b, 0.0)); return select(1.0, smoothstep(RE - 9.0, RE + 6.0, c), b < 0.0); }   // the earth's own shadow, with a soft edge
 fn depthAlong(p: vec3f, d: vec3f) -> vec3f { let L = toTop(p, d) / 8.0; var s = vec3f(0.0); for (var i = 0; i < 8; i++) { s += dens(length(p + d * (f32(i) + 0.5) * L) - RE) * L; } return s; }
+// Light that has bounced twice or more, gathered over every direction at once (after Hillaire 2020; worked out beforehand by tools/sky/air.py). Rows: 0, 2.4, 9.8 and 22 km up.
+// Columns: the sine of the sun's height, v|v| for v from -0.5 to 1. In thousandths. Without it a low sun leaves the sky a dirty yellow, and no violet follows it down
+var<private> BOUNCED: array<vec3f, 64> = array<vec3f, 64>(vec3f(7.51e-07, 4.4e-08, 4.16e-10), vec3f(0.00087, 0.000264, 0.00015), vec3f(0.0502, 0.0232, 0.0327), vec3f(0.611, 0.344, 0.433), vec3f(1.7, 1.1, 1.18), vec3f(2.24, 1.51, 1.54), vec3f(2.89, 2.02, 1.97), vec3f(4.68, 3.85, 3.63), vec3f(7.44, 7.17, 7.35), vec3f(11, 11.6, 13), vec3f(15.2, 16.7, 19.6), vec3f(20.2, 22.5, 26.9), vec3f(26, 29.1, 34.9), vec3f(32.6, 36.4, 43.7), vec3f(40.1, 44.5, 53.4), vec3f(48.3, 53.5, 63.8), vec3f(3.82e-06, 2.64e-07, 6.82e-09), vec3f(0.00182, 0.000518, 0.000348), vec3f(0.0691, 0.0312, 0.0481), vec3f(0.767, 0.436, 0.61), vec3f(2.25, 1.45, 1.68), vec3f(2.96, 2.02, 2.21), vec3f(3.72, 2.71, 2.85), vec3f(5.75, 5.06, 5.41), vec3f(8.64, 9, 10.9), vec3f(12.1, 13.8, 18.2), vec3f(16.2, 19, 26), vec3f(20.9, 24.6, 33.7), vec3f(26.2, 30.7, 41.6), vec3f(32.4, 37.4, 49.8), vec3f(39.3, 44.9, 58.5), vec3f(46.9, 53, 67.9), vec3f(6.49e-05, 5.44e-06, 1.38e-07), vec3f(0.00477, 0.0013, 0.00158), vec3f(0.104, 0.0478, 0.089), vec3f(1.17, 0.662, 1.02), vec3f(2.78, 2.16, 3), vec3f(3.39, 2.85, 4.02), vec3f(4.02, 3.6, 5.19), vec3f(5.79, 5.93, 9.1), vec3f(8.36, 9.59, 15.3), vec3f(11.5, 13.8, 22.1), vec3f(15.1, 18.3, 28.4), vec3f(19.4, 23.1, 34.5), vec3f(24.3, 28.3, 40.5), vec3f(29.9, 34.1, 46.7), vec3f(36.2, 40.5, 53.3), vec3f(43.2, 47.4, 60.3), vec3f(0.000121, 3.86e-05, 7.27e-05), vec3f(0.00758, 0.00278, 0.00666), vec3f(0.133, 0.0664, 0.162), vec3f(1.27, 0.841, 1.78), vec3f(2.5, 2.1, 4.47), vec3f(2.96, 2.64, 5.51), vec3f(3.44, 3.22, 6.56), vec3f(4.88, 5, 9.65), vec3f(7.12, 7.81, 14.1), vec3f(9.92, 11.2, 18.8), vec3f(13.2, 14.8, 23.4), vec3f(17.2, 18.8, 27.9), vec3f(21.7, 23.3, 32.5), vec3f(26.8, 28.2, 37.3), vec3f(32.7, 33.7, 42.5), vec3f(39.1, 39.7, 48.1));
+fn bounced(h: f32, s: f32) -> vec3f {
+  let x = clamp((sign(s) * sqrt(abs(s)) + 0.5) * 10.0, 0.0, 14.999); let y = clamp(sqrt(h / 22.0) * 3.0, 0.0, 2.999); let i = i32(x); let j = i32(y); let f = fract(x); let k = j * 16 + i;
+  return mix(mix(BOUNCED[k], BOUNCED[k + 1], f), mix(BOUNCED[k + 16], BOUNCED[k + 17], f), fract(y)) * 0.001;
+}
+fn sunlit(d: vec3f, l: vec3f, haze: f32) -> vec3f {      // the air along one line of sight, lit by the sun (it may stand below the horizon)
+  let p0 = vec3f(0.0, RE + 0.35, 0.0); let L = toTop(p0, d); let mu = dot(d, l); let G = 0.78;
+  let phR = 0.0597 * (1.0 + mu * mu); let phM = 0.1194 * (1.0 - G * G) * (1.0 + mu * mu) / ((2.0 + G * G) * pow(1.0 + G * G - 2.0 * G * mu, 1.5));
+  var od = vec3f(0.0); var c = vec3f(0.0); var t0 = 0.0;
+  for (var i = 1; i <= 20; i++) {
+    let t1 = L * pow(f32(i) / 20.0, 2.2); let dt = t1 - t0; let p = p0 + d * (t0 + dt * 0.5); t0 = t1; let far = length(p); let r = dens(far - RE) * dt; od += r * 0.5;
+    let s = depthAlong(p, l); let A = exp(-(BR * od.x + vec3f(haze * 1.1) * od.y + BO * od.z)); let S = exp(-(BR * s.x + vec3f(haze * 1.1) * s.y + BO * s.z)) * blocked(p, l);
+    let R = BR * r.x; let M = vec3f(haze * r.y); c += A * (S * (R * phR + M * phM) + bounced(far - RE, dot(p, l) / far) * (R + M)); od += r * 0.5;
+  }
+  return c;
+}
 @fragment fn fs(@builtin(position) q: vec4f) -> @location(0) vec4f {
   let uv = q.xy / vec2f(${LUT_W}.0, ${LUT_H}.0); let az = (uv.x - 0.5) * 6.2831853; let ev = uv.y * 2.0 - 1.0; let el = max(sign(ev) * ev * ev * 1.5707963, 0.004);
-  let d = vec3f(cos(el) * cos(az), sin(el), cos(el) * sin(az)); let l = normalize(g.sunT.xyz); let p0 = vec3f(0.0, RE + 0.35, 0.0); let haze = 0.0045 + 0.010 * g.atm.w;
-  let L = toTop(p0, d); let mu = dot(d, l); let G = 0.78;
-  let phR = 0.0597 * (1.0 + mu * mu); let phM = 0.1194 * (1.0 - G * G) * (1.0 + mu * mu) / ((2.0 + G * G) * pow(1.0 + G * G - 2.0 * G * mu, 1.5));
-  var od = vec3f(0.0); var R = vec3f(0.0); var M = vec3f(0.0); var t0 = 0.0;
-  for (var i = 1; i <= 20; i++) {
-    let t1 = L * pow(f32(i) / 20.0, 2.2); let dt = t1 - t0; let p = p0 + d * (t0 + dt * 0.5); t0 = t1; let r = dens(length(p) - RE); od += r * dt * 0.5;
-    let s = depthAlong(p, l); let T = exp(-(BR * (od.x + s.x) + vec3f(haze * 1.1) * (od.y + s.y) + BO * (od.z + s.z))) * blocked(p, l);
-    let soft = exp(-BR * od.x) * 0.045 * smoothstep(-0.16, 0.12, l.y);                                     // light that has already bounced once or more
-    R += (T * phR + soft) * r.x * dt; M += (T * phM + soft * 0.7) * r.y * dt; od += r * dt * 0.5;
+  let d = vec3f(cos(el) * cos(az), sin(el), cos(el) * sin(az)); let night = g.sunDir.w; let haze = 0.0045 + 0.010 * g.atm.w; var c = vec3f(0.0);
+  if (g.glow.w > 0.0) {
+    let ls = normalize(g.sunT.xyz); var e = sunlit(d, ls, haze) * g.glow.w; let lum = dot(e, vec3f(0.25, 0.60, 0.15));
+    e = mix(e, lum * vec3f(1.16, 0.90, 1.08), 0.62 * smoothstep(0.35, -0.75, dot(d.xz, normalize(ls.xz + vec2f(1e-4)))) * smoothstep(0.07, -0.02, ls.y));      // the side away from a sun that has gone is a soft rose, not a red: ground and sea throw back a paler light than this small model knows of
+        // as an eye would take it: partly each colour by itself, which bleaches, and more by the light as a whole, which keeps the hue of a bright sky
+    c = min(mix(vec3f(1.0) - exp(-e * 1.15), e / max(lum, 1e-5) * (1.0 - exp(-lum * 1.15)) * 0.94, 0.66), vec3f(1.15));
   }
-  var c = (R * BR + M * haze) * 21.0;
-  c = vec3f(1.0) - exp(-c * 1.15);                                                                // as an eye or a film would take it
-  let night = g.sunDir.w; let up = smoothstep(0.0, 0.6, d.y);
-  let moon = max(dot(d, normalize(g.sunDir.xyz)), 0.0);
+  let moonlit = smoothstep(0.42, 1.0, night);
+  if (moonlit > 0.0) { let e = sunlit(d, normalize(g.sunDir.xyz), haze) * 24.0; c = vec3f(1.0) - (vec3f(1.0) - min(c, vec3f(1.0))) * (vec3f(1.0) - (vec3f(1.0) - exp(-e * 1.15)) * moonlit); }
+  let up = smoothstep(0.0, 0.6, d.y); let moon = max(dot(d, normalize(g.sunDir.xyz)), 0.0);
   c = max(c, mix(vec3f(0.045, 0.070, 0.135), vec3f(0.012, 0.022, 0.066), up) * night + vec3f(0.10, 0.13, 0.20) * pow(moon, 18.0) * night * 0.5);
   return vec4f(c, 1.0);
 }`;
@@ -104,7 +118,7 @@ fn hg(mu: f32, k: f32) -> f32 { return (1.0 - k * k) / pow(1.0 + k * k - 2.0 * k
   let dim = vec2f(textureDimensions(scene)); let px = floor(q.xy) * 4.0 + 1.5; let dist = textureLoad(scene, vec2i(min(px, dim - 1.0)), 0).a; let nd = vec2f(px.x / dim.x * 2.0 - 1.0, 1.0 - px.y / dim.y * 2.0);
   let far = g.invVP * vec4f(nd, 1.0, 1.0); let ro = g.camPos.xyz; let rd = normalize(far.xyz / far.w - ro); let l = normalize(g.sunDir.xyz); let mu = dot(rd, l);
   let jit = fract(52.9829189 * fract(dot(floor(q.xy), vec2f(0.06711056, 0.00583715))) + fract(g.misc.x * 7.0));
-  let ph = mix(hg(mu, 0.62), hg(mu, -0.18), 0.42) * 9.0; let sunC = g.sunCol.rgb * (0.55 + ph); let amb = mix(skyLight(vec3f(0.0, 1.0, 0.0)), g.sky.rgb, 0.5) + skyLight(normalize(vec3f(rd.x, 0.12, rd.z))) * 0.35;
+  let ph = mix(hg(mu, 0.58), hg(mu, -0.18), 0.42) * 9.0 * (1.0 - 0.42 * g.misc.y * (1.0 - g.sunDir.w)); let sunC = g.sunCol.rgb * (0.55 + ph); let amb = mix(skyLight(vec3f(0.0, 1.0, 0.0)), g.sky.rgb, 0.5) + skyLight(normalize(vec3f(rd.x, 0.12, rd.z))) * 0.35;
   var T = 1.0; var L = vec3f(0.0); let flash = 1.0;
   // fog lying on the land (steps lie close together near the eye and farther apart farther off)
   let outside = g.camPos.w <= 1.5;
@@ -132,12 +146,18 @@ fn hg(mu: f32, k: f32) -> f32 { return (1.0 - k * k) / pow(1.0 + k * k - 2.0 * k
   // the glow round each lantern: light on its way through damp air, gathered along the line of sight (it has a closed form)
   { let m = i32(lamps.n.x); for (var k = 0; k < m; k++) { let c = ro - lamps.at[k].xyz; let b = dot(rd, c); let h = sqrt(max(dot(c, c) - b * b, 0.02)); let r = lamps.at[k].w; if (h > r) { continue; } let l0 = (atan((dist + b) / h) - atan(b / h)) / h; let e = 1.0 - h / r; L += lamps.col[k].rgb * l0 * e * e * (0.010 + 0.030 * g.atm.w); } }
   if (dist > 1500.0 && rd.y > 0.02 && T > 0.03) {                                                  // the deck, only where there is sky to see
-    let a = (HI0 - ro.y) / rd.y; let b = min((HI1 - ro.y) / rd.y, a + 520.0); let n = select(26, 34, g.atm.z > 2.5); let dt = (b - a) / f32(n); let fade = exp(-a * 0.00095); var Td = 1.0; var Ld = vec3f(0.0);
+    let a = (HI0 - ro.y) / rd.y; let b = min((HI1 - ro.y) / rd.y, a + 520.0); let n = select(26, 34, g.atm.z > 2.5); let dt = (b - a) / f32(n); let fade = exp(-a * 0.00095); var Td = 1.0; var Ld = vec3f(0.0); let deep = g.atm.z > 2.5;
+    // The deck stands high: the sun it sees is its own (g.glow), redder and later than the land's, and when that sun is down its light comes from a little below and catches the undersides.
+    // Light that goes on through a cloud from drop to drop is reckoned as three generations, each weaker, less turned aside and reaching deeper than the one before (after Wrenninge)
+    let byDay = g.sunDir.w < 0.5; let hl = select(l, normalize(vec3f(g.sunT.x, max(g.sunT.y, -0.10), g.sunT.z)), byDay); let hm = dot(rd, hl); let paler = 0.55 * smoothstep(0.2, -0.8, hm) * smoothstep(0.07, -0.02, g.sunT.y); let highSun = select(g.sunCol.rgb, mix(g.glow.rgb, dot(g.glow.rgb, vec3f(0.35, 0.50, 0.15)) * vec3f(1.20, 0.92, 1.04), paler), byDay);
+    let phs = vec3f(mix(hg(hm, 0.72), hg(hm, -0.2), 0.35) * 9.0 + 0.25, (mix(hg(hm, 0.42), hg(hm, -0.1), 0.35) * 9.0 + 0.25) * 0.50, 0.30);
+    let highAmb = mix(skyLight(vec3f(0.0, 1.0, 0.0)), g.sky.rgb, 0.35) + skyLight(normalize(vec3f(rd.x, 0.14, rd.z))) * 0.30;
     for (var i = 0; i < n; i++) { let p = ro + rd * (a + (f32(i) + jit) * dt); let s = deck(p) * 0.12 * (1.0 - 0.45 * g.sunDir.w); if (s < 0.0005) { continue; }
-      let od = heap(p + l * 8.0) * 10.0 + heap(p + l * 24.0) * 19.0; let beer = exp(-od * 0.11) * 0.95 + exp(-od * 0.022) * 0.22; let powder = 1.0 - exp(-s * 26.0); let e = exp(-s * dt); let h = clamp((p.y - HI0) / (HI1 - HI0), 0.0, 1.0);
-      let c = (sunC * beer * mix(powder, 1.0, 0.55) * (0.72 + 0.55 * h) + amb * (0.40 + 0.70 * h)) * (1.0 - 0.72 * g.sunDir.w); Ld += Td * (1.0 - e) * c; Td *= e; if (Td < 0.03) { break; } }
+      var od = heap(p + hl * 8.0) * 10.0 + heap(p + hl * 24.0) * 19.0; if (deep) { od += heap(p + hl * 58.0) * 38.0; }
+      let beer = phs.x * exp(-od * 0.11) + phs.y * exp(-od * 0.042) + phs.z * exp(-od * 0.013); let powder = 1.0 - exp(-s * 26.0); let e = exp(-s * dt); let h = clamp((p.y - HI0) / (HI1 - HI0), 0.0, 1.0);
+      let c = (highSun * beer * mix(powder, 1.0, 0.55) + highAmb * (0.40 + 0.70 * h)) * (1.0 - 0.72 * g.sunDir.w); Ld += Td * (1.0 - e) * c; Td *= e; if (Td < 0.03) { break; } }
     Td = mix(1.0, Td, fade); L += T * Ld * fade; T *= Td; }
-  L = L / (1.0 + L * 0.62);
+  { let lum = dot(L, vec3f(0.30, 0.55, 0.15)); L = mix(L / (1.0 + L * 0.62), L / (1.0 + lum * 1.02), 0.78); }      // (taken down by the light as a whole more than colour by colour: a fire-red bank stays red)
   return vec4f(L * flash, T);
 }`;
 
