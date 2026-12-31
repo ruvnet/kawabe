@@ -3,7 +3,7 @@
 import subprocess,numpy as np
 from scipy.signal import butter,sosfilt,sosfiltfilt,fftconvolve
 from scipy.ndimage import gaussian_filter1d
-SR=48000; T=21.25; N=int(SR*T); HIT=5.86; LAND=7.20   # LAND: the music's first bar, half a second ahead of the valley
+SR=48000; T=21.25; N=int(SR*T); HIT=5.86; LAND=7.344   # LAND: the music's first bar, half a second ahead of the valley
 def load(f,ss=0,t=None):
     r=subprocess.run(['ffmpeg','-v','error','-ss',str(ss)]+(['-t',str(t)] if t else [])+['-i',f,'-ac','2','-ar',str(SR),'-f','f32le','-'],capture_output=True).stdout
     return np.frombuffer(r,'f4').reshape(-1,2).astype('f8').copy()
@@ -20,20 +20,21 @@ def bed(lo,hi):
 gust=1+.16*np.sin(tt*.9+.4)+.1*np.sin(tt*2.1)
 lvl=soft(env((0,0),(1.2,1),(5.8,1.05),(7,1.1),(9.5,1.25),(12,1),(15,.7),(19.5,.6),(21,0)),.35)*gust
 mix+=(bed(70,360)*.026+bed(360,1600)*.013+bed(1600,6000)*.0035)*lvl[:,None]
-# a low D, the note of the bell and of the music, holding the shots together
-for f,a in ((73.42,.6),(146.83,.34),(220,.12),(293.7,.05)):
+# a low B flat, the note of the bell and of the music, holding the shots together
+for f,a in ((58.27,.6),(116.54,.34),(174.6,.12),(233.1,.05)):
     for c,d in ((0,-.11),(1,.13)): mix[:,c]+=.05*a*np.sin(2*np.pi*(f+d)*tt+c)*soft(env((0,0),(2.5,.7),(5.7,1.5),(7,1.2),(9,.55),(18,.45),(20.8,0)),.3)
 # the bell
 t=np.arange(int(SR*14))/SR; bell=np.zeros((len(t),2))
-for f,a,d in ((73.42,.9,6.5),(146.83,1,5.2),(185,.14,2.0),(220,.44,3.2),(293.7,.34,2.5),(370,.16,1.6),(440,.16,1.3),(587.3,.12,.8),(880,.08,.5),(1174.7,.05,.3)):
+for f,a,d in ((58.27,.8,6.5),(116.54,1,5.2),(146.8,.14,2.0),(174.6,.46,3.2),(233.1,.36,2.5),(293.7,.2,1.7),(349.2,.16,1.3),(466.2,.12,.8),(698.5,.08,.5),(932.3,.05,.3)):
     for c,p in ((0,0),(1,1.1)): bell[:,c]+=a*np.exp(-t/d)*(.74*np.sin(2*np.pi*f*t+p)+.26*np.sin(2*np.pi*(f+.4+.1*c)*t))
 bell+=bp(rng.standard_normal((len(t),2))*np.exp(-t/.035)[:,None],70,900)*2.2; bell/=abs(bell).max()
 put(bell,HIT,.60,.002,3,.4)
 put(load('B.mp4',2.835,1.6),HIT,.9,.002,1.45,.35)          # the real blow from the clip, melting into the tail
 s=np.sin(2*np.pi*(34*t+.81*(1-np.exp(-t/.09))))*np.exp(-t/.7); put(np.stack([s,s],1)[:SR*4],HIT,.36,.003,1)
 # the game's music, from its first breath, played straight through
-import sys; sys.path.insert(0,'..'); from music import day,BAR
-a=HIT+.5; put(day('..',BAR(1)-(LAND-a),19.95-a),a,1.22,.9,.75,.38)        # in on B minor, home to D with the name (16.2), and let go before the next bar
+import sys,os; sys.path.insert(0,'..'); from music import bard,IN
+a=HIT+.5
+if not os.environ.get('FILM'): put(bard('..',IN-(LAND-a),20.6-a),a,.82,.6,1.1,.12)        # the song from its first breath (in the film it runs on, so film/sound.py lays it)
 put(bell,16.22,.13,.01,3,.5)                               # far off, under the name
 L=int(SR*3.4); q=np.arange(L)/SR; ir=bp(rng.standard_normal((L,2)),110,4200)*np.exp(-q/.8)[:,None]; ir/=np.sqrt((ir**2).sum(0))
 mix+=np.stack([fftconvolve(rev[:,c],ir[:,c])[:N] for c in (0,1)],1)*.8

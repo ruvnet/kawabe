@@ -11,3 +11,10 @@ def night(W,start,length):
     r=subprocess.run(['ffmpeg','-v','error','-i',f'{W}/night.wav','-ac','2','-ar',str(SR),'-f','f32le','-'],capture_output=True).stdout
     x=np.frombuffer(r,'f4').reshape(-1,2).astype('f8'); a,b=int(.25*SR),int(47.23*SR); k=int(.5*SR); body=x[a:b].copy(); w=np.linspace(0,1,k)[:,None]; m=min(k,len(x)-b); body[:m]=body[:m]*w[:m]+x[b:b+m]*(1-w[:m])
     i=(int(round((start-.25)*SR))+np.arange(int(length*SR)))%len(body); return body[i]
+
+# The film's song: The Wandering Bard, by rUv (his own recording, given for the film).  B flat, 107.67 to the minute: a beat is .5573 s, a bar 2.2291 s.  No voice in it.
+# 3.54 the flute enters | 12.5 plucked strings alone | 65.77 first chorus, full band | 83.6 falls back | 139.29 second chorus, fuller | 160 falls away
+BEAT=.55728; BARS=4*BEAT; IN,ONE,TWO=3.54,65.77,139.29
+def bard(W,start,length):
+    r=subprocess.run(['ffmpeg','-v','error','-ss',str(max(0,start)),'-t',str(length),'-i',f'{W}/bard.wav','-ac','2','-ar',str(SR),'-f','f32le','-'],capture_output=True).stdout
+    return np.frombuffer(r,'f4').reshape(-1,2).astype('f8').copy()

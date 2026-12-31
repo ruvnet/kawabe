@@ -2,9 +2,9 @@
 import subprocess,numpy as np,cv2,sys,os
 W,H,F=2520,1080,24; cv2.setNumThreads(2)
 OPEN=1                                              # 1: the light runs straight on into scene three; 0: it sinks to an ember and the film ends here
-A,B,C=126,90,144+(36 if OPEN else 72)                                  # frames: a beat of the day track is 18, a bar 72. Castle 7 beats, surf 5, the dive 8 to the pearl and 4 for its light
+A,B,C=120,94,160+(54 if OPEN else 72)              # on the song's beats (13.375 frames each): castle 9, surf 7, the dive 12 to the pearl, 4 for its light
 LATE=0; TOUCH=131                                    # the dive's own frame where his fingers reach the pearl
-FLASH=144                                            # ... which falls on the bar
+FLASH=160                                            # ... which falls on the second chorus
 def rd(f):
     r=subprocess.run(['ffmpeg','-v','error','-i',f,'-f','rawvideo','-pix_fmt','rgb24','-'],capture_output=True).stdout
     return np.frombuffer(r,'u1').reshape(-1,946,2206,3)
@@ -25,9 +25,9 @@ def frame(V,i):
         im=up(V[2][min(i+len(V[2])-B,len(V[2])-1)]); k=ss(B-9,B+3,i)
         if k>0: im=1-(1-im)*(1-up(V[3][0])*k)            # the spray turns to bubbles
         return im
-    i-=B; im=up(between(V[3],i*TOUCH/FLASH if i<FLASH else TOUCH+i-FLASH)); k=ss(9,-3,i)
+    i-=B; im=up(between(V[3],i*TOUCH/FLASH if i<FLASH else TOUCH+(i-FLASH)*(.33 if OPEN else 1))); k=ss(9,-3,i)
     if k>0: im=1-(1-im)*(1-up(V[2][-1])*k*.8)
-    g=ss(FLASH-2,FLASH+(20 if OPEN else 26),i); im=im*(1-g)+np.array([1,.955,.86])*g*(.93+.07*ss(FLASH,FLASH+10,i))      # the light goes on opening past the last of the clip
+    g=ss(FLASH-2,FLASH+(40 if OPEN else 26),i); im=im*(1-g)+np.array([1,.955,.86])*g*(.93+.07*ss(FLASH,FLASH+10,i))      # the light goes on opening past the last of the clip
     q=ss(C-44,C-6,i)                                     # and sinks back to an ember, from the edges in, gold before red before dark
     if q>0 and not OPEN: im=im*(np.array([1-q,(1-q)**1.9,(1-q)**3.0])*np.exp(-(RR/(1.9*(1-q)**1.5+.05))**2*q*2)[...,None])
     return im

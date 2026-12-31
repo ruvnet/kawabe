@@ -3,7 +3,7 @@
 W=${1:?work folder}; T=$(cd "$(dirname "$0")/.." && pwd); mkdir -p $W/ident/tt $W/film1 $W/film2 $W/film3
 while read n f; do [ -s $W/$n.mp4 ] || curl -sfo $W/$n.mp4 https://d8j0ntlcm91z4.cloudfront.net/user_3GDuyXYonv4HwCfxhliYVuld4UB/$f.mp4 || echo missing $n; done < $T/film/clips.txt
 [ -s $W/song.wav ] || ffmpeg -v error -y -i $T/../audio/opening.mp3 -ar 48000 $W/song.wav
-[ -s $W/day.wav ] || ffmpeg -v error -y -i $T/../audio/country.mp3 -ar 48000 $W/day.wav; [ -s $W/night.wav ] || ffmpeg -v error -y -i $T/../audio/night.mp3 -ar 48000 $W/night.wav; cp $T/film/music.py $W/
+[ -s $W/day.wav ] || ffmpeg -v error -y -i $T/../audio/country.mp3 -ar 48000 $W/day.wav; [ -s $W/night.wav ] || ffmpeg -v error -y -i $T/../audio/night.mp3 -ar 48000 $W/night.wav; [ -s $W/bard.wav ] || ffmpeg -v error -y -i $T/film/the-wandering-bard.mp3 -ar 48000 $W/bard.wav; cp $T/film/music.py $T/film/paint.py $W/
 for d in ident film1 film2 film3; do for p in $T/$d/*.py; do [ -e $p ] && sed "s#/mnt/user-data/uploads/The_mountains_of_Japan.wav#$W/song.wav#" $p > $W/$d/$(basename $p); done; done
 python3 - $T/../ui/film $W <<'P'
 import sys; from fontTools.ttLib import TTFont
