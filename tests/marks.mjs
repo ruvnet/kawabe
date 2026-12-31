@@ -1,0 +1,8 @@
+// each kind of great place, seen from its front; and from inside the cave
+export default async (p, shot) => {
+  await p.waitForTimeout(2500); await p.evaluate(() => localStorage.setItem('kawabe-wild', JSON.stringify({ seed: 794244, w: {} }))); await p.reload(); await p.waitForTimeout(5000); await p.waitForFunction(() => window.__q && window.__k, null, { timeout: 120000 });
+  console.log(await p.evaluate(async () => { const q = window.__q; await q.bodyReady; q.story.T.step = 's0'; q.spawnT = 1e9; q.story.skip?.(); q.U.dlg = null; document.querySelector('#dlg').hidden = true; window.__k.S.light = 'day'; document.querySelector('#hud').style.opacity = 0; const L = q.X.beyond.marksNear(60, 60, 4000), n = {}; for (const m of L) n[m.kind] = (n[m.kind] || 0) + 1; window.__marks = L; return JSON.stringify(n); }));
+  for (const [kind, d, pitch, back, up] of [['arch', 24, 0.22, 12, 4], ['cave', 24, 0.3, 13, 3], ['cave', 9, 0.25, 1.5, 1.2], ['spires', 25, 0.25, 11, 4]]) {
+    console.log(kind, await p.evaluate(([kind, d, pitch, back, up]) => { const q = window.__q, m = window.__marks.find((x) => x.kind === kind); if (!m) return 'none'; q.U.dlg = null; q.stop = 0; const a = m.turn * Math.PI / 4, x = m.x + Math.sin(a) * back, z = m.z + Math.cos(a) * back; q.place(x, z, a + Math.PI); for (let i = 0; i < 60; i++) q.update(1 / 30); window.__camHold = true; Object.assign(window.__k.cam, { tx: x, tz: z, ty: m.y + up, yaw: a + 0.25, pitch, dist: d }); return JSON.stringify([m.name, m.x | 0, m.z | 0, m.country, 'hero ' + [q.H.x - x, q.H.z - z].map((v) => v.toFixed(1))]); }, [kind, d, pitch, back, up]));
+    await p.waitForTimeout(7000); await shot('mk_' + kind + (back < 5 ? '_in' : '')); }
+};

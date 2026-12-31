@@ -68,3 +68,5 @@ Why the engine is built as it is. Newest numbers are measured on a machine witho
 - [0064](0064-communities-and-softer-joins.md) Nine kinds of smaller community, and softer joins between lands
 - [0065](0065-choosing-what-to-hold.md) A ring of plaques for choosing arms and belongings
 - [0066](0066-snow-and-mountains.md) Snow, trails, and what a mountain does
+- [0067](0067-a-pcs-pace.md) A PC's pace: fast screens, levels that can give way, programs made side by side
+- [0068](0068-shapes-from-distances.md) Shapes made of distances: stones, bridges of rock, caves, and ice

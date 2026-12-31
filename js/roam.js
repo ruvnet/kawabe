@@ -147,8 +147,8 @@ export function createRoam({ R, beyond, flora, low, homeBlocked, homeGrass, setC
   }
   function decorMesh(a, b, far) {
     const mb = new MB(); mb.ao = 0.3;
-    for (const k of rocks(a, b)) { if (far && k.s < 0.9) continue; const Q = rng(k.seed), tone = 0.44 + Q() * 0.14; mb.stone(k.x, k.y + k.s * 0.15, k.z, k.s, k.s * (0.6 + Q() * 0.4), k.s * (0.75 + Q() * 0.4), [tone, tone * 0.98, tone * 0.93], Q, 0.22);
-      if (k.s > 0.5 && beyond.snowy(k.x, k.z, k.y) > 0.5) { const C = rng(k.seed ^ 77); mb.blob(k.x, k.y + k.s * 0.50, k.z, k.s * 0.84, k.s * 0.30, k.s * 0.78, [0.88, 0.92, 0.98], C, 0.10, 0.02); } }      // (snow lies on it)
+    for (const k of rocks(a, b)) { if (far && k.s < 0.9) continue; const Q = rng(k.seed), tone = 0.44 + Q() * 0.14; const at = mb.stone(k.x, k.y + k.s * 0.15, k.z, k.s, k.s * (0.6 + Q() * 0.4), k.s * (0.75 + Q() * 0.4), [tone, tone * 0.98, tone * 0.93], Q, 0.22);
+      if (k.s > 0.4 && beyond.snowy(k.x, k.z, k.y) > 0.5) mb.cap(at); }      // (snow lies on it)
     if (far) for (const t of trees(a, b)) { if (t.kind === 'bamboo' && !t.r) continue; const c = FARCOL[t.kind] || FARCOL.pine, s = t.s, needle = t.kind === 'pine' || t.kind === 'cedar' || t.kind === 'spruce';
       mb.sw = 0.3; if (needle) mb.cyl(t.x, t.y + 0.8 * s, t.z, 1.9 * s, 0, (t.kind === 'cedar' ? 8 : 5.6) * s, 6, c);
       else if (t.kind === 'dwarfpine') mb.cyl(t.x, t.y, t.z, 1.1 * s, 0, 1.6 * s, 5, c);

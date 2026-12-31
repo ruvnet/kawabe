@@ -19,7 +19,7 @@ import { FALLING, FALL_MAX } from './rain.js';
 import { fetchAgain } from './again.js';
 import { grainStack, GRAINLOOK } from './grain.js';
 import { createMatsynth, pretend, GROWN } from './matsynth.js';
-import { chipOf, leanBuffers, openGpu } from './chip.js';
+import { chipOf, leanBuffers, openGpu, sideBySide } from './chip.js';
 const DRIFT_WIDE = GROWN[0].wide.toFixed(2), TROD_WIDE = GROWN[1].wide.toFixed(2);      // how many metres one square of Matsynth's snow covers
 import { createFlames, flicker } from './flame.js';
 import { createPuppet } from './puppet.js';
@@ -267,6 +267,10 @@ fn built(col: vec3f, a: f32, w: vec3f, n: vec3f, d: f32) -> Surf {              
   if (m == 2) { k = 5; tile = 1.7; bump = 1.1; } else if (m == 3) { k = 6; tile = 1.35; bump = 0.8; } else if (m == 5) { k = 7; tile = 2.4; bump = 0.7; } else if (m == 6) { k = 9; tile = 1.1; bump = 0.6; } else if (m == 7) { k = 2; tile = 2.1; bump = 1.0; }
   var uv = w.xz; var T = vec3f(1.0, 0.0, 0.0); var B = vec3f(0.0, 0.0, 1.0);
   if (an.y < select(0.72, 0.97, m == 2)) { B = vec3f(0.0, -1.0, 0.0); let y = -w.y * select(1.0, 1.35, m == 2); if (an.x > an.z) { uv = vec2f(w.z, y); T = vec3f(0.0, 0.0, 1.0); } else { uv = vec2f(w.x, y); } }
+  if (m == 13) {      // ice: smooth, deep, with cracks and trapped air lying at several depths under the face
+    let v = normalize(g.camPos.xyz - w); var deep = 0.0; for (var i = 0; i < 3; i++) { let p = w - v * (0.10 + 0.24 * f32(i)); let c = abs(vn(vec2f(p.x * 1.7 + p.y * 0.9, p.z * 1.7 - p.y * 1.1) + f32(i) * 7.0) - 0.5); deep += (1.0 - smoothstep(0.0, 0.045, c)) * (0.5 - 0.13 * f32(i)); } let air = vn(vec2f(w.x + w.z, w.y * 0.6) * 2.3) * 0.5 + vn(vec2f(w.x - w.z, w.y) * 6.1) * 0.25;
+    s.alb = col * (0.74 + 0.22 * air) + vec3f(0.20, 0.24, 0.26) * deep; s.rough = 0.16 + 0.22 * air; return s;
+  }
   if (m >= 8) {                                                      // what the graphics chip made for itself (js/grain.js): bark, rushes, painted timber, bamboo
     var j = 7; var wide = 0.9; if (m == 8) { j = 0; wide = 1.0; } else if (m == 9) { j = 2; wide = 0.55; } else if (m == 10) { j = 4; wide = 1.3; } else if (m == 12) { j = 1; wide = 0.32; } let q = grainOf(j, uv, d, wide); s.alb = col * mix(1.0, q.tone, 0.95); s.n = normalize(n + (T * q.h.x + B * q.h.y) * select(0.9, 1.3, m == 8)); s.rough = q.rough; s.ao = min(1.0, 0.45 + 0.6 * q.tone); if (m == 10) { s.alb = mix(s.alb, vec3f(0.30, 0.23, 0.17) * q.tone * 1.3, smoothstep(0.80, 0.88, q.rough)); } return s; }
   s = lay(s, k, uv / tile, T, B, lodAt(d, tile), bump, tint);
@@ -857,7 +861,7 @@ ${AGX}`;
 
 export async function createRenderer(canvas, opts = {}) {
   if (!navigator.gpu) throw new Error('WebGPU is not available in this browser.');
-  const { adapter, device, timed } = await openGpu(navigator.gpu);      // (js/chip.js: with a second try for drivers that refuse the first)
+  const { adapter, device, timed } = await openGpu(navigator.gpu), warm = sideBySide(device);      // (js/chip.js: with a second try for drivers that refuse the first)
   const chip = chipOf(adapter), judged = (opts.judge && opts.judge(chip)) || {}, small = judged.small ?? opts.small;      // what the chip is decides how much it is given (js/chip.js)
   const ctx = canvas.getContext('webgpu');
   const format = navigator.gpu.getPreferredCanvasFormat();
@@ -1359,5 +1363,5 @@ export async function createRenderer(canvas, opts = {}) {
   const slips = []; stats.slips = 0; device.addEventListener?.('uncapturederror', e => { const m = e.error?.message || String(e), t = performance.now(); stats.slips++; console.error('WebGPU:', m); slips.push(t); while (slips.length && t - slips[0] > 4000) slips.shift(); if (slips.length >= 8) tell(m); });
   device.lost?.then((info) => { if (info.reason !== 'destroyed' && !(opts.onLost && opts.onLost())) tell('the graphics device was lost' + (info.message ? ': ' + info.message : '')); });
   for (const [name, mod] of [['scene', lit], ['shadow', sh], ['grass', grassMod], ['post', postMod], ...extra.map((m, i) => [['sky', 'clouds', 'combine', 'erosion'][i] || 'extra', m])]) mod.getCompilationInfo?.().then((ci) => { const er = ci.messages.filter(x => x.type === 'error'); if (er.length) tell(`${name} shader, line ${er[0].lineNum}: ${er[0].message}`); }).catch(() => {});
-  return { api, device, mesh, skinned, object, frame, again, resize, fix, done, matsynth, fires: Fi, grass, setAO, setSurfaces, setGround, setMeadow, tufts, setWater, get leaves() { return Fl.ready; }, setLeaves, setFlora, disturb, emit, setPrints, stats, chip, lean: lean > 0, timed, info: adapter.info || {}, get size() { return [cw, ch]; }, get full() { return [ow, oh]; } };
+  return { api, device, warm, mesh, skinned, object, frame, again, resize, fix, done, matsynth, fires: Fi, grass, setAO, setSurfaces, setGround, setMeadow, tufts, setWater, get leaves() { return Fl.ready; }, setLeaves, setFlora, disturb, emit, setPrints, stats, chip, lean: lean > 0, timed, info: adapter.info || {}, get size() { return [cw, ch]; }, get full() { return [ow, oh]; } };
 }

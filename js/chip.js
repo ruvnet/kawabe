@@ -64,7 +64,7 @@ export function chipOf(adapter, nav = globalThis.navigator || {}, force = global
 // On a Mac it leans lower still: there the clock is told the chip's own time and climbs to what fits within seconds (js/look.js), and the one Mac that was
 // measured, a Mac mini, needed 10.5 ms for a million and a half pixels at Ultra.
 // On Windows and Linux the maker's name says a little: an NVIDIA chip in a computer is a card of its own, an Intel one is most often part of the processor.
-export const startPixels = (chip) => { if (chip.desk) return chip.cores >= 12 ? 4.2e6 : chip.cores >= 10 ? 2.8e6 : 2.0e6; const pc = chip.system === 'windows' || chip.system === 'linux'; return pc && chip.vendor === 'nvidia' ? 3.6e6 : pc && chip.vendor === 'intel' ? 2.2e6 : 3.0e6; };
+export const startPixels = (chip) => { if (chip.desk) return chip.cores >= 12 ? 4.2e6 : chip.cores >= 10 ? 2.8e6 : 2.0e6; const pc = chip.system === 'windows' || chip.system === 'linux'; return pc && chip.vendor === 'nvidia' ? 4.0e6 : pc && chip.vendor === 'intel' ? 2.2e6 : 3.0e6; };
 
 // Buffers that need no memory. The scene is drawn into a many-sampled picture and a depth buffer that are both cleared at the start of the pass and thrown away at
 // its end; only the resolved picture is kept. A chip that draws tile by tile can hold such buffers in the tile's own memory and never give them a place in the
@@ -84,4 +84,17 @@ export async function leanBuffers(device, { samples, color, depth }) {
     device.queue.submit([enc.finish()]);
     return (await device.popErrorScope()) ? 0 : flag;
   } catch { try { await device.popErrorScope(); } catch { /* the scope was never opened, or is gone with the device */ } return 0; } finally { for (const t of made) t.destroy(); }
+}
+
+// Drawing programs made side by side. A pipeline asked for in the plain way is built when it is first used, one after another, on the one thread that also shows the
+// page: on Windows, where each goes through Direct3D's own compiler, that is most of the wait before the first picture. Asked for the other way they are built on as
+// many threads as there are, but arrive later. So the renderer is handed a stand-in at once and the real one takes its place when it comes; `warm` says when all have.
+// Whatever is needed sooner is built on the spot, as it was before.
+export function sideBySide(device) {
+  if (!device.createRenderPipelineAsync) return () => Promise.resolve();
+  const plain = device.createRenderPipeline.bind(device), aside = device.createRenderPipelineAsync.bind(device), pass = globalThis.GPURenderPassEncoder?.prototype; if (!pass) return () => Promise.resolve();
+  const real = (h) => h.real || (h.real = plain(h.how)); let waiting = [];
+  if (!pass.setPipeline.stands) { const set = pass.setPipeline; pass.setPipeline = function (x) { set.call(this, x.how ? real(x) : x); }; pass.setPipeline.stands = true; }
+  device.createRenderPipeline = (how) => { const h = { how, real: null, getBindGroupLayout: (k) => real(h).getBindGroupLayout(k) }; waiting.push(aside(how).then((r) => { h.real = h.real || r; }, () => { /* the plain way will say what is wrong with it */ })); return h; };
+  return async (most = 25000) => { const w = waiting; waiting = []; let t = 0; await Promise.race([Promise.all(w), new Promise((r) => { t = setTimeout(r, most); })]); clearTimeout(t); return w.length; };
 }

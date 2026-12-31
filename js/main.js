@@ -11,6 +11,7 @@ import { gradeFor, createQuality } from './look.js';
 import { createFilm } from './film.js';
 import { createSaver } from './filmsave.js';
 import { startPixels, systemOf, gpuAdvice } from './chip.js';
+import { createPace } from './pace.js';
 import { initPortrait } from './portrait.js';
 import { createKoi } from './koi.js';
 import { createCast } from './cast.js';
@@ -217,7 +218,7 @@ const grassAll = (() => {                                  // sort the tufts int
   for (let i = 0; i < n; i++) { data.set(g.data.subarray(order[i] * 9, order[i] * 9 + 9), i * 9); chunk[i] = key[order[i]]; }
   return { data, chunk, count: n };
 })();
-const meadow = meadowMap({ N, riverDist, roadDist, vnoise, heightAt: (x, z) => heightAt(x, z, false), water: WATER_Y, thin: (x, z) => { const p = patches(); return 1 - 0.7 * inPatch(p.swamps, x, z) - 0.92 * inPatch(p.fields, x, z, 0.1); } }); let grassQ = 1, grassChunks = []; const quality = createQuality(LOW, (() => { const d = Math.min(window.devicePixelRatio || 1, LOW ? 1.5 : 2); return { dense: !LOW && d >= 1.75, px: canvas.clientWidth * canvas.clientHeight * d * d, start: startPixels(R.chip), regain: R.chip.desk, ultra: !LOW && !R.chip.soft && (!!window.__TAURI__ || matchMedia('(pointer: fine)').matches) }; })());      // a computer's screen with small pixels: js/look.js
+const meadow = meadowMap({ N, riverDist, roadDist, vnoise, heightAt: (x, z) => heightAt(x, z, false), water: WATER_Y, thin: (x, z) => { const p = patches(); return 1 - 0.7 * inPatch(p.swamps, x, z) - 0.92 * inPatch(p.fields, x, z, 0.1); } }); const PC = () => !LOW && !R.chip.soft && ['windows', 'linux'].includes(R.chip.system); let grassQ = 1, grassChunks = []; const quality = createQuality(LOW, (() => { const d = Math.min(window.devicePixelRatio || 1, LOW ? 1.5 : 2); const px = canvas.clientWidth * canvas.clientHeight * d * d, pc = PC(); return { dense: !LOW && (d >= 1.75 || (pc && px > 3.3e6)), px, start: startPixels(R.chip), regain: R.chip.desk || pc, ultra: !LOW && !pc && !R.chip.soft && matchMedia('(pointer: fine)').matches }; })());      // (a PC begins at the top too, but may come down from there: chips in PCs differ tenfold.)      // a computer's screen with small pixels: js/look.js
 function rebuildGrass() {                                  // drop tufts under buildings and paths; chunk order is kept
   if (roam?.away) return;      // (far from home the grass is the country's own; it is put back on the way home)
   const src = grassAll.data, out = new Float32Array(src.length); let n = 0; grassChunks = []; let cur = -1;
@@ -1232,7 +1233,7 @@ quest = createQuest({
   flora, M, built: (x, z) => !!occ[ci(Math.floor(x), Math.floor(z))] || !!roadCell[ci(Math.floor(x), Math.floor(z))],
   // a tree has been felled (or has grown again): its ground is free to walk and build on, or no longer
   treeGone, raze: (b) => demolish(b, true), get HALL() { return ground.HALL; },
-  fps: (next) => { if (next) { fpsAt = (fpsAt + 1) % 3; try { localStorage.setItem('kawabe-fps', String(fpsAt)); } catch { /* for this visit only */ } } return ['Auto', 'Up to 60', 'Steady 30'][fpsAt] + (fpsAt === 0 && steady ? ' (30)' : ''); },
+  fps: (next) => { if (next) { fpsAt = (fpsAt + 1) % 4; try { localStorage.setItem('kawabe-fps', String(fpsAt)); } catch { /* for this visit only */ } } return ['Auto', 'Up to 60', 'Steady 30', 'Every frame the screen shows'][fpsAt] + (fpsAt === 0 && steady ? ' (30)' : ''); },
   strikeSite: (x, z) => { let hit = false; for (const b of S.buildings) if (!b.done && !b.paused && Math.hypot(b.x - x, b.z - z) < (b.kind === 'bridge' ? b.fit.L / 2 + 3 : 5)) { b.t = Math.min(0.999, b.t + 0.07); hit = true; } return hit; },
   level: () => quality.level, cast,
   pace: (next) => { if (next) { paceAt = (paceAt + 1) % PACES.length; try { localStorage.setItem('kawabe-pace', String(PACES[paceAt])); } catch { /* for this visit only */ } } return PACES[paceAt] + ' min'; },
@@ -1257,15 +1258,17 @@ const mixv = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 const angTo = (a, b) => { let d = (a - b) % 6.2832; if (d > 3.1416) d -= 6.2832; if (d < -3.1416) d += 6.2832; return d; };
 function norm(v) { const l = Math.hypot(...v); return v.map(x => x / l); }
 let last = performance.now();
-let fpsAt = 0, steady = false, dragging = 0, easeN = 0, easeWait = 40, easeTry = 0; try { fpsAt = clamp(+localStorage.getItem('kawabe-fps') | 0, 0, 2); } catch { /* as it comes */ }
+let fpsAt = 0, steady = false, dragging = 0, easeN = 0, easeWait = 40, easeTry = 0; try { fpsAt = clamp(+localStorage.getItem('kawabe-fps') | 0, 0, 3); } catch { /* as it comes */ }
 let ftAvg = 16, ftN = 0, frameErrors = 0, frameRun = 0;
-let drawn = 0, opened = false;
+let drawn = 0, opened = false; const pace = createPace();
 let restAt = 0;
 function frame(now) {
   if (leaving) return;
   if (filmIdle) return requestAnimationFrame(frame);      // the film is being made into a video: it asks for its own frames
   // A piece is being played over the valley (js/music.js): the valley is drawn only twice a second, and what the phone has goes to the strings
   if (quest && quest.U.musicOpen && !window.__hold) { if (now - restAt < 480) { last = now; return requestAnimationFrame(frame); } restAt = now; last = now - 16; }
+  // A fast screen is not answered every time (js/pace.js)
+  if (!window.__hold && !steady && fpsAt !== 2 && opened && !pace.due(now, fpsAt, R.stats.gpu != null ? { chip: R.stats.gpu, code: cpuAvg } : null)) return requestAnimationFrame(frame);
   // A steady thirty looks smoother than forty-odd that come unevenly, and keeps a phone cool. Asked for, or chosen when a device cannot hold sixty even at its least
   if ((fpsAt === 2 || (fpsAt === 0 && steady)) && !window.__hold && now - last < 29) return requestAnimationFrame(frame);
   try { tick(now); if (++frameRun > 60) frameErrors = 0; }
@@ -1291,8 +1294,8 @@ function lookForRiver() {                                   // is any water befo
 }
 let cpuAvg = 0; const bench = createBench({ R, quality, cpu: () => cpuAvg, toast });
 // One line in the browser's console for whoever wants to know what the graphics are doing: near the start, a while later, and whenever the level or the picture's
-// size changes. On a Mac the chip is also asked, one frame in eight, how long the frame took it (R.stats): the frame clock only sees how often the screen was served.
-let seen = 0; const PROBE = R.chip.desk, WARM = 60, r1 = (v) => (v == null ? null : +v.toFixed(1));
+// size changes. On a computer the chip is also asked, one frame in eight, how long the frame took it (R.stats): the frame clock only sees how often the screen was served.
+let seen = 0; const PROBE = R.chip.desk || PC(), WARM = 60, r1 = (v) => (v == null ? null : +v.toFixed(1));
 // The same in a few words, for a mouse resting on the menu button (a computer's screen only: index.html) and for the panel
 const sayGraphics = () => `${quality.label} · ${Math.round(quality.scale * 100)}% size · ${ftAvg.toFixed(0)} ms a frame` + (R.stats.gpu != null ? ` · chip ${R.stats.gpu.toFixed(1)} ms` : '');
 // (on a Mac, a second line: the game's own code time, how soon the chip reported a frame done, and what the chip is)
@@ -1301,7 +1304,7 @@ const gfxTip = $('#gfxtip'); function tipGraphics() { if (!gfxTip) return; const
 function tellGraphics(why, frame = ftAvg) {
   try {
     const s = R.stats, [w, h] = R.size, [W0, H0] = R.full;
-    console.info('[kawabe] graphics ' + JSON.stringify({ why, chip: R.chip.name, says: [R.chip.vendor, R.chip.arch].filter(Boolean).join(' '), cores: R.chip.cores, small: LOW, lean: R.lean, level: quality.label, size: Math.round(quality.scale * 100), drawn: `${w}x${h}`, screen: `${W0}x${H0}`, dpr: +(window.devicePixelRatio || 1).toFixed(2), frames: seen, pace: steady ? 'steady 30' : ['auto', 'up to 60', 'steady 30'][fpsAt], frame: r1(frame), code: r1(cpuAvg), chipMs: r1(s.gpu), doneMs: r1(s.done), passes: Object.fromEntries(Object.entries(s.ms).map(([k, v]) => [k, r1(v)])) }));
+    console.info('[kawabe] graphics ' + JSON.stringify({ why, chip: R.chip.name, says: [R.chip.vendor, R.chip.arch].filter(Boolean).join(' '), cores: R.chip.cores, small: LOW, lean: R.lean, level: quality.label, size: Math.round(quality.scale * 100), drawn: `${w}x${h}`, screen: `${W0}x${H0}`, dpr: +(window.devicePixelRatio || 1).toFixed(2), frames: seen, pace: steady ? 'steady 30' : ['auto', 'up to 60', 'steady 30', 'all'][fpsAt], screenHz: Math.round(1000 / pace.beat), every: pace.every, frame: r1(frame), code: r1(cpuAvg), chipMs: r1(s.gpu), doneMs: r1(s.done), passes: Object.fromEntries(Object.entries(s.ms).map(([k, v]) => [k, r1(v)])) }));
   } catch { /* a line for the curious; never in the way */ }
 }
 function tick(now) { if (bench.on) { last = now; return; } const t0 = performance.now(); try { step(now); } finally { cpuAvg += (performance.now() - t0 - cpuAvg) * 0.05; } }
@@ -1493,7 +1496,7 @@ createSaver(film, film.host, R, canvas);
 const folk = ['gen', 'chiyo', 'suzu', 'keeper'].map(n => cast.want(n).ready); loading.step(0.957, 'The villagers are dressing…', 0.96, 4000);
 await Promise.race([Promise.all([quest.bodyReady, ...folk]), new Promise(res => setTimeout(res, 6000))]);
 await loading.stage(0.96, 'Opening the valley…', 0.99, 400);
-requestAnimationFrame(frame);
+R.warm().then(() => requestAnimationFrame(frame));      // (once the drawing programs are made: js/chip.js)
 setTimeout(() => toast(matchMedia('(pointer: coarse)').matches ? 'Left thumb walks. Drag the right side to look around.' : 'WASD to walk, J to strike or talk, Space to jump, Shift to roll. Drag to look around.'), 900);
 offerSnapshot();
 addEventListener('pagehide', persist);

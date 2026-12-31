@@ -43,6 +43,7 @@ export const KINDS_OF_PLACE = {
   cherry: { name: 'great cherry', r: 14, icon: 'tree', c: '#ffc9dc' },
   gate: { name: 'gate in the water', r: 14, icon: 'shrine', c: '#ff9a8a' },
   spires: { name: 'ice spires', r: 14, icon: 'stones', c: '#d4f0ff' },
+  cave: { name: 'a cave', r: 14, icon: 'stones', c: '#c9b79a' },
   ring: { name: 'standing stones', r: 14, icon: 'stones', c: '#f0e0b0' },
   arch: { name: 'stone bridge', r: 14, icon: 'stones', c: '#e0d0c0' },
   hollow: { name: 'hidden hollow', r: 17, icon: 'curio', c: '#f6b7d2', secret: true },
@@ -226,9 +227,10 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
     gate: [['The Gate in the Water', 'a door with nothing behind it but the sky'], ['The Drowned Torii', 'the shrine it led to is under the tarn']],
     spires: [['The Frozen Choir', 'they ring when the wind is in the north'], ['The White Teeth', 'ice that no summer finishes']],
     ring: [['The Sitting Stones', 'nine who would not get up'], ['The Watchers on the Moor', 'each faces a different road']],
+    cave: [['The Hollow Hill', 'someone has always slept here'], ['Where the Bear Listened', 'put your ear to the wall']],
     arch: [['The Sky Bridge', 'nobody built it, and it has never fallen'], ['The Bent Old Man', 'stone that stoops to let you by']],
   };
-  const MARK_BY = ['camphor', 'gate', 'spires', 'ring', 'camphor', 'ring', 'arch', 'cherry', 'arch'];      // by kind of country
+  const MARK_BY = ['camphor', 'gate', 'spires', 'ring', 'camphor', 'ring', 'arch', 'cherry', 'arch'], CAVED = [1, 0, 1, 0, 1, 1, 1, 0, 0];      // by kind of country; and where there may be a cave instead
   function markAt(ci, cj) {
     const k = num(ci, cj); let p = marks.get(k); if (p !== undefined) return p;
     p = null;
@@ -238,7 +240,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
       const lk = lakeAt(Math.floor(x / LAKE), Math.floor(z / LAKE)); if (lk && Math.hypot(lk.x - x, lk.z - z) < lk.r * 1.6 + 28) continue;
       let lo = 1e9, hi = -1e9; const y = land(x, z); for (let i = 0; i < 8; i++) { const h = land(x + Math.cos(i * 0.785) * 16, z + Math.sin(i * 0.785) * 16); lo = Math.min(lo, h); hi = Math.max(hi, h); }
       if (y < 0.4 || y > 24 || hi - lo > (t < 7 ? 5 : 9)) continue;
-      const country = R.main(x, z), kind = MARK_BY[country], L = MARKS[kind], [name, means] = L[Math.floor(hash(ci, cj, S + 371) * L.length)], turn = Math.floor(hash(ci, cj, S + 373) * 8), a = turn * Math.PI / 4, d = kind === 'gate' ? 15.5 : 10.5;
+      const country = R.main(x, z), kind = CAVED[country] && hash(ci, cj, S + 375) < 0.5 ? 'cave' : MARK_BY[country], L = MARKS[kind], [name, means] = L[Math.floor(hash(ci, cj, S + 371) * L.length)], turn = Math.floor(hash(ci, cj, S + 373) * 8), a = turn * Math.PI / 4, d = kind === 'gate' ? 15.5 : 10.5;
       p = { key: `k${ci},${cj}`, x, z, y: Math.max(WATER_Y + 0.6, y), kind, r: 14, country, name, word: name, means, turn, sx: x + Math.sin(a) * d, sz: z + Math.cos(a) * d, seed: (hash(ci, cj, S + 377) * 4294967295) >>> 0 };
     }
     marks.set(k, p); if (marks.size > 2000) marks.clear();
@@ -399,6 +401,8 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
   // patches of grain in the open low country, in long strips
   const fields = (x, z) => ss(0.70, 0.76, noise(x / 74 + 5, z / 74, 109)) * (1 - woodland(x, z)) * (1 - ss(0.04, 0.3, mount(x, z))) * (1 - bare(x, z)) * (1 - R.at(x, z, W2)[KARST]);
 
+  // the trodden floor of a cave
+  const den = (x, z) => { const p = markAt(Math.floor(x / MARK), Math.floor(z / MARK)); if (!p || p.kind !== 'cave') return 0; const d = Math.hypot(x - p.x, z - p.z); if (d > 14) return 0; const a = p.turn * Math.PI / 4, along = (x - p.x) * Math.sin(a) + (z - p.z) * Math.cos(a), off = Math.abs((x - p.x) * Math.cos(a) - (z - p.z) * Math.sin(a)); return Math.max(1 - ss(5.0, 6.6, d), along > 0 ? (1 - ss(1.3, 2.6, off)) * (1 - ss(8.5, 11, along)) : 0); };
   function color(x, z, y, ny) {
     const n1 = noise(x * 0.16 + 40, z * 0.16, 113), n2 = noise(x * 0.9, z * 0.9 + 9, 127), n3 = noise(x * 0.05 + 12, z * 0.05 + 44, 131);
     let c = mix3([0.27, 0.38, 0.17], [0.41, 0.48, 0.21], n1);
@@ -417,14 +421,15 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
     c = mix3(mix3([0.44, 0.36, 0.25], [0.52, 0.45, 0.31], n2), c, ss(0.62, 0.80, ny));
     const rock = mix3(mix3([0.43, 0.43, 0.45], [0.61, 0.58, 0.53], n1 * 0.6 + n2 * 0.4), [0.20, 0.16, 0.15], w[EMBER]);
     c = mix3(rock, c, Math.max(ss(0.52, 0.68, ny), 1 - ss(17, 30, y + n3 * 8)));
-    c = mix3(c, [0.80, 0.86, 0.95], Math.max(snowLine(y, w, n3), ss(0.45, 0.85, w[SNOW])) * (d < 2.2 ? 0.45 : 1));
+    c = mix3(c, [0.80, 0.86, 0.95], Math.max(snowLine(y, w, n3), ss(0.45, 0.85, w[SNOW])) * (d < 2.2 ? 0.45 : 1) * (1 - den(x, z)));
+    const lair = den(x, z); if (lair > 0) c = mix3(c, mix3([0.40, 0.34, 0.26], [0.33, 0.28, 0.22], n2), lair);
     return c;
   }
   // [earth, rock, pebbles, forest floor] for the close ground (the shader picks the surface by these)
   function kind(x, z, y, ny) {
     const n2 = noise(x * 0.9, z * 0.9 + 9, 127), n3 = noise(x * 0.05 + 12, z * 0.05 + 44, 131), bed = 1 - ss(WATER_Y - 0.05, WATER_Y + 0.35, y), road = 1 - ss(1.0, 2.2, path(x, z)), bank = 1 - ss(WATER_Y + 0.3, WATER_Y + 0.85, y);
     const w = R.at(x, z, W), soft = Math.min(1, w[DUNES] + w[COAST] * (1 - ss(1.2, 2.2, y)));
-    const earth = Math.max(road, bank * 0.7, (1 - ss(0.62, 0.8, ny)) * 0.9, fields(x, z) * 0.45, sulfur(x, z) * 0.95, soft * 0.9, w[SNOW] * 0.55, w[FOREST] * 0.35, w[EMBER] * 0.7), rock = 1 - Math.max(ss(0.52, 0.68, ny), 1 - ss(17, 30, y + n3 * 6)) * (1 - ss(32, 44, y + n3 * 8));
+    const earth = Math.max(road, bank * 0.7, (1 - ss(0.62, 0.8, ny)) * 0.9, fields(x, z) * 0.45, sulfur(x, z) * 0.95, soft * 0.9, w[SNOW] * 0.55, w[FOREST] * 0.35, w[EMBER] * 0.7, den(x, z)), rock = 1 - Math.max(ss(0.52, 0.68, ny), 1 - ss(17, 30, y + n3 * 6)) * (1 - ss(32, 44, y + n3 * 8));
     return [earth * (1 - bed), rock * (1 - bed), Math.max(bed, bank * ss(0.45, 0.75, n2) * 0.8), woodland(x, z) * 0.9 * (1 - rock) * (1 - road) * (1 - w[SNOW])];
   }
 

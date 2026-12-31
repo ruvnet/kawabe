@@ -1,6 +1,7 @@
 // The great places of the country (docs/adr/0062): vast old trees, a gate standing in a tarn, ice spires, rings of stones and arches
 // of rock. Where each stands follows from the world's seed (js/beyond.js). One is put up as it comes into sight, with the stone
 // beside it that keeps a record (js/saga.js).
+import { great, lay } from './field.js';
 import { MB, M, C, MATS, lantern, rng, heightAt } from './geo.js';
 
 const MARK = 420, RAISE = 200;
@@ -8,7 +9,7 @@ const BARK = [0.29, 0.22, 0.18], BARK2 = [0.23, 0.18, 0.15], BARKED = new Map([.
 const ICE = [0.74, 0.88, 1.0], ICE2 = [0.90, 0.96, 1.0], SAND = [0.80, 0.66, 0.46], SAND2 = [0.66, 0.52, 0.36], ASH = [0.24, 0.22, 0.22], ASH2 = [0.16, 0.14, 0.15], PAPER = [0.95, 0.94, 0.90], ROPE = [0.78, 0.66, 0.40];
 
 export function createLandmarks(Q) {
-  const { X, H } = Q, { R, beyond } = X, Z = {}, live = new Map();
+  const { X, H, sound } = Q, { R, beyond, toast } = X, Z = {}, live = new Map();
   const still = R.object();
 
   // ---------------------------------------------------------------- the shapes
@@ -41,6 +42,10 @@ export function createLandmarks(Q) {
     for (let i = 0; i < 4; i++) mb.crown(i ? at(i * 2.1, reach * 0.3, height * 0.82) : [0, height * 0.93, 0], 2.8, each * 1.3, cols, R, 0.45, o);
   }
   const GREEN = [[0.25, 0.41, 0.21], [0.33, 0.49, 0.24], [0.41, 0.56, 0.27], [0.21, 0.35, 0.19]], BLOSSOM = [[0.93, 0.76, 0.79], [0.96, 0.84, 0.85], [0.89, 0.68, 0.73], [0.98, 0.90, 0.90]];
+  const form = (mb, S, col, tag) => { const T = mb.T, o = M.xf(T, 0, 0, 0); lay(mb, S, (x, y, z) => M.xf(T, x, y, z), (x, y, z) => { const q = M.xf(T, x, y, z); return [q[0] - o[0], q[1] - o[1], q[2] - o[2]]; }, (q, n, d) => col([q[0] - o[0], q[1] - o[1], q[2] - o[2]], n, d), tag); };
+  // rock in beds, a little warmer and a little darker by turns; moss where it lies level and it is not dry, snow in the snow country
+  const stony = (p, snow) => { const ash = p.country === 8, dry = p.country === 3 || ash, base = ash ? [0.25, 0.235, 0.235] : p.country === 3 ? SAND2 : [0.50, 0.485, 0.45], o = p.seed % 97; return (q, n, d) => {
+    const bed = 0.5 + 0.5 * Math.sin(q[1] * 5.2 + Math.sin(q[0] * 0.5 + o) * 1.2), f = (0.46 + 0.54 * d) * (0.86 + 0.18 * bed), m = dry ? 0 : Math.max(0, Math.min(1, (n[1] - 0.45) * 2.6)) * d; const g = snow ? [0.90, 0.94, 1.0] : [0.27, 0.34, 0.15], k = snow ? Math.min(1, m * 1.5) : m * 0.7 * (0.6 + 0.4 * Math.sin(q[0] * 2.1 + o) * Math.sin(q[2] * 1.9)); return [0, 1, 2].map((i) => base[i] * f * (1 - k) + g[i] * k * (0.6 + 0.4 * d)); }; };
   // the thing itself, about its own middle (+z toward the stone); returns the circles that cannot be walked through
   const SHAPES = {
     camphor(mb, p, R0) { ancient(mb, R0, { height: 17, reach: 9.5, trunk: 1.5, cols: GREEN, len: 0.6, wid: 0.34, droop: 0.1, each: 200, boughs: 9 }); rope(mb, 2.02, 2.4); const out = [[0, 0, 2.15]]; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.2832 + 0.35, x = Math.cos(a) * 6.4, z = Math.sin(a) * 6.4; mb.blob(x, 0.15, z, 0.55, 0.4, 0.5, C.stone, rng(i + 3), 0.3, 0.08); out.push([x, z, 0.55]); } return out; },
@@ -50,11 +55,23 @@ export function createLandmarks(Q) {
       mb.box(0, 6.1, 0, 9.6, 0.46, 0.5, C.red); mb.box(0, 7.55, 0, 11.0, 0.6, 0.76, C.red); mb.box(0, 7.98, 0, 11.9, 0.3, 0.96, C.woodD); mb.box(0, 6.82, 0, 0.42, 1.0, 0.36, C.red); mb.box(0, 6.85, 0.22, 1.1, 0.75, 0.1, C.woodD);
       return [[-4.2, 0, 0.7], [4.2, 0, 0.7]];
     },
+    // (the cave and the arch are worked out from distances: js/field.js)
     spires(mb, p, R0) {
       const out = [];
-      for (let i = 0; i < 13; i++) { const a = i / 13 * 6.2832 + R0() * 0.3; if (Math.abs(Math.atan2(Math.sin(a - 1.5708), Math.cos(a - 1.5708))) < 0.5) continue; const d = 3.5 + R0() * 4.8, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 2.6 + R0() * 6.5, r = 0.45 + h * 0.09;
-        mb.cyl(x, -0.4, z, r, 0.04, h, 6, R0() < 0.5 ? ICE : ICE2); mb.cyl(x + r * 0.9, -0.3, z + r * 0.3, r * 0.5, 0.03, h * 0.45, 5, ICE2); out.push([x, z, r + 0.15]); }
-      mb.cyl(0, -0.4, 0, 1.5, 0.05, 11, 7, ICE); out.push([0, 0, 1.6]); return out;
+      // a blade of ice: six flat faces, a shoulder, and a tip that is never in the middle
+      const blade = (x, z, r, h, lx, lz, tone) => { const t = R0() * 1.05, at = (k, w, y, sx = 0, sz = 0) => { const a = t + k * 1.0472, u = 1 + 0.22 * Math.sin(k * 2.4 + x); return [x + lx * y / h + Math.cos(a) * r * w * u + sx, y, z + lz * y / h + Math.sin(a) * r * w * u + sz]; }, top = 0.62 + R0() * 0.2, tip = [x + lx + (R0() - 0.5) * r * 0.8, h, z + lz + (R0() - 0.5) * r * 0.8];
+        for (let k = 0; k < 6; k++) { const lo = tone.map((v) => v * 0.62), hi = tone, a = at(k, 1, -0.6), b = at(k + 1, 1, -0.6), c = at(k + 1, 0.80, h * top), d = at(k, 0.80, h * top * (0.92 + 0.12 * Math.sin(k * 1.7 + z))); mb.quadG(b, a, d, c, lo, hi); mb.tri(d, tip, c, [hi, tone.map((v) => Math.min(1, v * 1.12)), hi]); } };
+      const was = mb.sw; mb.sw = -13;
+      for (let i = 0; i < 13; i++) { const a = i / 13 * 6.2832 + R0() * 0.3; if (Math.abs(Math.atan2(Math.sin(a - 1.5708), Math.cos(a - 1.5708))) < 0.5) continue; const d = 3.5 + R0() * 4.8, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 2.6 + R0() * 6.5, r = 0.42 + h * 0.085, lx = Math.cos(a) * h * 0.2, lz = Math.sin(a) * h * 0.2;
+        blade(x, z, r, h, lx, lz, R0() < 0.5 ? ICE : ICE2); for (let k = 0; k < 3; k++) { const b = R0() * 6.283, q = r * (0.9 + R0() * 0.5); blade(x + Math.cos(b) * q, z + Math.sin(b) * q, r * (0.35 + R0() * 0.3), h * (0.2 + R0() * 0.35), Math.cos(b) * h * 0.12, Math.sin(b) * h * 0.12, ICE2); } out.push([x, z, r + 0.2]); }
+      blade(0, 0, 1.35, 11, 0.7, -0.4, ICE); for (let k = 0; k < 6; k++) { const b = k * 1.05 + 0.3, h = 2.4 + R0() * 4.2; blade(Math.cos(b) * 1.5, Math.sin(b) * 1.5, 0.35 + h * 0.06, h, Math.cos(b) * h * 0.22, Math.sin(b) * h * 0.22, k % 2 ? ICE : ICE2); } mb.sw = was; out.push([0, 0, 1.9]); return out;
+    },
+    cave(mb, p) {
+      const S = great('cave', p.seed & 3), snow = p.country === 2; form(mb, S, stony(p, snow), -4);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832; mb.stone(...M.xf(mb.T, Math.cos(a) * 0.62, 0.06, Math.sin(a) * 0.62), 0.2, 0.16, 0.2, C.stoneD, rng(i + 5), 0.2); }
+      for (let i = 0; i < 4; i++) mb.beam([Math.cos(i * 1.57) * 0.5, 0.05, Math.sin(i * 1.57) * 0.5], [0, 0.34, 0], 0.07, 0.05, C.woodD, 5);
+      mb.box(-2.6, 0.16, -1.6, 1.0, 0.12, 2.0, [0.62, 0.55, 0.34]); mb.box(2.7, 0.35, -1.9, 0.9, 0.7, 0.6, C.wood); mb.box(2.7, 0.74, -1.9, 1.0, 0.1, 0.7, C.woodD);
+      const out = [[2.7, -1.9, 0.6], [0, 0, 0.55]]; for (let i = 0; i < 22; i++) { const a = i / 22 * 6.2832, off = Math.abs(Math.atan2(Math.sin(a - 1.5708), Math.cos(a - 1.5708))); if (off < 0.42) continue; out.push([Math.cos(a) * 6.9, Math.sin(a) * 6.7 - 0.9, 1.35]); } for (const s of [-1, 1]) for (const z of [6.6, 8.2]) out.push([s * 3.6, z, 1.1]); return out;
     },
     ring(mb, p, R0) {
       const out = [], sandy = p.country === 3, col = sandy ? SAND : C.stone, top = sandy ? SAND2 : C.stoneD;
@@ -62,13 +79,7 @@ export function createLandmarks(Q) {
         mb.push(M.trs(x, 0, z, -a + (R0() - 0.5) * 0.3)); mb.frustum(0, -0.6, 0, 0.9, 1.5, 0.6, 1.05 + R0() * 0.2, h + 0.6, col, top); mb.box(0, h * 0.72, 0, 0.82, 0.08, 1.34, C.dark); mb.pop(); out.push([x, z, 0.75]); }
       mb.cyl(0, -0.2, 0, 2.0, 1.8, 0.55, 14, top); mb.cyl(0, 0.35, 0, 0.5, 0.38, 0.5, 9, col); out.push([0, 0, 2.0]); return out;
     },
-    arch(mb, p, R0) {
-      const ash = p.country === 8, col = ash ? ASH : C.stone, top = ash ? ASH2 : C.stoneD, n = 14, at = (i) => { const a = i / n * Math.PI; return [Math.cos(a) * 7.0, Math.sin(a) * 7.4 - 0.2, Math.sin(i * 2.3) * 0.35]; };
-      for (let i = 0; i < n; i++) { const t = Math.abs(i + 0.5 - n / 2) / (n / 2); mb.beam(at(i), at(i + 1), 0.95 + t * t * 0.9 + R0() * 0.2, 0.95 + t * t * 0.9 + R0() * 0.2, i % 3 ? col : top, 7); }
-      for (let i = 0; i <= n; i += 2) { const [x, y, z] = at(i); mb.blob(x, y + 0.4, z, 1.2, 0.9, 1.3, i % 4 ? col : top, R0, 0.28, 0.08); }
-      for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const x = s * (6.4 + R0() * 2.2), z = (R0() - 0.5) * 4.4, r = 0.6 + R0() * 0.8; mb.blob(x, r * 0.45, z, r, r * 0.75, r, i % 2 ? col : top, R0, 0.3, 0.08); }
-      return [[-7, 0, 2.0], [7, 0, 2.0]];
-    },
+    arch(mb, p) { form(mb, great('arch', p.seed & 3), stony(p), -4); return [[-7.4, 0, 2.7], [7.6, 0, 2.5]]; },
   };
   // ---------------------------------------------------------------- putting up and taking down
   function raise(p) {
@@ -76,6 +87,7 @@ export function createLandmarks(Q) {
     const mb = new MB(); mb.ao = 0.34; mb.mats = BARKED; const a = p.turn * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
     mb.push(M.trs(p.x, p.y, p.z, a)); const solid = SHAPES[p.kind](mb, p, rng(p.seed | 1), p.y - heightAt(p.x, p.z) + 0.6); mb.pop();
     for (const [x, z, r] of solid) kit.block(L, p.x + x * c + z * s, p.z - x * s + z * c, r);
+    if (p.kind === 'cave') { kit.fire(L, p.x, p.z, p.y + 0.12, 'camp', 0.7); kit.thing(L, { x: p.x - 2.0 * c - 1.4 * s, z: p.z + 2.0 * s - 1.4 * c, r: 0, use: { label: 'Rest', icon: 'hand', r: 1.9, act: () => { Q.U.fade(1); Q.after(1.4, () => { H.hp = H.max; Q.U.fade(0); toast('You sleep dry, with the fire between you and the dark.'); sound.sfx('heal'); }); } } }); }
     stele(mb, p); for (const q of blocksOfStele(p)) kit.block(L, q.x, q.z, q.rr);
     kit.fire(L, p.sx + 1.35 * c + 0.1 * s, p.sz - 1.35 * s + 0.1 * c, heightAt(p.sx, p.sz) + 1.02, 'lamp', 0.2);
     kit.thing(L, { x: p.sx + s * 0.6, z: p.sz + c * 0.6, r: 0, use: { label: 'Read', icon: 'talk', r: 2.2, act: () => Q.saga?.read(p) } });

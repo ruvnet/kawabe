@@ -1,7 +1,7 @@
 Unicode true
 !include "MUI2.nsh"
 Name "Kawabe"
-OutFile "Kawabe-Setup-1.0.0.exe"
+OutFile "Kawabe-Setup-1.1.0.exe"
 InstallDir "$LOCALAPPDATA\Programs\Kawabe"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -21,7 +21,7 @@ Section
   CreateShortCut "$SMPROGRAMS\Kawabe.lnk" "$INSTDIR\kawabe.exe"
   CreateShortCut "$DESKTOP\Kawabe.lnk" "$INSTDIR\kawabe.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kawabe" "DisplayName" "Kawabe"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kawabe" "DisplayVersion" "1.0.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kawabe" "DisplayVersion" "1.1.0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kawabe" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   ; WebView2 comes with Windows 11 and with nearly every Windows 10; say so if it is not there
   ReadRegStr $0 HKLM "SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" "pv"

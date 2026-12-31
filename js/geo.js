@@ -2,6 +2,7 @@
 // Units: 1 world unit = 1 m. Villager height 1.6 m. Doorway clearance 2.0 x 1.1 m.
 
 import { eroded } from './atmos.js';
+import { stoneOf, capOf, lay } from './field.js';
 export const N = 120;            // playable area is N x N metres
 export const WATER_Y = -0.38;
 export const VERT = 10;         // floats per vertex: pos3 normal3 color3 sway1
@@ -204,6 +205,8 @@ class FBuf {
   push(...v) { if (this.length + v.length > this.a.length) { const b = new Float32Array(Math.max(this.a.length * 2, this.length + v.length)); b.set(this.a.subarray(0, this.length)); this.a = b; } this.a.set(v, this.length); this.length += v.length; }
   view() { return this.a.subarray(0, this.length); }
 }
+const onStone = ({ cx, cy, cz, w, c, s }) => (x, y, z) => { const p = x * w[0], q = z * w[2]; return [cx + p * c + q * s, cy + y * w[1], cz - p * s + q * c]; };
+const offStone = ({ w, c, s }) => (x, y, z) => { const p = x / w[0], h = y / w[1], q = z / w[2], l = Math.hypot(p, h, q) || 1; return [(p * c + q * s) / l, h / l, (q * c - p * s) / l]; };
 export class MB {
   constructor() { this.parts = []; this.cur = null; this.stack = [M.ident()]; this.sw = 0; this.ao = 0; this.mats = null; this.part(0, 0); }
   // run fn with the material that belongs to this colour (if any) written into the attribute slot
@@ -334,32 +337,20 @@ export class MB {
     const t = (a, b, c) => { for (const v of [a, b, c]) this.raw(v.p, v.n, v.c, attr); };
     for (let a = 0; a < LA; a++) for (let o = 0; o < LO; o++) { const o1 = (o + 1) % LO; if (a > 0) t(P[a][o], P[a][o1], P[a + 1][o1]); if (a < LA - 1) t(P[a][o], P[a + 1][o1], P[a + 1][o]); }
   }
-  // a rock (attribute -4 = stone material): a lump that has split along a few flat faces and been worn round at its edges, with moss where it faces the sky.
+  // a rock (attribute -4 = stone material): one of eight stones worked out from distances (js/field.js), turned and stretched, with moss where it faces the sky.
   // It draws exactly the lots the old round stone drew (32, in the same order), so nothing that is placed after a stone has moved. Small ones are made of fewer points.
+  // Gives back what is needed to lay snow on the same stone (cap).
   stone(cx, cy, cz, rx, ry, rz, col, R, jit = 0.18) {
-    const K = []; for (let i = 0; i < 32; i++) K.push((R() - 0.5) * 2);                    // -1..1; once the bulges of four rings of eight
-    const big = Math.max(rx, ry, rz) > 0.42, LA = big ? 6 : 5, LO = big ? 9 : 8, u = (i) => K[i & 31], cut = [];
-    const face = (x, y, z, d) => { const l = Math.hypot(x, y, z); cut.push([x / l, y / l, z / l, d]); };
-    face(0.34 * u(0), 1, 0.34 * u(1), 0.80 + 0.10 * u(2));                                // the top, a little tilted
-    for (let i = 0; i < 4; i++) { const a = (i + 0.42 * u(3 + i)) * 1.5708 + u(7) * 0.7; face(Math.cos(a), 0.30 * u(8 + i), Math.sin(a), 0.83 + 0.12 * u(12 + i)); }      // four sides
-    face(Math.cos(u(16) * 3.1416), 0.75, Math.sin(u(16) * 3.1416), 0.85 + 0.10 * u(17)); face(Math.cos(u(18) * 3.1416), 0.55 + 0.3 * u(19), Math.sin(u(18) * 3.1416), 0.88 + 0.08 * u(20));      // two shoulders
-    const bulge = (th, ph) => { const fa = th / Math.PI * 5, fo = ((ph / 6.2832) % 1 + 1) % 1 * 8, a0 = Math.min(4, Math.floor(fa)), o0 = Math.floor(fo) % 8, ta = fa - a0, to = fo - Math.floor(fo), at = (a, o) => (a <= 0 || a >= 5) ? 0 : K[(a - 1) * 8 + (o % 8)]; return 1.03 + jit * ((at(a0, o0) * (1 - to) + at(a0, o0 + 1) * to) * (1 - ta) + (at(a0 + 1, o0) * (1 - to) + at(a0 + 1, o0 + 1) * to) * ta); };
-    const sd = u(21) * 40, fine = (d) => { const v = Math.sin(d[0] * 9.1 + sd) * Math.sin(d[1] * 8.3 + sd * 1.7) * Math.sin(d[2] * 9.7 - sd) + 0.5 * Math.sin(d[0] * 21 - sd) * Math.sin(d[2] * 19 + d[1] * 17 + sd); return 1 + 0.03 * v * (jit / 0.18); };
-    const P = [];
-    for (let a = 0; a <= LA; a++) { const row = []; for (let o = 0; o < LO; o++) {
-      const th = a / LA * Math.PI, ph = (o + (a % 2) * 0.5) / LO * 6.2832, d = [Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)];
-      let r = bulge(th, ph); for (const c of cut) { const t = c[3] / Math.max(d[0] * c[0] + d[1] * c[1] + d[2] * c[2], 0.18), h = Math.max(0, Math.min(1, 0.5 + 0.5 * (t - r) / 0.07)); r = t + (r - t) * h - 0.07 * h * (1 - h); }      // each face takes off what stands beyond it; the edge between is worn
-      r *= fine(d); row.push({ p: [cx + d[0] * rx * r, cy + d[1] * ry * r, cz + d[2] * rz * r], d });
-    } P.push(row); }
-    const T = []; for (let a = 0; a < LA; a++) for (let o = 0; o < LO; o++) { const o1 = (o + 1) % LO, A = P[a][o], B = P[a][o1], C = P[a + 1][o1], D = P[a + 1][o]; if (a % 2) { if (a > 0) T.push([A, B, D]); if (a < LA - 1) T.push([B, C, D]); else if (a === 0) T.push([A, C, D]); } else { if (a > 0) T.push([A, B, C]); if (a < LA - 1) T.push([A, C, D]); } }
-    for (const t of T) { const [A, B, C] = t, e1 = [B.p[0] - A.p[0], B.p[1] - A.p[1], B.p[2] - A.p[2]], e2 = [C.p[0] - A.p[0], C.p[1] - A.p[1], C.p[2] - A.p[2]]; let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const l = Math.hypot(...n) || 1; n = n.map(v => v / l); const out = n[0] * (A.d[0] + B.d[0] + C.d[0]) + n[1] * (A.d[1] + B.d[1] + C.d[1]) + n[2] * (A.d[2] + B.d[2] + C.d[2]); t.flip = out < 0; t.n = t.flip ? n.map(v => -v) : n; for (const v of t) (v.f = v.f || []).push(t); }
-    const moss = [0.30 * 0.9 + col[0] * 0.25, 0.37 * 0.9 + col[1] * 0.25, 0.17 * 0.9 + col[2] * 0.2];
-    for (const t of T) { const vs = t.flip ? [t[0], t[2], t[1]] : [t[0], t[1], t[2]]; for (const v of vs) {
-      let n = [0, 0, 0]; for (const f of v.f) if (f.n[0] * t.n[0] + f.n[1] * t.n[1] + f.n[2] * t.n[2] > 0.80) { n[0] += f.n[0]; n[1] += f.n[1]; n[2] += f.n[2]; }      // faces that nearly agree share a normal: the rest keep their edge
-      const l = Math.hypot(...n) || 1; n = n.map(x => x / l);
-      const up = v.d[1] * 0.5 + 0.5, f = 0.70 + 0.36 * up, patch = Math.sin(v.p[0] * 5.1 + sd) * Math.sin(v.p[2] * 4.7 - sd) + 0.6 * Math.sin(v.p[0] * 11 + v.p[2] * 13), m = big ? Math.max(0, Math.min(1, (n[1] - 0.62) * 3.2)) * Math.max(0, Math.min(1, 0.5 + patch * 0.9)) * 0.62 : 0, damp = 1 - 0.16 * Math.max(0, 1 - up * 2.2);
-      this.raw(v.p, n, [(col[0] * f * (1 - m) + moss[0] * m) * damp, (col[1] * f * (1 - m) + moss[1] * m) * damp, (col[2] * f * (1 - m) + moss[2] * m) * damp], -4); } }
+    const K = []; for (let i = 0; i < 32; i++) K.push(R()); if (this.mute) return null;
+    const most = Math.max(rx, ry, rz), fine = Math.max(0, (most > 1.15 ? 2 : most > 0.42 ? 1 : 0) - (LEAF < 1 ? 1 : 0)), sort = Math.floor(K[0] * 7.999), a = K[1] * 6.2832, c = Math.cos(a), s = Math.sin(a), sd = K[21] * 40, up = K[2] < 0.25 ? -1 : 1, w = [rx * 1.05, ry * 1.05 * up, rz * 1.05 * up], at = { cx, cy, cz, w, c, s, sort, fine };
+    const moss = [0.27 + col[0] * 0.25, 0.333 + col[1] * 0.25, 0.153 + col[2] * 0.2], mossy = most > 0.42 ? 0.62 : 0;
+    lay(this, stoneOf(sort, fine), onStone(at), offStone(at), (p, n, shade) => {
+      const h = Math.max(-1, Math.min(1, (p[1] - cy) / (ry * 1.05))) * 0.5 + 0.5, f = (0.74 + 0.30 * h) * (0.52 + 0.48 * shade), patch = Math.sin(p[0] * 5.1 + sd) * Math.sin(p[2] * 4.7 - sd) + 0.6 * Math.sin(p[0] * 11 + p[2] * 13), damp = 1 - 0.16 * Math.max(0, 1 - h * 2.2);
+      const m = mossy * Math.max(0, Math.min(1, (n[1] - 0.62) * 3.2)) * Math.max(0, Math.min(1, 0.5 + patch * 0.9)); return [(col[0] * f * (1 - m) + moss[0] * m) * damp, (col[1] * f * (1 - m) + moss[1] * m) * damp, (col[2] * f * (1 - m) + moss[2] * m) * damp]; }, -4);
+    return at;
   }
+  // snow lying on a stone that stone() has just put down
+  cap(at, col = [0.88, 0.92, 0.98]) { if (!at || this.mute || at.w[1] < 0) return; lay(this, capOf(at.sort, at.fine), onStone(at), offStone(at), (p, n, shade) => { const f = 0.80 + 0.20 * shade; return [col[0] * f, col[1] * f, col[2] * f]; }, 0); }
   // a fire that burns here: { kind } as in js/flame.js, s its height in metres
   fire(x, y, z, s, kind = 'camp') { (this.fires = this.fires || []).push({ x: this.T ? M.xf(this.T, x, y, z)[0] : x, y: this.T ? M.xf(this.T, x, y, z)[1] : y, z: this.T ? M.xf(this.T, x, y, z)[2] : z, s, kind }); }
   finish() {
