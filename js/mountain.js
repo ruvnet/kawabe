@@ -5,10 +5,19 @@ import { DUNES, NR } from './regions.js';
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), TAU = 6.28318;
 const h1 = (n) => { const s = Math.sin(n * 127.1 + 3.7) * 43758.5453; return s - Math.floor(s); };
 
+const seeded = (n) => () => { n = (n + 0x6D2B79F5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+// a clod of packed snow: a rounded thing of a few lobes, smooth, and white all round
+function clod(mb, k) {
+  const R = seeded(k * 991), L = Array.from({ length: 6 }, () => { const a = R() * 6.283, b = R() * 2 - 1, c = Math.sqrt(1 - b * b); return [Math.cos(a) * c, b, Math.sin(a) * c, 0.16 + R() * 0.24]; }), LA = 8, LO = 11;
+  const at = (th, ph) => { const x = Math.sin(th) * Math.cos(ph), y = Math.cos(th), z = Math.sin(th) * Math.sin(ph); let r = 0.74; for (const l of L) r += l[3] * Math.max(0, x * l[0] + y * l[1] + z * l[2]) ** 5; return [x * r, y * r * 0.88, z * r]; };
+  const put = (a, o) => { const th = a / LA * Math.PI, ph = o / LO * 6.283, e = 0.12, p = at(th, ph); let n = p; if (a > 0 && a < LA) { const u = at(th + e, ph), v = at(th - e, ph), s = at(th, ph + e), t = at(th, ph - e), A = [u[0] - v[0], u[1] - v[1], u[2] - v[2]], B = [s[0] - t[0], s[1] - t[1], s[2] - t[2]]; n = [A[1] * B[2] - A[2] * B[1], A[2] * B[0] - A[0] * B[2], A[0] * B[1] - A[1] * B[0]]; if (n[0] * p[0] + n[1] * p[1] + n[2] * p[2] < 0) n = n.map((q) => -q); } const l = Math.hypot(...n) || 1; mb.raw(p, n.map((q) => q / l), [0.93, 0.96, 1.0]); };
+  for (let a = 0; a < LA; a++) for (let o = 0; o < LO; o++) { put(a, o); put(a, o + 1); put(a + 1, o + 1); put(a, o); put(a + 1, o + 1); put(a + 1, o); }
+}
+
 export function createMountain(Q) {
   const { X, H, U, sound } = Q, { R, toast, cam } = X, B = X.beyond, W = X.weather, T = { snow: 0, slide: null, rocks: null, storm: 0, calm: 25, caught: 0 }, P = new Float32Array(NR), puffs = R.fires.puffs;
   const made = (f) => { const mb = new MB(); mb.ao = 0.3; f(mb); return R.mesh(mb.finish()); }, rnd = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-  const lump = [5, 9, 14].map((k) => made((mb) => mb.blob(0, 0, 0, 1, 0.82, 0.9, [0.90, 0.94, 1.0], rnd(k * 991), 0.34, 0.03))), rock = [3, 7, 11].map((k) => made((mb) => mb.stone(0, 0, 0, 1, 0.85, 0.92, [0.46, 0.45, 0.43], rnd(k * 877), 0.3)));
+  const lump = [5, 9, 14].map((k) => made((mb) => clod(mb, k))), rock = [3, 7, 11].map((k) => made((mb) => mb.stone(0, 0, 0, 1, 0.85, 0.92, [0.46, 0.45, 0.43], rnd(k * 877), 0.3)));
   const mark = made((mb) => { const r = rnd(4431); for (let i = 0; i < 5; i++) mb.stone((r() - 0.5) * 0.2, 0.1 + i * 0.17, (r() - 0.5) * 0.2, 0.36 - i * 0.05, 0.12, 0.32 - i * 0.045, [0.50, 0.49, 0.47], r, 0.2); mb.cyl(0, 0.6, 0, 0.035, 0.03, 1.5, 6, [0.42, 0.29, 0.18]); mb.box(0.27, 1.88, 0, 0.5, 0.32, 0.03, [0.74, 0.16, 0.10]); });
   const objs = [], obj = (i) => objs[i] || (objs[i] = R.object()); let look = 0, ask = 0, was = 0, marks = [], markKey = '', t = 0;
   const grade = (x, z, e = 2.5) => [(heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e), (heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e)];

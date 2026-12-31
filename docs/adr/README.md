@@ -67,3 +67,4 @@ Why the engine is built as it is. Newest numbers are measured on a machine witho
 - [0063](0063-the-shape-of-a-fight.md) The shape of a fight: balance, glints, turns and finishing strokes; and the line on the ground
 - [0064](0064-communities-and-softer-joins.md) Nine kinds of smaller community, and softer joins between lands
 - [0065](0065-choosing-what-to-hold.md) A ring of plaques for choosing arms and belongings
+- [0066](0066-snow-and-mountains.md) Snow, trails, and what a mountain does

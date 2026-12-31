@@ -1384,7 +1384,7 @@ function step(now) {
   const d = glow, c3 = (n3, dy, dk) => mixv(n3, mixv(dy, dk, warm), amb);
   const G = {
     viewProj: VP, lightVP, sunDir: [...sun, 1 - amb], sunCol: [...(moon ? [0.30, 0.38, 0.58].map(v => v * nightL) : mixv([1.12, 0.98, 0.76], [1.2, 0.60, 0.34], warm).map(v => v * dayL)), snow],
-    sky: [...c3([0.115, 0.15, 0.27], [0.52, 0.58, 0.62], [0.88, 0.72, 0.92]), autumn], ground: [...c3([0.05, 0.06, 0.10], [0.36, 0.37, 0.28], [0.62, 0.48, 0.47]), bloom],
+    sky: [...c3([0.115, 0.15, 0.27], [0.52, 0.58, 0.62], [0.88, 0.72, 0.92]), autumn], ground: [...mixv(c3([0.05, 0.06, 0.10], [0.36, 0.37, 0.28], [0.62, 0.48, 0.47]), c3([0.10, 0.12, 0.18], [0.54, 0.60, 0.68], [0.70, 0.60, 0.68]), snow * 0.85), bloom],      // (snow throws back far more than turf does, and it throws it back white)
     fires: fallsMist && (qv.ice || 0) < 0.5 ? [...(quest?.fires.filter(f => !f.gone) || []), fallsMist] : quest?.fires.filter(f => !f.gone), camPos: [...eye, qv.ice], lamp: qv.lamp, lampCol: qv.lampCol, hero: qv.hero, fog: [...c3([0.04, 0.06, 0.12], [0.78, 0.86, 0.84], [0.96, 0.68, 0.58]), 0.0050], time: S.time, dt, hidden: cam.pitch < 0.75 ? behindHill : null, grassThick: grassQ, look0: target, night: S.nightF, dusk: d, fov: cam.fov, dist: cam.dist, quality: quality.level, scale: quality.scale, sunTrue: moon ? sun : norm([Math.cos(az) * 0.8, el, 0.45]), cover: clamp(0.42 + 0.22 * Math.sin(S.time * 0.004 + S.day * 2.1) + 0.12 * autumn + 0.25 * snow, 0, 1),
     mist: clamp(0.16 + 0.95 * Math.exp(-(((S.hv - 6.4) / 1.7) ** 2)) + 0.35 * Math.exp(-(((S.hv - 20) / 1.8) ** 2)) + 0.18 * autumn + 0.10 * snow, 0, 1) * (reduceMotion.matches ? 0.6 : 1),
     base: fogBase, peaks: peaksNow, lies: wx.lie,

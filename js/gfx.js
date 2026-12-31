@@ -301,7 +301,7 @@ fn soil(col: vec3f, w: vec3f, n0: vec3f, d: f32) -> Surf {                      
   if (k == 3 && n0.y < 0.80) { B = vec3f(0.0, -1.0, 0.0); if (abs(n.x) > abs(n.z)) { buv = vec2f(w.z, -w.y * 1.2); T = up; } else { buv = vec2f(w.x, -w.y * 1.2); } }
   let lb = lodAt(d, tile); var alt = 0.0; var cuv = buv; var CT = T; var CB = B;                          // steep rock is laid from its two best sides, and blended where they meet
   if (k == 3) { let w3 = abs(n0); if (n0.y < 0.80) { cuv = w.xz; CT = side; CB = up; alt = smoothstep(0.62, 0.82, n0.y); } else { B = vec3f(0.0, 0.0, 1.0); } }
-  var spot = buv / tile; var dug = 1.0; let near = 1.0 - smoothstep(20.0, 34.0, d);
+  var spot = buv / tile; var dug = 1.0; let white = smoothstep(0.52, 0.74, col.b) * smoothstep(-0.012, 0.03, col.b - col.r); let near = (1.0 - smoothstep(20.0, 34.0, d)) * (1.0 - smoothstep(0.1, 0.5, white));      // (under lasting snow nothing is dug: its cuts would show through as dark dashes)
   if (g.atm.z > 1.5 && t > 0.18 && near > 0.0) { let v = (g.camPos.xyz - w) / d; let l = normalize(g.sunDir.xyz); let up1 = max(dot(v, n0), 0.28); let q = dig(k, spot, vec2f(dot(v, T), dot(v, B)) / up1, vec2f(dot(l, T), dot(l, B)) / max(dot(l, n0), 0.3), select(select(0.045, 0.030, k == 1), 0.055, k == 4 || k == 3) * near, lb, select(8, 14, g.atm.z > 2.5)); spot = q.uv; dug = q.shade; }
   let cb = textureSampleLevel(surfColor, repSmp, spot, k, lb); let hb = cb.a; let f = smoothstep(0.36, 0.64, t + (hb - ha) * 0.34 + rag * 0.22);
   if (f < 1.0) { a = laid(base, ca, 0, w.xz / 2.6, side, up, la, 0.8, 0.75); } if (f > 0.0) { b = laid(base, cb, k, spot, T, B, lb, select(1.0, 1.5, k == 3 || k == 4), 0.95); }
@@ -446,10 +446,11 @@ fn shade(i: VO) -> vec4f {
   let lit = wrap * sun; let isHair = dot(hairT, hairT) > 0.25; var litD = lit; if (isHair) { let tl = dot(hairT, l); litD = mix(wrap, sqrt(max(1.0 - tl * tl, 0.0)), 0.5) * sun; }      // (a fibre is lit most when the light is square to it, whichever way its card happens to face)
   var amb = mix(g.ground.rgb, g.sky.rgb, n.y * 0.5 + 0.5); if (g.atm.z > 1.5) { amb = mix(amb, skyOn(n), 0.60); }      // the sky as it is, gathered from every side
   amb *= mix(vec3f(0.86, 0.93, 1.10), vec3f(1.0), lit);
-  var alb = sf.alb; amb *= sf.ao; let below = i.wpos.y < ${(WATER_Y + 0.05).toFixed(2)} && kind() > 2.5;
+  var alb = sf.alb; let open0 = amb; amb *= sf.ao; let below = i.wpos.y < ${(WATER_Y + 0.05).toFixed(2)} && kind() > 2.5;
   let snow = g.sunCol.w; let autumn = g.sky.w; let bloom = g.ground.w;
   // the high ground and the snow country keep snow all year: it is painted into the colour of the ground, a white with blue in it, and is laid here as real snow is
   var pale = 0.0; if (kind() > 2.5 && kind() < 3.5) { pale = smoothstep(0.52, 0.74, i.col.b) * smoothstep(-0.012, 0.03, i.col.b - i.col.r) * smoothstep(-0.02, 0.02, i.col.b - i.col.g); }
+  if (pale > 0.0) { let calm = clamp(pale * 3.0, 0.0, 1.0) * 0.7; n = normalize(mix(n, n0, calm)); }
   let own = select(snow, max(g.cold.x, pale), kind() > 2.5 && kind() < 3.5);
   let heat = meltAt(i.wpos.xz); let lie = own * (1.0 - smoothstep(0.04, 0.62, heat));      // lie: the snow that lies here. Beside a fire that burns out of doors there is none
   let lum = dot(alb, vec3f(0.3, 0.6, 0.1));
@@ -479,10 +480,10 @@ fn shade(i: VO) -> vec4f {
       let band = vn(vec2f(i.wpos.y * 0.55 + vn(i.wpos.xz * 0.09) * 5.0, 3.0)) * 0.6 + vn(vec2f(i.wpos.y * 1.9, i.wpos.x * 0.05 + i.wpos.z * 0.05)) * 0.4;
       alb = mix(alb, alb / max(dot(i.col, vec3f(0.3, 0.6, 0.1)), 0.25) * mix(vec3f(0.22, 0.23, 0.27), vec3f(0.40, 0.38, 0.37), band), pale);
     }
-    let lying = lie * 0.92 * smoothstep(0.5 - 0.16 * lie, 0.85 - 0.14 * lie, mix(n.y, n0.y, 0.9 * pale) + vn(i.wpos.xz * 0.6) * 0.15 + pale * ((vn(i.wpos.xz * 0.13 + 4.0) - 0.5) * 0.22 + (vn(i.wpos.xz * 0.41) - 0.5) * 0.14)) * step(${(WATER_Y + 0.05).toFixed(2)}, i.wpos.y);
+    let lying = lie * 0.92 * smoothstep(0.5 - 0.16 * lie, 0.85 - 0.14 * lie, mix(n.y, n0.y, clamp(pale * 4.0, 0.0, 1.0)) + vn(i.wpos.xz * 0.6) * 0.15 + pale * ((vn(i.wpos.xz * 0.13 + 4.0) - 0.5) * 0.22 + (vn(i.wpos.xz * 0.41) - 0.5) * 0.14)) * step(${(WATER_Y + 0.05).toFixed(2)}, i.wpos.y);
     if (lying > 0.01) {
-      var white = g.snowA.rgb * (1.0 - 0.13 * pale);
-      n = normalize(mix(n, n0, pale * lying * 0.85));      // what is under it does not show through
+      var white = g.snowA.rgb * mix(vec3f(1.0), vec3f(0.84, 0.88, 0.94), pale);
+      n = normalize(mix(n, n0, clamp(pale * 3.0, 0.0, 1.0) * max(lying, 0.4)));      // what is under it does not show through
       if (pale > 0.05 && away < 150.0) {      // it is never flat: long low drifts across the wind, and smaller ones on them
         let p = vec2f(i.wpos.x * 0.80 + i.wpos.z * 0.60, i.wpos.z * 0.80 - i.wpos.x * 0.60); let e = 0.35; let a = vec2f(0.17, 0.07); let b = vec2f(0.62, 0.27);
         let h0 = vn(p * a) * 2.6 + vn(p * b + 9.0) * 0.62; let hx = vn((p + vec2f(e, 0.0)) * a) * 2.6 + vn((p + vec2f(e, 0.0)) * b + 9.0) * 0.62; let hz = vn((p + vec2f(0.0, e)) * a) * 2.6 + vn((p + vec2f(0.0, e)) * b + 9.0) * 0.62;
@@ -497,11 +498,11 @@ fn shade(i: VO) -> vec4f {
           let road = smoothstep(0.35, 0.8, textureSampleLevel(splatTex, linSmp, (uv * 240.0 + 0.5) / 241.0, 0.0).r) * smoothstep(0.85, 0.97, n0.y);
           if (road > 0.02) { let d = grainOf(9, i.wpos.xz, away, ${TROD_WIDE}); q = Grain(mix(q.tone, d.tone, road), mix(q.h, d.h, road), mix(q.rough, d.rough, road)); white *= 1.0 - 0.07 * road; }
         }
-        white *= q.tone; n = normalize(mix(n, normalize(n0 + vec3f(q.h.x, 0.0, q.h.y) * 0.9), lying)); sf.rough = mix(sf.rough, q.rough, lying);
+        white *= q.tone; n = normalize(mix(n, normalize(n0 + vec3f(q.h.x, 0.0, q.h.y) * 0.9 * smoothstep(0.45, 0.90, n0.y)), lying)); sf.rough = mix(sf.rough, q.rough, lying);
       }
       let slushy = clamp(max(g.snowB.w, smoothstep(0.0, 0.3, heat) * 0.9), 0.0, 1.0);                       // rained on, or at the edge of a thaw, it is wet: greyer, bluer, and it shines
       white = mix(white, g.snowB.rgb * (white / max(g.snowA.rgb, vec3f(0.01))), slushy); sf.rough = mix(sf.rough, 0.42, slushy * lying);
-      alb = mix(alb, white, lying);
+      alb = mix(alb, white, lying); let filled = lying * 0.9; amb = mix(amb, open0, filled); sf.ao = mix(sf.ao, 1.0, filled);      // (the hollows of the ground under it are filled)
     }
     if (g.cold.y > 0.5 && away < 25.0) {      // footprints: pressed in, their floors in shadow, a little lip thrown up round them
       let sand = smoothstep(0.50, 0.66, i.col.r) * smoothstep(0.10, 0.22, i.col.r - i.col.b); let soft = max(lying, sand * 0.8);
@@ -693,10 +694,11 @@ fn raised(q: vec2f, edge: f32) -> f32 {
   let uv = ((q - g.land.xy) / 180.0 * 240.0 + 0.5) / 241.0; let m = textureSampleLevel(splatTex, linSmp, uv, 0.0); let s = array<f32, 5>(textureSampleLevel(surfColor, repSmp, q / 2.6, 0, 2.0).a, textureSampleLevel(surfColor, repSmp, q / 2.2, 2, 2.0).a, textureSampleLevel(surfColor, repSmp, q / 5.0, 3, 2.0).a, textureSampleLevel(surfColor, repSmp, q / 1.9, 4, 1.5).a, 0.5);
   let turf = max(1.0 - m.r - m.g - m.b, 0.0); return ((s[0] - 0.5) * 0.05 * turf + (s[1] - 0.55) * 0.075 * m.r + (s[2] - 0.5) * 0.20 * m.g + (s[3] - 0.5) * 0.11 * m.b) * edge;
 }
-fn deepAt(q: vec2f) -> f32 { let c = textureSampleLevel(cTex, linSmp, ((q - g.land.xy) / 180.0 * 240.0 + 0.5) / 241.0, 0.0).rgb; let p = max(smoothstep(0.52, 0.74, c.b) * smoothstep(-0.012, 0.03, c.b - c.r), g.cold.x * 0.6); if (p < 0.02) { return 0.0; } return p * (0.10 - 0.13 * textureSampleLevel(printTex, repSmp, q / 51.2, 0.0).r * g.cold.y); }
+fn snowOver(q: vec2f) -> f32 { let c = textureSampleLevel(cTex, linSmp, ((q - g.land.xy) / 180.0 * 240.0 + 0.5) / 241.0, 0.0).rgb; return max(smoothstep(0.52, 0.74, c.b) * smoothstep(-0.012, 0.03, c.b - c.r), g.cold.x * 0.6); }
+fn deepAt(q: vec2f) -> f32 { let p = snowOver(q); if (p < 0.02) { return 0.0; } return p * (0.10 - 0.13 * textureSampleLevel(printTex, repSmp, q / 51.2, 0.0).r * g.cold.y); }
 @vertex fn vsNear(@builtin(vertex_index) vi: u32) -> VO {
   let cell = vi / 6u; let k = array<vec2f, 6>(vec2f(0.0, 0.0), vec2f(0.0, 1.0), vec2f(1.0, 1.0), vec2f(0.0, 0.0), vec2f(1.0, 1.0), vec2f(1.0, 0.0))[vi % 6u]; let g0 = (vec2f(f32(cell % ${NEAR_N}u), f32(cell / ${NEAR_N}u)) + k) / ${NEAR_N}.0 * 2.0 - 1.0;
-  let q = lamps.n.yz + g0 * lamps.n.w; let e = 1.0 - smoothstep(0.80, 0.98, max(abs(g0.x), abs(g0.y))); let d = 0.4; var v: VO; v.wpos = vec3f(q.x, hAt(q) + raised(q, e) + deepAt(q) * e - select(0.0, 2.5, max(abs(g0.x), abs(g0.y)) > 0.999), q.y);      // (its last row hangs down, a hem)
+  let q = lamps.n.yz + g0 * lamps.n.w; let e = 1.0 - smoothstep(0.80, 0.98, max(abs(g0.x), abs(g0.y))); let d = 0.4; var v: VO; v.wpos = vec3f(q.x, hAt(q) + raised(q, e) * (1.0 - 0.85 * snowOver(q)) + deepAt(q) * e - select(0.0, 2.5, max(abs(g0.x), abs(g0.y)) > 0.999), q.y);      // (its last row hangs down, a hem)
  
   v.n = normalize(vec3f(hAt(q - vec2f(d, 0.0)) - hAt(q + vec2f(d, 0.0)), 2.0 * d, hAt(q - vec2f(0.0, d)) - hAt(q + vec2f(0.0, d)))); v.col = textureSampleLevel(cTex, linSmp, ((q - g.land.xy) / 180.0 * 240.0 + 0.5) / 241.0, 0.0).rgb; v.a = 0.0; v.pos = g.viewProj * vec4f(v.wpos, 1.0); return v;
 }`;
