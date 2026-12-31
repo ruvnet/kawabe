@@ -1,7 +1,8 @@
 # scene two, picture: the castle, the surf, the pearl.  Starts on the frame after scene one ends; one encoded file.   scene.py [frame ...]
 import subprocess,numpy as np,cv2,sys,os
 W,H,F=2520,1080,24; cv2.setNumThreads(2)
-A,B,C=126,90,144+72                                  # frames: a beat of the day track is 18, a bar 72. Castle 7 beats, surf 5, the dive 8 to the pearl and 4 for its light
+OPEN=1                                              # 1: the light runs straight on into scene three; 0: it sinks to an ember and the film ends here
+A,B,C=126,90,144+(36 if OPEN else 72)                                  # frames: a beat of the day track is 18, a bar 72. Castle 7 beats, surf 5, the dive 8 to the pearl and 4 for its light
 LATE=0; TOUCH=131                                    # the dive's own frame where his fingers reach the pearl
 FLASH=144                                            # ... which falls on the bar
 def rd(f):
@@ -26,9 +27,9 @@ def frame(V,i):
         return im
     i-=B; im=up(between(V[3],i*TOUCH/FLASH if i<FLASH else TOUCH+i-FLASH)); k=ss(9,-3,i)
     if k>0: im=1-(1-im)*(1-up(V[2][-1])*k*.8)
-    g=ss(FLASH-2,FLASH+26,i); im=im*(1-g)+np.array([1,.955,.86])*g*(.93+.07*ss(FLASH,FLASH+10,i))      # the light goes on opening past the last of the clip
+    g=ss(FLASH-2,FLASH+(20 if OPEN else 26),i); im=im*(1-g)+np.array([1,.955,.86])*g*(.93+.07*ss(FLASH,FLASH+10,i))      # the light goes on opening past the last of the clip
     q=ss(C-44,C-6,i)                                     # and sinks back to an ember, from the edges in, gold before red before dark
-    if q>0: im=im*(np.array([1-q,(1-q)**1.9,(1-q)**3.0])*np.exp(-(RR/(1.9*(1-q)**1.5+.05))**2*q*2)[...,None])
+    if q>0 and not OPEN: im=im*(np.array([1-q,(1-q)**1.9,(1-q)**3.0])*np.exp(-(RR/(1.9*(1-q)**1.5+.05))**2*q*2)[...,None])
     return im
 if __name__=='__main__':
     only=[int(a) for a in sys.argv[1:]]; V={k:rd(f'd{k}.mp4') for k in (1,2,3)}; print({k:len(v) for k,v in V.items()}); rng=np.random.default_rng(4)

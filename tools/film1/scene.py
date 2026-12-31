@@ -17,8 +17,9 @@ def ink(im):                       # the same picture as a drawing: flat tones, 
     a=cv2.resize(im,(1260,540),interpolation=cv2.INTER_AREA); b=a.copy()
     for _ in range(5): b=cv2.bilateralFilter(b,9,.09,7)
     y=b@np.array([.3,.6,.1],'f4'); n=9; q=np.floor(y*n)+np.clip((y*n%1-.5)*5+.5,0,1); b=np.clip(b*(q/n/np.maximum(y,.02))[...,None],0,1); m=b.mean(-1,keepdims=True); b=np.clip(m+(b-m)*1.28,0,1)*1.05+.012
-    g=cv2.cvtColor(im,cv2.COLOR_RGB2GRAY)**.6; d=cv2.GaussianBlur(g,(0,0),1.7)-.985*cv2.GaussianBlur(g,(0,0),3.4); line=np.clip(1+np.tanh((d-.0015)*95),0,1)
+    g=cv2.cvtColor(im,cv2.COLOR_RGB2GRAY)**.6; d=cv2.GaussianBlur(g,(0,0),1.7)-.985*cv2.GaussianBlur(g,(0,0),3.4); line=np.clip(1+np.tanh((d+LIGHT)*95),0,1)
     b=cv2.resize(b,(W,H),interpolation=cv2.INTER_CUBIC); return np.clip(b*(.12+.88*line)[...,None]*(1+GRAIN),0,1).astype('f4')
+LIGHT=.012; PAINT=.55              # how strong an edge must be to get a line; how much paint lies over the winter shots, so that Barb's painted one sits among its own kind
 _r=np.random.default_rng(9); GRAIN=cv2.resize(_r.standard_normal((H//3,W//9)).astype('f4'),(W,H),interpolation=cv2.INTER_CUBIC)[...,None]*.035
 def drawn(im,k): return im if k<=0 else im*(1-k)+ink(im)*k
 ss=lambda a,b,v:(lambda t:t*t*(3-2*t))(float(np.clip((v-a)/(b-a),0,1)))
@@ -34,10 +35,10 @@ def frame(V,i):
     t=i/F
     if t<T3:
         im=None
-        if t<T2+.5: im=lay(drawn(up(V[1][min(i,len(V[1])-1)].astype('f4')/255),ss(3.7,4.45,t)),C1,t,.7,4.75)
+        if t<T2+.5: im=lay(drawn(up(V[1][min(i,len(V[1])-1)].astype('f4')/255),PAINT),C1,t,.7,4.75)
         if t>=T2:
             b=up(V[2][min((i-int(T2*F)+3)//2*2,len(V[2])-1)].astype('f4')/255); k=np.clip((t-T2)/.5,0,1); k=k*k*(3-2*k); im=b if im is None else im*(1-k)+b*k
-    elif t<T4: im=lay(drawn(up(V[3][min(i-int(T3*F),len(V[3])-1)].astype('f4')/255),1-ss(T3+.15,T3+.85,t)),C3,(t-T3)*1.45+.25,0,5.6)
+    elif t<T4: im=lay(drawn(up(V[3][min(i-int(T3*F),len(V[3])-1)].astype('f4')/255),PAINT*(1-ss(T4-.9,T4-.1,t))),C3,(t-T3)*1.45+.25,0,5.6)
     else: im=up(between(V[4],fly(t-T4)*F))
     im=im*float(np.clip(t/.8,0,1))*(1 if OPEN else float(np.clip((END-.1-t)/1.3,0,1))**1.2)
     return im
