@@ -1,26 +1,33 @@
 # scene two, picture: the castle, the surf, the pearl.  Starts on the frame after scene one ends; one encoded file.   scene.py [frame ...]
 import subprocess,numpy as np,cv2,sys,os
 W,H,F=2520,1080,24; cv2.setNumThreads(2)
-A,B,C=120,94,int(os.environ.get('DIVE','180'))       # frames: castle to the song's next bar (48.55 s), surf to 52.46 s, the dive and its light
-LATE=11                                              # the dive begins this many frames in, so that his fingers reach the pearl on the chord
-FLASH=int(os.environ.get('FLASH','120'))             # the dive's own frame where the pearl opens; the song's big chord falls there
+A,B,C=126,90,144+72                                  # frames: a beat of the day track is 18, a bar 72. Castle 7 beats, surf 5, the dive 8 to the pearl and 4 for its light
+LATE=0; TOUCH=131                                    # the dive's own frame where his fingers reach the pearl
+FLASH=144                                            # ... which falls on the bar
 def rd(f):
     r=subprocess.run(['ffmpeg','-v','error','-i',f,'-f','rawvideo','-pix_fmt','rgb24','-'],capture_output=True).stdout
     return np.frombuffer(r,'u1').reshape(-1,946,2206,3)
+dis=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); gx,gy=np.meshgrid(np.arange(2206,dtype='f4'),np.arange(946,dtype='f4')); FL={}
+def between(V,s):                                    # a frame that was never shot: both neighbours moved along the flow
+    a=min(int(s),len(V)-1); f=s-a
+    if f<.02 or a+1>=len(V): return V[a]
+    if a not in FL: g=[cv2.cvtColor(v,cv2.COLOR_RGB2GRAY) for v in (V[a],V[a+1])]; FL.clear(); FL[a]=(dis.calc(g[0],g[1],None),dis.calc(g[1],g[0],None))
+    p,q=FL[a]; m=lambda v,fl,k:cv2.remap(v,gx+fl[...,0]*k,gy+fl[...,1]*k,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE).astype('f4')
+    return m(V[a],p,-f)*(1-f)+m(V[a+1],q,-(1-f))*f
 up=lambda i:cv2.resize(i.astype('f4')/255,(W,H),interpolation=cv2.INTER_LANCZOS4).clip(0,1)
 ss=lambda a,b,v:(lambda t:t*t*(3-2*t))(float(np.clip((v-a)/(b-a),0,1)))
 RR=np.hypot((np.arange(W)[None,:]-W*.52)/(W*.5),(np.arange(H)[:,None]-H*.55)/(W*.5)).astype('f4')
 def frame(V,i):
-    if i<A: return up(V[1][min(i,len(V[1])-1)])
+    if i<A: return up(between(V[1],i*(len(V[1])-1)/(A-1)))
     i-=A
     if i<B: 
         im=up(V[2][min(i+len(V[2])-B,len(V[2])-1)]); k=ss(B-9,B+3,i)
-        if k>0: im=1-(1-im)*(1-up(V[3][LATE-B+i if i>B-LATE else 0])*k)            # the spray turns to bubbles
+        if k>0: im=1-(1-im)*(1-up(V[3][0])*k)            # the spray turns to bubbles
         return im
-    i-=B; im=up(V[3][min(i+LATE,len(V[3])-1)]); k=ss(9,-3,i)
+    i-=B; im=up(between(V[3],i*TOUCH/FLASH if i<FLASH else TOUCH+i-FLASH)); k=ss(9,-3,i)
     if k>0: im=1-(1-im)*(1-up(V[2][-1])*k*.8)
     g=ss(FLASH-2,FLASH+26,i); im=im*(1-g)+np.array([1,.955,.86])*g*(.93+.07*ss(FLASH,FLASH+10,i))      # the light goes on opening past the last of the clip
-    q=ss(C-32,C-2,i)                                     # and sinks back to an ember, from the edges in, gold before red before dark
+    q=ss(C-44,C-6,i)                                     # and sinks back to an ember, from the edges in, gold before red before dark
     if q>0: im=im*(np.array([1-q,(1-q)**1.9,(1-q)**3.0])*np.exp(-(RR/(1.9*(1-q)**1.5+.05))**2*q*2)[...,None])
     return im
 if __name__=='__main__':
