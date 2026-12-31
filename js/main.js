@@ -91,7 +91,7 @@ setDetail(LOW ? 0.55 : 1);
 await loading.stage(0.2, 'Raising the hills…', 0.44, 1100);
 // the land past the valley has no edge: it is worked out from one number, the world's seed, kept from the first visit (js/beyond.js)
 const worldSeed = (() => { try { const d = JSON.parse(localStorage.getItem('kawabe-wild')); if (Number.isInteger(d?.seed)) return d.seed; } catch { /* none yet */ } const seed = 1 + Math.floor(Math.random() * 999999); try { localStorage.setItem('kawabe-wild', JSON.stringify({ seed })); } catch { /* for this visit only */ } return seed; })();
-const beyond = createBeyond(LAND ? (worldSeed ^ (LAND.seed || 7)) : worldSeed, { WATER_Y, riverDist, homeHeight }); setBeyond(beyond); beyond.holds.push(...savedPlots(beyond.seed)); let roam = null;
+const beyond = createBeyond(LAND?.shared ? LAND.seed || 7 : LAND ? (worldSeed ^ (LAND.seed || 7)) : worldSeed, { WATER_Y, riverDist, homeHeight }); setBeyond(beyond); beyond.holds.push(...savedPlots(beyond.seed)); let roam = null;
 let terrain = R.mesh(buildTerrain(), 30); R.setGround(GROUND);
 // (a plot has been levelled within reach of the valley's own ground: it is made again)
 function reterrain() { const old = terrain; terrain = R.mesh(buildTerrain(), 30); old.destroy(); R.setGround(GROUND); } const peaks = R.mesh(buildPeaks()), objPeaks = R.object(); objPeaks.set(null, null, 1);
@@ -473,6 +473,7 @@ const pay = (cost, sign = -1) => { for (const [k, v] of Object.entries(cost)) S.
 
 function startBuilding(kind, fit) {
   const cost = KIT[kind].cost[0]; if (!fit.ok || !afford(cost)) return null;
+  if (town.guest?.()) return null;                          // (in a valley somebody else keeps, only what is asked of him is raised: js/company.js)
   pay(cost);
   const vec = siteVec(fit.x, fit.z);
   const b = spawnBuilding({ id: 'b' + S.seq++, kind, tier: 1, yawStep: fit.yawStep, built: S.year }, fit, false);
@@ -484,13 +485,14 @@ function startBuilding(kind, fit) {
 function placeGhost() {
   const g = S.ghost; if (!g || !g.fit.ok) return null;
   if (!afford(KIT[g.kind].cost[0])) { toast('Not enough materials'); return null; }
+  if (town.wish(g.kind, g.fit)) { pay(KIT[g.kind].cost[0]); S.ghost = null; setTool('select'); return null; }
   const b = startBuilding(g.kind, g.fit);
-  S.ghost = null; setTool('select'); select(b); tock(b);
+  S.ghost = null; setTool('select'); if (!b) return null; select(b); tock(b);
   return b;
 }
 function upgrade(b) {
   const k = KIT[b.kind]; if (!b.done || b.tier >= k.tiers) return;
-  const cost = k.cost[b.tier]; if (!afford(cost)) { toast('Not enough materials'); return; }
+  const cost = k.cost[b.tier]; if (!afford(cost)) { toast('Not enough materials'); return; } if (town.ask?.('up', b.num)) { pay(cost); return; }
   pay(cost);
   b.tier++; b.done = false; b.t = 0; b.prevT = 0; b.paused = false;
   setMesh(b);                                  // tier-1 parts sort first and stay drawn; only new parts animate in
@@ -499,6 +501,7 @@ function upgrade(b) {
   renderInspector(true); persist();
 }
 function demolish(b, lost) {
+  if (!lost && town.ask?.('raze', b.num)) return;
   const k = KIT[b.kind], firstBuild = !b.done && b.tier === 1;
   const back = {}; for (let t = 0; t < b.tier; t++) for (const [r, v] of Object.entries(k.cost[t])) back[r] = (back[r] || 0) + Math.floor(v * (firstBuild ? 1 : 0.5));
   if (!lost) pay(back, 1);
@@ -511,6 +514,17 @@ function demolish(b, lost) {
   for (const x of S.buildings) if (x.done) proveRoute(x);
   select(null); persist(); renderRes(); toast(firstBuild ? 'Build cancelled, materials returned' : 'Demolished, half the materials returned');
 }
+
+// The town as other travellers see it (js/company.js): what stands, and ways to make it stand as somebody else has it, without a price and without a word
+const town = {
+  list: () => S.buildings,
+  wish: (kind, fit) => !!town.ask?.('new', kind, +fit.x.toFixed(1), +fit.z.toFixed(1), fit.yawStep),
+  raise: (r) => { const id = 'b' + r.num, fit = fitSite(r.kind, r.x, r.z, r.yaw), b = spawnBuilding({ id, kind: r.kind, tier: r.tier, yawStep: r.yaw, built: S.year }, fit, r.done); S.seq = Math.max(S.seq, r.num + 1); brain.addBuilding({ id, kind: r.kind, tier: r.tier, x: b.x, z: b.z, yaw: r.yaw, done: r.done, built: S.year }, siteVec(b.x, b.z)); if (r.done && r.kind === 'house' && booted) addVillager(b, false); if (r.done) proveRoute(b); return b; },
+  fresh: (kind, x, z, yaw) => { const fit = fitSite(kind, x, z, yaw); if (!fit.ok) return null; const b = town.raise({ num: S.seq, kind, tier: 1, x, z, yaw, done: false }); town.settle(); return b; },
+  grow: (b, tier, done) => { if (tier !== b.tier) { b.tier = tier; b.done = false; b.t = b.prevT = 0; b.paused = false; setMesh(b); brain.setBuilding(b.id, { tier, done: 0 }); } if (done && !b.done) completeBuilding(b, true); },
+  raze: (b) => { markCells(b, false); b.mesh.destroy(); b.scaf.destroy(); b.obj.destroy(); b.obj2.destroy(); b.objS.destroy(); S.buildings.splice(S.buildings.indexOf(b), 1); for (const v of S.villagers.filter(v => v.home === b.id)) removeVillager(v); for (const v of S.villagers) v.path = null; brain.removeBuilding(b.id); if (S.selected === b) select(null); },
+  settle: () => { refreshGround(); syncResidents(); reindexSites(); layRoads(); refreshMarks(); renderRes(); persist(); },
+};
 
 // ------------------------------------------------------------------ advisor (RuVector HNSW over site vectors)
 function suggest(kind, want = 3) {
@@ -782,7 +796,7 @@ function persist() {
   syncResidents();
   brain.extra = { ground: ground ? ground.save() : brain.extra?.ground, hist: S.hist, ideal: IDEAL.house, leader: agents.leader, trials: agents.trials, wins: agents.wins, adv: quest && quest.loaded ? quest.save() : brain.extra?.adv, minds: minds.save(), soc: soc.save(), civ: civic.save(), wx: weather.save(), evo: 1 };
   for (const v of S.villagers) if (v.trialsN !== v.savedTrials) { v.savedTrials = v.trialsN; brain.setPerson(v.id, { dgen: v.dgen, wins: v.wins, trials: v.trialsN }); }
-  brain.setState({ rice: S.res.rice, wood: S.res.wood, stone: S.res.stone, mon: S.res.mon, seq: S.seq, day: S.day, min: Math.floor(S.min), goal: S.goal, year: S.year, evolve: S.evolve ? 1 : 0, vseq: S.vseq, era: S.era });
+  brain.setState({ rice: S.res.rice, wood: S.res.wood, stone: S.res.stone, mon: S.res.mon, seq: S.seq, day: S.day, min: Math.floor(S.min), goal: S.goal, year: S.year, evolve: S.evolveKeep ?? S.evolve ? 1 : 0, vseq: S.vseq, era: S.era });
   let ok = brain.save(); for (let k = 0; k < 3 && !ok && quest?.lands.makeRoom(); k++) ok = brain.save();      // out of room: the valley walked longest ago is let go, and the save tried again
   savedOK = ok; savedAt = performance.now(); return ok;
 }
@@ -1225,7 +1239,7 @@ quest = createQuest({
   shade: (x, z, r, k = 0.45) => { siteShade.push([x, z, r, k]); },
   deck: (i, j, y) => { if (inb(i, j)) bridgeY[ci(i, j)] = y; },                                    // planks over water: feet may pass at this height
   // a blow from the staff helps a building along
-  civic, removeVillager, trs: M.trs,
+  civic, removeVillager, trs: M.trs, town, kinds: KIT, renderEvo: () => renderEvo(),
   // somebody opens a business: the best place near the road for it, or failing that any level ground. What it is made of has been paid for by whoever is opening it
   openTrade: (kind) => {
     if (S.buildings.filter(b => !b.done).length > 3) return null; const L = suggest(kind, 5).map(s => s.fit), far = (f) => Math.hypot(f.x - road.x, f.z - road.z), c = KIT[kind].cost[0]; for (let i = 0; i < 960 && L.length < 6; i++) { const q = 10 + i * 0.07, a = i * 2.399,      /* (out to 77 m from the road's head: ten businesses want more ground than nine did) */ x = road.x + Math.cos(a) * q, z = road.z + Math.sin(a) * q; if (x < 7 || z < 7 || x > N - 7 || z > N - 7) continue; for (let y = 0; y < 8; y++) { const f = fitSite(kind, x, z, y); if (f.ok) { L.push(f); break; } } }

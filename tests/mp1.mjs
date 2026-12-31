@@ -1,0 +1,12 @@
+import { pair } from './pair.mjs';
+const T = await pair(['Isla', 'Sam'], { level: process.env.LEVEL || '2' }), [a, b] = T.pages;
+console.log('lobby', await a.p.evaluate(async () => { await new Promise(r => setTimeout(r, 3500)); const q = window.__q; return [q.company.wire.state, q.company.wire.about().map(p => p.presence.n)]; }));
+await a.p.evaluate(() => { window.__q.press('menu'); }); await a.p.evaluate(() => document.querySelector('[data-m=company]').click()); await a.p.waitForTimeout(600); await T.shot(a, 'mpA0');
+for (const m of [a, b]) await m.p.evaluate(() => { const q = window.__q; q.U.dlg = null; q.story.T.step = 's0'; q.company.go('heron-gate-42'); });
+for (const m of [a, b]) await T.land(m);
+const st = (m) => m.p.evaluate(() => { const q = window.__q, C = q.company; return JSON.stringify({ code: C.code, on: C.on, host: C.host, place: C.place(), mates: [...C.mates.values()].map(m => [m.name, +m.x.toFixed(1), +m.z.toFixed(1), !!m.mesh, !!m.body.mesh]), H: [+q.H.x.toFixed(1), +q.H.z.toFixed(1)], town: q.X.town.list().map(b => [b.num, b.kind, b.tier, b.done, +b.x.toFixed(1), +b.z.toFixed(1)]), seed: q.X.beyond.seed, min: Math.round(q.X.S.min), evolve: q.X.S.evolve, kind: q.X.weather.kind }); });
+await a.p.waitForTimeout(5000); console.log('A', await st(a)); console.log('B', await st(b));
+await b.p.evaluate(() => { const q = window.__q; const m = [...q.company.mates.values()][0]; q.company.walkTo(m.peer); }); await b.p.waitForTimeout(2500);
+await a.p.evaluate(() => window.__q.company.parley.send('Shall we cross the bridge to the cave?')); await b.p.waitForTimeout(1500); await b.p.evaluate(() => window.__q.company.parley.send('Yes, I have the lantern')); await a.p.waitForTimeout(1500);
+await a.p.evaluate(() => { const q = window.__q, m = [...q.company.mates.values()][0]; window.__camHold = true; const y = Math.atan2(q.H.x - m.x, q.H.z - m.z) + 1.3; Object.assign(window.__k.cam, { tx: (q.H.x + m.x) / 2, tz: (q.H.z + m.z) / 2, ty: q.H.y + 1.1, yaw: y, pitch: 0.12, dist: 5.4, rise: 0, pull: 1 }); }); await a.p.waitForTimeout(3500); await T.shot(a, 'mpA1');
+console.log('log B', await b.p.evaluate(() => JSON.stringify(window.__q.company.parley.log.map(e => [e.name, e.x])))); console.log('A', await st(a)); console.log('docs', JSON.stringify([...T.docs].map(([k, v]) => [k, JSON.stringify(v).slice(0, 160)]))); console.log('biggest', a.big, b.big, 'errors', T.errs()); await T.b.close();

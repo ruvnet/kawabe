@@ -52,6 +52,9 @@ import { createTrades } from './trades.js';
 import { createStable } from './stable.js';
 import { createGear } from './gear.js';
 import { createDuels } from './duels.js';
+import { createCompany } from './company.js';
+import { TEMPERS } from './weapons.js';
+import { createCompanyPanel } from './companypanel.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const angDiff = (a, b) => { let d = (a - b) % 6.2832; if (d > 3.1416) d -= 6.2832; if (d < -3.1416) d += 6.2832; return d; };
@@ -83,6 +86,9 @@ export function createQuest(X) {
     H.obj.sway(HS.x, HS.y, HS.z); };
   const heroMesh = () => { const w = Q.air?.aloft || Q.swim?.on ? Q.pack.stats('fists') : arms(), own = H.hand ? H.hand.kind : w.made || (w.base === 'fists' ? 'fists' : null); if (own) return armed[own] || (armed[own] = X.cast.dress({ ...mesh.hero }, 'hero', { body: who, more: worn2, hold: PLAIN, outfit, made: own === 'fists' ? null : own, style: { idle: own === 'fists' ? 'stand' : 'stand' } }));
     const key = w.model ? `${w.model}/${w.len || 1}/${w.temper || ''}` : H.rings ? 'staff3' : 'staff'; return armed[key] || (armed[key] = X.cast.dress(w.model ? R.mesh(P.buildHero(false, w.model, { steel: w.steel, wlen: w.len })) : H.rings ? mesh.hero2 : mesh.hero, 'hero', { body: who, more: worn2, hold: w.model ? { weapon: w.model, steel: w.steel || undefined, wlen: w.len || 1, heroLantern: true, heroBell: true } : { staff: { rings: H.rings ? 3 : 1 }, heroLantern: true, heroBell: true }, outfit, style: { idle: 'stand' } })); };
+  // what is in his hand, in a few plain words, and a figure for another traveller who holds that (js/company.js)
+  Q.armSay = () => { const w = Q.air?.aloft || Q.swim?.on ? Q.pack.stats('fists') : arms(), own = H.hand ? H.hand.kind : w.made || (w.base === 'fists' ? 'fists' : null); return own ? ['o', own] : w.model ? ['m', w.model, +(w.len || 1).toFixed(2), w.temper || 0] : ['r', H.rings ? 1 : 0]; };
+  Q.mateMesh = (a, m) => { const st = a.model && a.temper ? TEMPERS[a.temper].steel || undefined : undefined, base = { body: m.body, outfit: () => m.fit, style: { idle: 'stand' } }; if (a.own) return X.cast.dress({ ...mesh.hero }, 'hero', { ...base, hold: PLAIN, made: a.own === 'fists' ? null : a.own }); return X.cast.dress({ ...(a.r ? mesh.hero2 : mesh.hero) }, 'hero', { ...base, hold: a.model ? { weapon: a.model, steel: st, wlen: a.len || 1, heroLantern: true, heroBell: true } : { staff: { rings: a.r ? 3 : 1 }, heroLantern: true, heroBell: true } }); };
   X.cast.dress(mesh.still, 'still', { hold: { staff: { long: true, col: [0.17, 0.16, 0.20] } }, style: { idle: 'idle', walk: 'walk_heavy', heavy: true } });
   // the still things: boulders that stand up, hollow robes, and thorn (js/../cast/golem.js, wraith.js, briar.js: made by tools/skeleton/beast.py)
   X.cast.dress(mesh.hopper, 'golem', { style: { idle: 'guard', walk: 'walk_heavy', heavy: true } }); X.cast.dress(mesh.wisp, 'wraith', { style: { idle: 'idle' } });
@@ -204,6 +210,7 @@ export function createQuest(X) {
     if (a === 'menu') return menu(U.paused ? 'close' : 'open');
     if (a === 'journal') return menu(U.journalOpen ? 'close' : 'journal');
     if (a === 'build') return menu('build');
+    if (a === 'say') return Q.company.speak(true);
     if (a === 'help') return menu(U.helpOpen ? 'close' : 'help');
     if (U.dlg) { if (a === 'a' || a === 'jump') U.advance(); return; }
     if (U.paused || Q.mode !== 'adv' || Q.cut > 0 || H.st === 'dead') return;
@@ -290,7 +297,7 @@ export function createQuest(X) {
   }
   Q.hurtEnemy = hurtEnemy;
   function killEnemy(e, quiet) {
-    if (e.dead) return; e.dead = true; Q.stats.kills++; if (!quiet && e.hp <= 0.01) { Q.foes.fell(e); if (!e.watch) Q.path.gain(Q.path.worth(e)); }
+    if (e.dead) return; e.dead = true; Q.company?.fell(e); Q.stats.kills++; if (!quiet && e.hp <= 0.01) { Q.foes.fell(e); if (!e.watch) Q.path.gain(Q.path.worth(e)); }
     if (!quiet && arms().temper === 'moon' && (H.reaped = (H.reaped || 0) + 1) % 4 === 0 && H.hp < H.max) { H.hp++; sound.sfx('heal'); burst(H.x, H.y + 1.1, H.z, 6, [1.3, 1.3, 1.9], 2); }
     if (!quiet) { sound.sfx('kill'); burst(e.x, e.y + (e.fly || 0.6), e.z, 12, e.type === 'wisp' ? [0.8, 1.0, 1.5] : [0.75, 0.75, 0.8], 4.5); }
     if (!quiet) Q.combat.killed(e);
@@ -418,6 +425,7 @@ export function createQuest(X) {
     if (U.lookOpen && look2.show) { const s = look2.show; if (s.act) { act = s.act; u = s.dur > 1e6 ? undefined : ((Q.t - s.t0) / s.dur) % 1; fade = 0.1; } else { amp = s.amp; phase = (Q.t - s.t0) * s.rate; } }      // (the builder's page shows a move on the spot)
     const lan = !fly && !wet && H.lantern && H.st !== 'attack' && H.st !== 'roll' && (S.nightF > 0.45 || H.lit > 0 || (H.st === 'item' && H.item === 'l')), ms = U.lookOpen && !look2.show && look2.zoom() ? (armed.fists || (armed.fists = X.cast.dress({ ...mesh.hero }, 'hero', { body: who, more: worn2, hold: PLAIN, outfit, made: null, style: { idle: 'stand' } }))) : heroMesh();      /* (for the face and the hair his hands are empty: a staff would stand before his face) */
     const j = heroAnim.pose(dt, { swim: Q.swim.pose(), hang: fly ? (Q.air.mode === 'drop' ? 0.35 : 1) : 0, ride: !!H.ride, twist: H.ride ? angDiff(H.yaw, H.ride.yaw) : 0, stoop: H.ride ? 0.10 + 0.22 * clamp((H.ride.v - 6) / 8, 0, 1) : 0, amp, phase, act, u, fade, props: lan ? LAN_L : 0 });
+    Q.heroNow = { act, u, amp, lan, wet: !!wet, hang: !!fly, twist: H.ride ? angDiff(H.yaw, H.ride.yaw) : 0 };      // (what other travellers are told: js/company.js)
     if (H.inv > 0 && H.st !== 'roll' && H.st !== 'dead' && Math.floor(Q.t * 18) % 2 === 0) return;      // blink while untouchable
     H.obj.set(m, H.slow > 0 ? [0.55, 0.8, 1.25, 0.3] : null, 0, 4, H.amp, 0, j);
     if (look2.real()) swingHair(dt, m);      /* (after set: the joints it writes would cover these numbers) */
@@ -665,7 +673,7 @@ export function createQuest(X) {
     { const n = trail.length; if (!n || Math.hypot(trail[n - 2] - H.x, trail[n - 1] - H.z) > 2.5) { trail.push(+H.x.toFixed(1), +H.z.toFixed(1)); if (trail.length > 240) trail.splice(0, 2); } }      // where the wayfarer has lately walked
     const season = (S.season || 'Spring').toLowerCase();
     const marks = []; for (const b of S.buildings) if (b.done && BUILT[b.kind]) marks.push({ id: b.id, kind: b.kind, x: b.x, z: b.z, c: b.kind === 'bridge' ? '#c9a06a' : '#efe2c6', name: BUILT[b.kind][0], note: BUILT[b.kind][1] });
-    for (const m of Q.story.marks()) marks.push(m); for (const m of Q.holdings?.marks() || []) marks.push(m); for (const m of Q.sites.marks()) marks.push(m); for (const m of Q.foes.marks()) marks.push(m); for (const m of Q.missions.marks()) marks.push(m); for (const m of Q.ginger.marks()) marks.push(m); for (const m of Q.shura.marks()) marks.push(m); for (const m of Q.folk.marks()) marks.push(m); for (const m of Q.horse.marks()) marks.push(m); for (const m of Q.stable.marks()) marks.push(m); for (const m of Q.duels.marks()) marks.push(m); for (const m of Q.belfry.marks()) marks.push(m); for (const m of Q.air.marks()) marks.push(m); if (Q.hamlets) for (const m of Q.hamlets.marks()) marks.push(m); for (const m of Q.trade.marks()) marks.push(m); marks.push(Q.lands.mark());
+    for (const m of Q.story.marks()) marks.push(m); for (const m of Q.holdings?.marks() || []) marks.push(m); for (const m of Q.sites.marks()) marks.push(m); for (const m of Q.foes.marks()) marks.push(m); for (const m of Q.missions.marks()) marks.push(m); for (const m of Q.company.marks()) marks.push(m); for (const m of Q.ginger.marks()) marks.push(m); for (const m of Q.shura.marks()) marks.push(m); for (const m of Q.folk.marks()) marks.push(m); for (const m of Q.horse.marks()) marks.push(m); for (const m of Q.stable.marks()) marks.push(m); for (const m of Q.duels.marks()) marks.push(m); for (const m of Q.belfry.marks()) marks.push(m); for (const m of Q.air.marks()) marks.push(m); if (Q.hamlets) for (const m of Q.hamlets.marks()) marks.push(m); for (const m of Q.trade.marks()) marks.push(m); marks.push(Q.lands.mark());
     if (Q.way) marks.push({ id: 'way', kind: 'way', x: Q.way.x, z: Q.way.z, c: '#ffffff', always: true, label: Q.way.name, name: 'Your mark', note: 'A thread of light stands over it until you arrive.' });
     const g = Q.goal; U.map(map, { season, hero: H, target: g && g.x != null ? g : null, marks, people: S.villagers, trail });
     if (Q.way && Math.hypot(Q.way.x - H.x, Q.way.z - H.z) < 3) { Q.way = null; toast('You have reached your mark.'); sound.sfx('ui'); }
@@ -679,8 +687,9 @@ export function createQuest(X) {
     else if (a === 'shops') { U.menu(false); U.shops(true, Q.trade.view(), H.mon); }
     else if (a === 'land') { U.menu(false); if (!U.dlg && Q.cut <= 0) { if (H.ride || Q.air.aloft || Q.mode !== 'adv') toast('Stand on your own two feet first.'); else Q.holdings?.offer(); } }
     else if (a === 'look') { U.menu(false); if (Q.room || H.ride || Q.air.aloft || H.st !== 'free') return toast('Stand on open ground first.'); Q.look2.open(); }
-    else if (a === 'close') { Q.music.close(); U.shops(false); U.help(false); U.menu(false); U.journal(false); U.minds(false); Q.skipArm = Q.newArm = false; }
+    else if (a === 'close') { Q.company.panel(false); Q.music.close(); U.shops(false); U.help(false); U.menu(false); U.journal(false); U.minds(false); Q.skipArm = Q.newArm = false; }
     else if (a === 'minds') { if (!U.dlg) { U.minds(true); X.showMinds?.(); } }
+    else if (a === 'company') { U.menu(false); U.journal(false); if (!U.dlg) Q.company.panel(true); }
     else if (a === 'path') { if (!U.dlg) { menu('journal'); U.tab('path'); } }
     else if (a === 'journal') { if (!U.dlg) { U.journal(true, { tale: Q.story.journal() + (Q.saga?.journalHTML() || '') + Q.foes.journalHTML() + Q.missions.journalHTML() + Q.stable.journalHTML() + Q.ginger.journalHTML() + Q.shura.journalHTML() + Q.folk.journalHTML() + Q.music.journalHTML() + Q.moves.journalHTML() + (Q.hamlets?.journalHTML() || '') }); U.tale(Q.talk.can() || Q.talk.lastTale ? { text: Q.talk.lastTale, can: Q.talk.can(), tell: (el, after) => Q.talk.tale(el, after) } : null); mapT = 0; stepMap(1); } }
     else if (a === 'film') { U.menu(false); U.journal(false); if (Q.room || U.dlg) toast('Step outside first, and the film can be shown.'); else { if (H.ride) Q.horse.down(true); X.film(); } }
@@ -708,7 +717,7 @@ export function createQuest(X) {
   };
   Q.after = (sec, fn) => Q.seq.push({ t: sec, fn });
   Q.update = (dt) => {
-    Q.t += dt; U.tick(dt); sound.tick();
+    Q.t += dt; U.tick(dt); sound.tick(); if (Q.loaded) { Q.company.net(dt); Q.company.step(dt); }
     if (U.lookOpen && Q.mode === 'adv') return mirror(dt); if (Q.mode !== 'adv') Q.music.still(); if (Q.mode !== 'adv' || U.paused) return;
     if (Q.wheel.open) { U.lookDX = U.lookDY = 0; stepCamera(dt); return; }      // while something is being chosen, the world waits
     if (Q.stop > 0) { Q.stop -= dt; stepCamera(dt); return; }            // a hit lands: the world holds its breath
@@ -720,7 +729,7 @@ export function createQuest(X) {
       stepHero(dt); if (Q.room && !frozen) Q.rooms.step(dt); Q.trade.step(dt); Q.music.step(dt); if (Q.cage) Q.street.step(dt); stepCamera(dt); findNear(); U.dist(null); U.arrow(0, 0, 0, false); U.boss(null, 0); U.hearts(H.hp, H.max); U.mon(H.mon); U.level(Q.path); U.items(H.lantern, H.bell, H.cdL / 2.6, H.cdN / 4); U.quick(Q.pack.quickState()); sound.set('mood', 0); sound.set('scene', night() ? 'night' : 'country'); return;
     }
     const up = Q.air.aloft || Q.air.high;                                // off the ground, nothing down there takes any notice of him, nor he of it
-    Q.combat.step(dt); stepHero(dt); if (!frozen) { stepEnemies(dt); if (!up && !Q.swim.on) ambient(dt); stepLife(dt); minds?.hush.watch(dt, H, Q.E); }
+    Q.combat.step(dt); stepHero(dt); if (!frozen) { stepEnemies(dt); if (!up && !Q.swim.on && !Q.company.junior()) ambient(dt); stepLife(dt); minds?.hush.watch(dt, H, Q.E); }
     if (minds && !Q.toldHush && minds.hush.trust > 0.25 && !U.dlg && Q.cut <= 0) { Q.toldHush = true; toast('The still things have begun to guess your step. The pale ring shows where they expect you: change how you move.'); }
     if (!Q.air.aloft) stepDrops(dt); Q.story.step(dt, frozen || up); if (!frozen) { if (!up) { Q.missions.step(dt); Q.sites.step(dt); Q.foes.step(dt); } Q.street.step(dt); Q.blaze.step(dt); Q.blaze.sky(dt); Q.wilds.step(dt); Q.beasts?.step(dt); Q.holdings?.step(dt); Q.landmarks?.step(dt); Q.mountain?.step(dt); Q.seabed.step(dt); Q.tracks.step(dt); Q.towns?.step(dt); Q.ginger.step(dt); Q.shura.step(dt); Q.folk.step(dt); if (!up) Q.duels.step(dt); Q.path.step(dt); } if (!frozen) Q.air.step(dt); if (!frozen) Q.hamlets?.step(dt); Q.trade.step(dt); Q.music.step(dt); Q.belfry.step(dt); if (!frozen) Q.stable.step(dt); Q.horse.step(dt); stepCamera(dt); findNear(); stepGuide(); stepMap(dt);
     U.hearts(H.hp, H.max); U.mon(H.mon); U.level(Q.path); U.items(H.lantern, H.bell, H.cdL / 2.6, H.cdN / 4); U.quick(Q.pack.quickState());
@@ -734,7 +743,7 @@ export function createQuest(X) {
   let dark = false; const night = () => (dark = S.nightF > (dark ? 0.45 : 0.62));      // (it does not dither at dusk)
   Q.drawIn = (dt, opaque, blended) => { drawHero(dt, opaque); drawFx(U.paused ? 0 : dt, blended); };
   Q.draw = (dt, opaque, blended) => {
-    if (Q.slow > 0) dt *= 0.34; Q.dt = dt; Q.combat.hud(); Q.animals.draw(dt, opaque); Q.seabed.draw(dt, opaque); drawThings(opaque, blended); Q.sites.draw(opaque, blended); Q.foes.draw(opaque); Q.hazards.draw(opaque); Q.wilds.draw(opaque); Q.beasts?.draw(U.paused ? 0 : dt, opaque); Q.towns?.draw(opaque); Q.landmarks?.draw(opaque); Q.mountain?.draw(opaque); Q.ginger.draw?.(opaque); Q.stable.draw(dt, opaque); Q.horse.draw(dt, opaque); Q.air.draw(U.paused ? 0 : dt, opaque, blended); if (Q.mode === 'adv' && !Q.air.aloft) mark(opaque, blended); drawEnemies(dt, opaque, blended); drawDrops(opaque); drawLife(opaque); if (Q.mode === 'adv') Q.street.draw(dt, opaque); if (Q.mode === 'adv' || H.st !== 'dead') drawHero(dt, opaque);
+    if (Q.slow > 0) dt *= 0.34; Q.dt = dt; Q.combat.hud(); Q.animals.draw(dt, opaque); Q.company.draw(dt, opaque); Q.seabed.draw(dt, opaque); drawThings(opaque, blended); Q.sites.draw(opaque, blended); Q.foes.draw(opaque); Q.hazards.draw(opaque); Q.wilds.draw(opaque); Q.beasts?.draw(U.paused ? 0 : dt, opaque); Q.towns?.draw(opaque); Q.landmarks?.draw(opaque); Q.mountain?.draw(opaque); Q.ginger.draw?.(opaque); Q.stable.draw(dt, opaque); Q.horse.draw(dt, opaque); Q.air.draw(U.paused ? 0 : dt, opaque, blended); if (Q.mode === 'adv' && !Q.air.aloft) mark(opaque, blended); drawEnemies(dt, opaque, blended); drawDrops(opaque); drawLife(opaque); if (Q.mode === 'adv') Q.street.draw(dt, opaque); if (Q.mode === 'adv' || H.st !== 'dead') drawHero(dt, opaque);
     const g = Q.goal;
     const gd = g && g.x != null ? Math.hypot(g.x - H.x, g.z - H.z) : 0;
     if (Q.mode === 'adv' && gd > 12) {                                  // a thread of gold over where the tale goes next: fine up close, bolder from afar
@@ -793,6 +802,7 @@ export function createQuest(X) {
   Q.shura = createShura(Q);                                             // the great adversary, under his burnt gate
   Q.folk = createFolk(Q);                                               // the six of Takenomori, who remember and learn
   Q.music = createMusic(Q); Q.pulse = Q.music.pulse;                     // the music house, and Pulse Studio's instruments for everything that sounds
+  Q.FIG = FIG; Q.company = createCompany(Q); createCompanyPanel(Q);      // other travellers, and what is said between them
   Q.ginger = createGinger(Q);                                           // Sami, and what he makes people do
   minds.footing = createFooting(minds);                                 // and how they get better at it
   Q.steer = createSteer({ footing: minds.footing,                       // how people keep out of each other's way

@@ -179,6 +179,7 @@ export function createAir(Q) {
     U.air?.({ wing: !!A.own, eagle: A.trust >= 2 && A.mode !== 'carry', mode: A.mode, dive: U.held.a });
   };
   A.hero = () => { if (!A.mode) return null; const sway = Math.sin(Q.t * 1.7) * 0.05, pitch = A.mode === 'carry' ? 0.16 + sway : A.mode === 'drop' ? A.tip : 0.42 + A.tip * 0.9 + sway * 0.4, m = MAT.mul(rot(H.yaw, pitch, A.bank * 0.8), [FIG, 0, 0, 0, 0, FIG, 0, 0, 0, 0, FIG, 0, 0, -GRIP, 0, 1]); m[12] += H.x; m[13] += H.y + GRIP; m[14] += H.z; return m; };
+  A.sail = (paint, yaw, bank, x, y, z, obj, opaque) => { const c = PAINTS[paint] || PAINTS[0], m = want('wing' + (PAINTS[paint] ? paint : 0), () => buildWing(c[1], c[2], false)), q = rot(yaw, 0.05, bank); putAt(q, x, y + GRIP, z); obj.set(q, null, 1); opaque.push({ mesh: m, obj, count: m.count }); };      // (another traveller's: js/company.js)
   A.draw = (dt, opaque, blended) => {
     if (A.ground) { opaque.push({ mesh: A.ground.mesh, obj: A.ground.obj, count: A.ground.mesh.count, noShadow: !A.high }); if (A.trust >= 2 && !A.been && A.mode) { beacon.set(Q.scaled(trs(SH.x + GATE[0], SH.y, SH.z + GATE[1], 0), 0.35, 40, 0.35), [2.0, 0.9, 0.6, 1], 0.4); blended.push({ mesh: Q.pillar, obj: beacon, count: Q.pillar.count }); } }
     if (A.mode && A.own && A.open > 0.02 && A.mode !== 'carry') {

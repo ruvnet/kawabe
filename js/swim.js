@@ -54,6 +54,7 @@ export function createSwim(Q) {
     return true;
   };
   // where his body is drawn, and how (js/puppet.js: swim)
+  W.bodyAt = (x, y, z, yaw, pitch, w, t) => Q.scaled(M4(x, y, z, yaw, pitch), w, t, w);      // (another traveller's: js/company.js)
   W.body = (FIG, wide, tall) => (W.on ? Q.scaled(M4(H.x, H.y, H.z, H.yaw, W.pitch), FIG * wide, FIG * tall, FIG * wide) : null);
   const M4 = (x, y, z, yaw, a) => { const c = Math.cos(yaw), s = Math.sin(yaw), p = Math.cos(a), q = Math.sin(a), h = 0.98; /* turned about the hips */ return new Float32Array([c, 0, -s, 0, s * q, p, c * q, 0, s * p, -q, c * p, 0, x - s * q * h, y + h - p * h, z - c * q * h, 1]); };
   W.pose = () => (W.on ? { k: W.prone, ph: W.ph } : null);

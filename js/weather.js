@@ -33,7 +33,7 @@ export function createWeather({ start = 0.06, rnd = Math.random } = {}) {
   // ask for a season (0..3) or a kind of weather. The year does not leap: it hurries there, forwards, in a few seconds
   W.toSeason = (i, at = 0.40) => { const want = (i + at) / 4; let d = want - W.p % 1; if (d < -0.001) d += 1; W.glide = { left: d, rate: Math.max(0.10, d / 5) }; };
   W.pass = (days) => { if (W.lock == null && W.holdSeason == null) W.p = (W.p + days / (SEASON_DAYS * 4)) % 1; W.left -= days * 200; };      // slept through, or sat out
-  W.set = (k, secs) => begin(k, secs);
+  W.set = (k, secs) => begin(k, secs); W.has = (k) => Object.hasOwn(KINDS, k);
   W.hold = (what, v) => { if (what === 'season') { W.holdSeason = v; if (v != null) W.toSeason(v, 0.5); } else { W.holdKind = v; if (v) begin(v, 1e9); else begin(draw(index()), 40); } };
   // dt: seconds.  o: { rate: how many rounds of the seasons a second, lapse: the years fly past: no weather, only seasons, calm: 0..1, and in the end hardly those }
   W.step = (dt, o = {}) => {

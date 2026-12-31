@@ -228,7 +228,7 @@ export function createStory(Q) {
     const fit = span && X.fitSite('bridge', span.x, span.z, 0), site = fit && fit.ok ? fit : (X.suggest('bridge', 4)[0] || {}).fit;
     if (!site) return say(['The bank here will not take a bridge. Open Build from the menu and choose a crossing yourself.']);
     say(['A carpenter\u2019s mark: two banks, one span. The village would raise it, given the word.'], null, [
-      { label: 'Raise the bridge (18 wood, 6 stone)', pri: true, act: () => { S.res.wood = Math.max(S.res.wood, 18); S.res.stone = Math.max(S.res.stone, 6); const b = X.startBuilding('bridge', site); if (b) { toast('Timber comes down to the bank. Strike the frame to help it along.'); X.chronicle('A bridge was begun at the wayfarer\u2019s word'); } else toast('The span would not take. Try Build mode from the menu.'); } },
+      { label: 'Raise the bridge (18 wood, 6 stone)', pri: true, act: () => { if (X.town.wish('bridge', site)) return; S.res.wood = Math.max(S.res.wood, 18); S.res.stone = Math.max(S.res.stone, 6); const b = X.startBuilding('bridge', site); if (b) { toast('Timber comes down to the bank. Strike the frame to help it along.'); X.chronicle('A bridge was begun at the wayfarer\u2019s word'); } else toast('The span would not take. Try Build mode from the menu.'); } },
       { label: 'Not yet', act: () => {} }]);
   }
   function talk(v) {

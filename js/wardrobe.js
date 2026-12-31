@@ -30,8 +30,9 @@ export function createWardrobe(Q) {
     const d = x.getImageData(0, 0, n, n).data, out = new Uint8Array(n * n); for (let i = 0; i < out.length; i++) out[i] = Math.round(d[i * 4] / 30); return out;
   }
   // his picture, with today's colours in it
-  W.paint = () => {
-    if (W.real()) return kitNow(); const body = Q.me.mesh, o = body?.own; if (!o || !body.repaint) return; const n = o.skin.width; if (!map) map = regions(o, body.parts); if (!canvas) { canvas = document.createElement('canvas'); canvas.width = canvas.height = n; } const x = canvas.getContext('2d', { willReadFrequently: true }); x.drawImage(o.skin, 0, 0); const L = W.L, im = x.getImageData(0, 0, n, n), d = im.data;
+  W.paint = () => { if (W.real()) return kitNow(); W.paintAs(Q.me.mesh, W.L); };
+  W.paintAs = (body, L) => {                                                // (and so may another traveller's body be painted: js/company.js)
+    const o = body?.own; if (!o || !body.repaint) return; const n = o.skin.width; if (!map) map = regions(o, body.parts); if (!canvas) { canvas = document.createElement('canvas'); canvas.width = canvas.height = n; } const x = canvas.getContext('2d', { willReadFrequently: true }); x.drawImage(o.skin, 0, 0); const im = x.getImageData(0, 0, n, n), d = im.data;
     const top = DYES[L.top][1], legs = L.legs ? DYES[L.legs - 1][1] || [52, 74, 116] : null, skin = SKIN[L.skin][1], hair = L.hairCol ? HAIR[L.hairCol][1] : null, straw = [null, [0.82, 0.86, 0.98], [0.52, 0.46, 0.42], null, null][L.straw], lac = L.straw === 3 ? [150, 34, 30] : L.straw === 4 ? [44, 42, 48] : null;
     const dye = (i, to, mean) => { const k = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / mean, e = k < 1 ? k : 1 + (k - 1) * 0.62; for (let c = 0; c < 3; c++) d[i + c] = clamp(to[c] * 0.80 * e + (k > 1.9 ? (k - 1.9) * 22 : 0), 0, 255); };
     for (let p = 0, i = 0; p < map.length; p++, i += 4) {
@@ -44,7 +45,8 @@ export function createWardrobe(Q) {
     x.putImageData(im, 0, 0); body.repaint(canvas);
   };
   // what he wears besides his armour, for js/suits.js
-  W.dress = (on) => { if (W.real()) { const a = { head: !!on.head, legs: !!on.legs, body: !!on.body }; if (a.head !== W.armour.head || a.legs !== W.armour.legs) { W.armour = a; kit.apply(W.K, a); } on.fit = kit.fit; on.fitKey = W.fitRev; return on; } const L = W.L, x = { hair: on.head || L.hat === 0 ? 0 : L.hair || 9, hc: L.hairCol, band: L.hat === 2 && !on.head ? 1 : 0, sh: on.body ? (L.cape === 3 ? 3 : 0) : L.cape, tc: L.trim, top: L.top, face: on.head && L.face !== 1 ? 0 : L.face, crest: on.body || L.cape > 0 ? L.crest : 0, out: on.body ? 1 : 0 }; if (x.hair || x.band || x.sh || x.face || x.crest) on.extra = x; return on; };
+  W.dress = (on) => { if (W.real()) { const a = { head: !!on.head, legs: !!on.legs, body: !!on.body }; if (a.head !== W.armour.head || a.legs !== W.armour.legs) { W.armour = a; kit.apply(W.K, a); } on.fit = kit.fit; on.fitKey = W.fitRev; return on; } return W.dressAs(W.L, on); };
+  W.dressAs = (L, on) => { const x = { hair: on.head || L.hat === 0 ? 0 : L.hair || 9, hc: L.hairCol, band: L.hat === 2 && !on.head ? 1 : 0, sh: on.body ? (L.cape === 3 ? 3 : 0) : L.cape, tc: L.trim, top: L.top, face: on.head && L.face !== 1 ? 0 : L.face, crest: on.body || L.cape > 0 ? L.crest : 0, out: on.body ? 1 : 0 }; if (x.hair || x.band || x.sh || x.face || x.crest) on.extra = x; return on; };
   const touch = (repaint) => { W.rev++; if (repaint) { clearTimeout(late); late = setTimeout(W.paint, 30); } };
   W.set = (k, v) => { const o = OPT.find(q => q[0] === k); if (!o || !(v >= 0 && v < o[2].length)) return; W.L[k] = v; touch(['skin', 'hairCol', 'top', 'legs', 'straw'].includes(k)); X.persist(); };
   W.any = () => { if (W.real()) { kit.any(W.K); W.fitRev++; soon(); X.persist(); return; } for (const o of OPT) if (!['helm', 'skin'].includes(o[0])) W.L[o[0]] = Math.random() < 0.3 ? o[3] | 0 : (Math.random() * o[2].length) | 0; touch(true); X.persist(); };

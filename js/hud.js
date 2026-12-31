@@ -16,7 +16,7 @@ export function createHud({ sound, onPress, onMenu }) {
   restJoy(); addEventListener('resize', () => { if (joy.id === null) restJoy(); });
 
   // ---- keyboard
-  const KEY = { ' ': 'jump', j: 'a', enter: 'a', f: 'k', k: 'k', c: 'g', l: 'g', shift: 'b', x: 'x', r: 'wheel', z: 'z', 1: 'l', u: 'l', 2: 'n', i: 'n', 3: 'q', o: 'q', 4: 'w0', 5: 'w1', 6: 'w2', 7: 'w3', 8: 'w4', 9: 'w5', 0: 'w6', b: 'build', tab: 'build', m: 'journal', v: 'h', g: 'h', t: 'wing', y: 'eagle', h: 'help', '?': 'help', escape: 'menu' };
+  const KEY = { ' ': 'jump', j: 'a', enter: 'a', f: 'k', k: 'k', c: 'g', l: 'g', shift: 'b', x: 'x', r: 'wheel', z: 'z', 1: 'l', u: 'l', 2: 'n', i: 'n', 3: 'q', o: 'q', 4: 'w0', 5: 'w1', 6: 'w2', 7: 'w3', 8: 'w4', 9: 'w5', 0: 'w6', b: 'build', tab: 'build', m: 'journal', '/': 'say', n: 'say', v: 'h', g: 'h', t: 'wing', y: 'eagle', h: 'help', '?': 'help', escape: 'menu' };
   const MOVE = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'q', 'e'];
   addEventListener('keydown', (e) => {
     if (!U.active || e.target.matches?.('textarea, input') || e.ctrlKey || e.metaKey || e.altKey) return;

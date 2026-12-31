@@ -179,7 +179,7 @@ export function createLands(Q) {
     if (c) {
       try { localStorage.removeItem(KEY_CARRY); } catch { /* it will be read again, harmlessly */ }
       const h = c.hero || {}; for (const k of ['hp', 'max', 'mon', 'dmg', 'lantern', 'bell', 'rings']) if (h[k] != null) H[k] = h[k];
-      Q.pack.load(h.pack); if (h.path) Q.path.load(h.path); Q.gear.load(h.gear); Q.duels.load(h.duels); Q.stable.carry(h.stable); Q.air.carry(h.air); Q.trade.carry(h.trade); Q.music.carry(h.music); if (h.horse) Q.horse.met = Q.horse.told = true; H.weapon = h.weapon && Q.pack.count(h.weapon) ? h.weapon : 'staff'; if (h.sites) Q.sites.carry(h.sites.ledger); if (c.thread) Q.missions.thread = c.thread; Q.missions.count = Math.max(Q.missions.count, c.count | 0);
+      Q.pack.load(h.pack); if (h.look) Q.look2.load(h.look); if (h.path) Q.path.load(h.path); Q.gear.load(h.gear); Q.duels.load(h.duels); Q.stable.carry(h.stable); Q.air.carry(h.air); Q.trade.carry(h.trade); Q.music.carry(h.music); if (h.horse) Q.horse.met = Q.horse.told = true; H.weapon = h.weapon && Q.pack.count(h.weapon) ? h.weapon : 'staff'; if (h.sites) Q.sites.carry(h.sites.ledger); if (c.thread) Q.missions.thread = c.thread; Q.missions.count = Math.max(Q.missions.count, c.count | 0);
       Q.place(X.road.x, X.road.z - 2.5, Math.PI);
     }
     if (c || (LAND && fresh)) X.persist();
