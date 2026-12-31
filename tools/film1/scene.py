@@ -16,6 +16,7 @@ def between(V,s):                  # a frame that was never shot: both neighbour
 up=lambda i:cv2.resize(i,(W,H),interpolation=cv2.INTER_LANCZOS4).clip(0,1)
 C1=make('四十年前、歳の鐘は黙した。','Forty winters ago, the Year Bell fell silent.',150,860); C3=make('谷は今、風に乗る旅人を待つ。','Now the valley waits for a stranger on the wind.',150,330)
 T2,T3,T4,END=4.55,9.5,13.5,22.6
+OPEN=535                           # frames, when the film runs straight on into scene two (0: fade out here)
 K=4.16                             # the flight keeps its own speed to here, then time slowly lengthens as he glides
 def fly(t):
     if t<K: return t
@@ -29,7 +30,7 @@ def frame(V,i):
             b=up(V[2][min(i-int(T2*F)+3,len(V[2])-1)].astype('f4')/255); k=np.clip((t-T2)/.5,0,1); k=k*k*(3-2*k); im=b if im is None else im*(1-k)+b*k
     elif t<T4: im=lay(up(V[3][min(i-int(T3*F),len(V[3])-1)].astype('f4')/255),C3,(t-T3)*1.45+.25,0,5.6)
     else: im=up(between(V[4],fly(t-T4)*F))
-    im=im*float(np.clip(t/.8,0,1))*float(np.clip((END-.1-t)/1.3,0,1))**1.2
+    im=im*float(np.clip(t/.8,0,1))*(1 if OPEN else float(np.clip((END-.1-t)/1.3,0,1))**1.2)
     return im
 if __name__=='__main__':
     only=[int(a) for a in sys.argv[1:]]; V={k:rd(f'c{k}.mp4') for k in (1,2,3,4) if os.path.exists(f'c{k}.mp4')}; print({k:len(v) for k,v in V.items()}); rng=np.random.default_rng(2)
@@ -37,7 +38,7 @@ if __name__=='__main__':
         for i in only: cv2.imwrite(f'chk{i}.jpg',(frame(V,i)[...,::-1]*255).clip(0,255).astype('u1'))
         sys.exit()
     out=subprocess.Popen('ffmpeg -v error -y -f rawvideo -pix_fmt rgb24 -s 2520x1080 -r 24 -i - -c:v libx264 -preset slow -crf 16 -pix_fmt yuv420p -r 24 -g 48 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -video_track_timescale 24000 s1.tmp.mp4'.split(),stdin=subprocess.PIPE)
-    for i in range(int(END*F)):
+    for i in range(OPEN or int(END*F)):
         im=frame(V,i); g=cv2.resize(rng.standard_normal((H//2,W//2)).astype('f4'),(W,H))*1.1/255
         out.stdin.write(((im+g[...,None]*(im.max()>.01)).clip(0,1)*255+.5).astype('u1').tobytes())
     out.stdin.close(); assert out.wait()==0; os.rename('s1.tmp.mp4','s1.mp4')
