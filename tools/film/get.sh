@@ -1,6 +1,6 @@
 #!/bin/sh
 # Fetches the film's clips from Higgsfield and lays out the working folders beside the scripts.  get.sh /path/to/work
-W=${1:?work folder}; T=$(cd "$(dirname "$0")/.." && pwd); mkdir -p $W/ident/tt $W/film1 $W/film2 $W/film3
+W=${1:?work folder}; T=$(cd "$(dirname "$0")/.." && pwd); mkdir -p $W/ident/tt $W/film1 $W/film2 $W/film3 $W/film4
 while read n f; do [ -s $W/$n.mp4 ] || curl -sfo $W/$n.mp4 https://d8j0ntlcm91z4.cloudfront.net/user_3GDuyXYonv4HwCfxhliYVuld4UB/$f.mp4 || echo missing $n; done < $T/film/clips.txt
 [ -s $W/song.wav ] || ffmpeg -v error -y -i $T/../audio/opening.mp3 -ar 48000 $W/song.wav
 [ -s $W/day.wav ] || ffmpeg -v error -y -i $T/../audio/country.mp3 -ar 48000 $W/day.wav; [ -s $W/night.wav ] || ffmpeg -v error -y -i $T/../audio/night.mp3 -ar 48000 $W/night.wav; [ -s $W/bard.wav ] || ffmpeg -v error -y -i $T/film/the-wandering-bard.mp3 -ar 48000 $W/bard.wav; cp $T/film/music.py $T/film/paint.py $W/
