@@ -1,0 +1,13 @@
+<!doctype html><meta charset=utf8><canvas id=c></canvas><script type=module>
+import { createSea, SEA, CASCADES, beaufort } from '../../js/waveworks.js';
+const ad = await navigator.gpu.requestAdapter(), device = await ad.requestDevice(); const err=[]; device.onuncapturederror = e => err.push(e.error.message.slice(0,300));
+window.run = async (N, forces, secs=3) => { const lev = Math.log2(N)-1, tex = device.createTexture({ size:[N,N,SEA.layers], mipLevelCount: lev, format:'rgba16float', usage: 4|8|1|2 });
+ const repeat = device.createSampler({ magFilter:'linear', minFilter:'linear', addressModeU:'repeat', addressModeV:'repeat' });
+ const mod=(n,code)=>{const m=device.createShaderModule({code,label:n}); m.getCompilationInfo().then(i=>{for(const q of i.messages) if(q.type==='error') err.push(n+': '+q.lineNum+' '+q.message)}); return m;}, comp=(m,e)=>device.createComputePipeline({layout:'auto',compute:{module:m,entryPoint:e}});
+ const sea = createSea(device,{N,tex,levels:lev,repeat,comp,mod,local:true}), out=[];
+ const half=(h)=>{const s=h>>15?-1:1,e=h>>10&31,m=h&1023; return e===0?s*m*2**-24:e===31?NaN:s*(1+m/1024)*2**(e-15);};
+ const read = async (layer) => { const bpr=N*8, b=device.createBuffer({size:bpr*N,usage:9}); const e=device.createCommandEncoder(); e.copyTextureToBuffer({texture:tex,origin:[0,0,layer]},{buffer:b,bytesPerRow:bpr},[N,N]); device.queue.submit([e.finish()]); await b.mapAsync(1); const u=new Uint16Array(b.getMappedRange().slice(0)); b.destroy(); return Float32Array.from(u,half); };
+ const st=(a,k)=>{let m=0,s=0,lo=1e9,hi=-1e9;const n=a.length/4;for(let i=0;i<n;i++){const v=a[i*4+k];m+=v;s+=v*v;lo=Math.min(lo,v);hi=Math.max(hi,v);}m/=n;return {m:+m.toFixed(4),sd:+Math.sqrt(Math.max(0,s/n-m*m)).toFixed(4),lo:+lo.toFixed(3),hi:+hi.toFixed(3)};};
+ for (const f of forces) { sea.set(f,0.6,0.8); let t=10; const n=Math.round(secs*20), t0=performance.now(); for(let i=0;i<n;i++){const e=device.createCommandEncoder(); sea.step(e,t+=0.05,0.05,[0,0,0],i===2?[3,2,0.8,0.25]:[],true); device.queue.submit([e.finish()]);} await device.queue.onSubmittedWorkDone(); const ms=(performance.now()-t0)/n; const r={f,ms:+ms.toFixed(1)}; let v=0; for(let c=0;c<CASCADES;c++){const d=await read(SEA.disp+c),g=await read(SEA.grad+c); const h=st(d,2); v+=h.sd**2; r['c'+c]={h:h.sd,hi:h.hi,side:st(d,0).sd,slope:st(g,0).sd,J:st(g,2),foam:st(g,3).m}; } r.Hs=+(4*Math.sqrt(v)).toFixed(3); const l=await read(SEA.ldisp); r.local=st(l,2); window.lastLocal=l; out.push(r);} return {out,err}; };
+window.ok=1;
+</script>

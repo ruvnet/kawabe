@@ -6,6 +6,7 @@
 //             the way it goes through the water, the sun's glitter, foam where the current breaks
 import { N, WATER_Y, GROUND, STONES, heightAt, riverX, riverWiden, riverDist, POND, POND2, LAND, MB, rng } from './geo.js';
 
+import { SEA, CASCADES, STEP, PERIOD, LOCAL } from './waveworks.js';
 export const WAVE_N = 128, WAVE_TILES = [15.1, 4.3], RIP_N = 256, RIP_CELL = 0.12;
 const LO = -30, SPAN = N + 60, FLOW_N = 512, FMAX = 2.5;
 const cl = (v, a, b) => v < a ? a : v > b ? b : v, wy = WATER_Y.toFixed(2);
@@ -70,10 +71,10 @@ export function buildFalls(f) {                                 // a sheet of wa
 export function buildFallsRocks(f) { const mb = new MB(), R = rng(77); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28, x = f.topX + f.side * (0.7 + 0.5 * Math.cos(a)), z = f.z + Math.sin(a) * 1.35, r = 0.35 + R() * 0.4; mb.stone(x, heightAt(x, z) + r * 0.3, z, r * 1.2, r * 0.9, r, [0.46, 0.46, 0.43], R, 0.2); } for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const p = f.path[Math.min(f.path.length - 1, 3 + i * Math.floor(f.path.length / 5))], z = f.z + s * (f.width * 1.25 + R() * 0.3), r = 0.28 + R() * 0.35; mb.stone(p[0], heightAt(p[0], z) + r * 0.2, z, r, r * 0.8, r * 1.1, [0.42, 0.43, 0.40], R, 0.2); } return mb.finish(); }
 
 // ------------------------------------------------------------------ the wave spectrum (JONSWAP, with a broad fan), made once
-export function spectrum(seed = 11) {
-  const n = WAVE_N, out = new Float32Array(n * n * 4 * WAVE_TILES.length), R = rng(seed), gauss = () => Math.sqrt(-2 * Math.log(1 - R() * 0.999999)) * Math.cos(6.2832 * R()), G = 9.81;
+export function spectrum(seed = 11, n = WAVE_N) {
+  const out = new Float32Array(n * n * 4 * WAVE_TILES.length), R = rng(seed), gauss = () => Math.sqrt(-2 * Math.log(1 - R() * 0.999999)) * Math.cos(6.2832 * R()), G = 9.81;
   WAVE_TILES.forEach((L, c) => {
-    const re = new Float32Array(n * n), im = new Float32Array(n * n), dk = 2 * Math.PI / L, hi = c === 0 ? n / 2 * dk * 0.34 : 30, lo = c === 0 ? 0 : 64 / WAVE_TILES[0] * 2 * Math.PI * 0.34, kp = c === 0 ? 2.3 : 9, want = c === 0 ? 0.17 : 0.10; let slope = 0;      // each tile has its own band of lengths; want: how steep it is, on average
+    const re = new Float32Array(n * n), im = new Float32Array(n * n), dk = 2 * Math.PI / L, hi = c === 0 ? 64 * dk * 0.34 : 30, lo = c === 0 ? 0 : 64 / WAVE_TILES[0] * 2 * Math.PI * 0.34, kp = c === 0 ? 2.3 : 9, want = c === 0 ? 0.17 : 0.10; let slope = 0;      // each tile has its own band of lengths; want: how steep it is, on average
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const kx = (x < n / 2 ? x : x - n) * dk, kz = (y < n / 2 ? y : y - n) * dk, k = Math.hypot(kx, kz), q = x + y * n; const a = gauss(), b = gauss(); if (k < 1e-6 || k > hi || k < lo || x === n / 2 || y === n / 2) continue;
       const w = Math.sqrt(G * k), wp = Math.sqrt(G * kp), s = w <= wp ? 0.07 : 0.09, peak = 3.3 ** Math.exp(-((w - wp) ** 2) / (2 * s * s * wp * wp)), S = w ** -5 * Math.exp(-1.25 * (wp / w) ** 4) * peak, cos = -kz / k, fan = 0.25 + 0.75 * Math.max(0, cos) ** 2, A = Math.sqrt(S * fan * 0.5 * Math.sqrt(G / k) / k) * dk;
@@ -83,13 +84,13 @@ export function spectrum(seed = 11) {
   });
   return out;
 }
-export const FFT = /* wgsl */`
-const N = ${WAVE_N}u;
+export const FFT = (M = WAVE_N) => { const many = Math.log2(M), end = many & 1 ? 'B' : 'A'; return /* wgsl */`
+const N = ${M}u;
 @group(0) @binding(0) var<uniform> u: vec4f;                          // time
 @group(0) @binding(1) var<storage, read> h0: array<vec4f>;
 @group(0) @binding(2) var<storage, read_write> f: array<vec4f>;       // two complex fields at a time: xy = height + i(slope x), zw = slope z + i(curvature)
 @group(0) @binding(3) var img: texture_storage_2d_array<rgba16float, write>;
-var<workgroup> A: array<vec4f, ${WAVE_N}>; var<workgroup> B: array<vec4f, ${WAVE_N}>;
+var<workgroup> A: array<vec4f, ${M}>; var<workgroup> B: array<vec4f, ${M}>;
 fn turn(v: vec4f, w: vec2f) -> vec4f { return vec4f(v.x * w.x - v.y * w.y, v.x * w.y + v.y * w.x, v.z * w.x - v.w * w.y, v.z * w.y + v.w * w.x); }
 // one butterfly of each of the seven stages (Stockham: it needs no reordering, and reads one array while it writes the other)
 fn stage(i: u32, s: u32) {
@@ -102,16 +103,16 @@ fn wave(x: u32, y: u32, c: u32) -> vec4f {
   let h = vec2f(s.x * e.x - s.y * e.y, s.x * e.y + s.y * e.x) + vec2f(s.z * e.x + s.w * e.y, -s.z * e.y + s.w * e.x);
   let m = kz - k * k; return vec4f(h * (1.0 - kx), -h.y * m, h.x * m);                                                  // h + i(i kx h);  i kz h + i(-k² h)
 }
-@compute @workgroup_size(64) fn rows(@builtin(local_invocation_index) i: u32, @builtin(workgroup_id) g: vec3u) {
+@compute @workgroup_size(${M / 2}) fn rows(@builtin(local_invocation_index) i: u32, @builtin(workgroup_id) g: vec3u) {
   A[i] = wave(i, g.x, g.y); A[i + N / 2u] = wave(i + N / 2u, g.x, g.y); workgroupBarrier();
   for (var s = 0u; s < 7u; s++) { stage(i, s); workgroupBarrier(); }
-  let o = g.x * N + g.y * N * N; f[o + i] = B[i]; f[o + i + N / 2u] = B[i + N / 2u];
+  let o = g.x * N + g.y * N * N; f[o + i] = ${end}[i]; f[o + i + N / 2u] = ${end}[i + N / 2u];
 }
-@compute @workgroup_size(64) fn cols(@builtin(local_invocation_index) i: u32, @builtin(workgroup_id) g: vec3u) {
+@compute @workgroup_size(${M / 2}) fn cols(@builtin(local_invocation_index) i: u32, @builtin(workgroup_id) g: vec3u) {
   let o = g.x + g.y * N * N; A[i] = f[o + i * N]; A[i + N / 2u] = f[o + (i + N / 2u) * N]; workgroupBarrier();
   for (var s = 0u; s < 7u; s++) { stage(i, s); workgroupBarrier(); }
-  textureStore(img, vec2u(g.x, i), g.y, B[i]); textureStore(img, vec2u(g.x, i + N / 2u), g.y, B[i + N / 2u]);
-}`;
+  textureStore(img, vec2u(g.x, i), g.y, ${end}[i]); textureStore(img, vec2u(g.x, i + N / 2u), g.y, ${end}[i + N / 2u]);
+}`; };
 
 const FLOWLOOK = /* wgsl */`fn flowAt(p: vec2f) -> vec4f { let u = (p + ${(-LO).toFixed(1)}) / ${SPAN.toFixed(1)}; if (any(u < vec2f(0.0)) || any(u > vec2f(1.0))) { return vec4f(0.0, 0.0, 1.5, 0.0); } let s = textureSampleLevel(flowTex, linSmp, u, 0.0); return vec4f((s.rg * 255.0 - 128.0) / 127.0 * ${FMAX}, s.b * 3.0, s.a); }`;
 // ------------------------------------------------------------------ ripples: r height now, g height a moment ago, b foam
@@ -156,6 +157,17 @@ fn carried(p: vec2f, v: vec2f, near: f32) -> vec4f {
 fn ripple(p: vec2f) -> vec4f { let uv = (p - face.rip.xy) / face.rip.z; let e = min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y)); if (e < 0.01) { return vec4f(0.0); } let d = 1.0 / ${RIP_N}.0; let c = textureSampleLevel(ripT, linSmp, uv, 0.0); let hx = textureSampleLevel(ripT, linSmp, uv + vec2f(d, 0.0), 0.0).r; let hz = textureSampleLevel(ripT, linSmp, uv + vec2f(0.0, d), 0.0).r; let f = smoothstep(0.01, 0.10, e); return vec4f(c.r, (hx - c.r) / ${RIP_CELL}, (hz - c.r) / ${RIP_CELL}, c.b) * f; }
 fn onScreen(w: vec3f) -> vec3f { let c = g.viewProj * vec4f(w, 1.0); return vec3f(c.xy / max(c.w, 0.01) * vec2f(0.5, -0.5) + 0.5, c.w); }
 fn seen(uv: vec2f) -> vec4f { let d = vec2f(textureDimensions(sceneT)); return textureLoad(sceneT, vec2i(clamp(uv, vec2f(0.0), vec2f(0.9999)) * d), 0); }
+// the sea (js/waveworks.js): where its four cascades have moved the surface, and how it slopes, folds and foams there. by: how much of it is left here, for the shallows and for distance
+const SEAL = array<f32, 4>(${Array.from({ length: CASCADES }, (_, c) => (PERIOD / STEP ** c).toFixed(4)).join(', ')});
+fn seaMoved(p: vec2f, far: f32) -> vec3f { var d = textureSampleLevel(waveTex, repSmp, p / SEAL[0], ${SEA.disp}, 0.0).xyz + textureSampleLevel(waveTex, repSmp, p / SEAL[1], ${SEA.disp + 1}, 0.0).xyz; if (far < 60.0) { d += textureSampleLevel(waveTex, repSmp, p / SEAL[2], ${SEA.disp + 2}, 0.0).xyz * (1.0 - far / 60.0); } return d.xzy; }
+fn nearSea(p: vec2f) -> f32 { let e = abs(p - g.at.xz); return face.opt.z * (1.0 - smoothstep(${(LOCAL * 0.38).toFixed(1)}, ${(LOCAL * 0.47).toFixed(1)}, max(e.x, e.y))); }
+struct Sea { slope: vec2f, fold: f32, foam: f32, lost: f32 };
+fn seaFace(p: vec2f, away: f32) -> Sea {
+  var s = Sea(vec2f(0.0), 0.0, 0.0, 0.0); let px = away * g.atm.x * face.opt.w * 1.6;
+  for (var k = 0; k < ${CASCADES}; k++) { let lod = log2(max(px / SEAL[k], 0.001)); let t = textureSampleLevel(waveTex, repSmp, p / SEAL[k], ${SEA.grad} + k, max(lod, 0.0)); let f = 1.0 - smoothstep(4.5, 6.5, lod); s.slope += t.xy * f; s.fold += (1.0 - t.z) * f; s.foam += t.w * array<f32, 4>(0.34, 0.45, 0.70, 0.55)[k] * f; s.lost += smoothstep(0.5, 5.0, lod) * array<f32, 4>(0.006, 0.010, 0.012, 0.012)[k]; }
+  let n = nearSea(p); if (n > 0.0) { let t = textureSampleLevel(waveTex, repSmp, p / ${LOCAL}.0, ${SEA.lgrad}, 0.0); s.slope += t.xy * n; s.fold += max(0.0, 1.0 - t.z) * n; s.foam += t.w * n; }
+  return s;
+}
 struct Hit { col: vec3f, w: f32, way: f32 };
 fn traceUp(P: vec3f, r: vec3f, jit: f32) -> Hit {                                // what a ray thrown back from the water meets, found by walking it over the drawn scene
   var d = 0.10; var s = 0.22; let n = i32(face.opt.y);
@@ -175,8 +187,9 @@ fn traceDown(P: vec3f, r: vec3f, uv0: vec2f, own: f32, jit: f32) -> Hit {       
   for (var k = 0; k < 7; k++) { let q = P + r * s * (f32(k) + 0.8); let u = onScreen(q).xy; if (any(u < vec2f(0.0)) || any(u > vec2f(1.0))) { break; } let t = seen(u); if (t.a < own - 0.10) { continue; } c = t.rgb; end = u; way = s * (f32(k) + 1.0); if (distance(q, g.camPos.xyz) >= t.a - 0.015) { break; } }
   let e = min(min(end.x, end.y), min(1.0 - end.x, 1.0 - end.y)); let w = smoothstep(0.0, 0.10, e); return Hit(mix(base.rgb, c, w), 1.0, mix(thick, way, w));      // (near the picture's edge there is nothing beyond to bend in)
 }
-@vertex fn vsFace(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) c: vec3f, @location(3) a: f32) -> VO {
-  var v: VO; v.wpos = (o.model * vec4f(p, 1.0)).xyz; let calm = smoothstep(0.1, 0.6, c.r) * (1.0 - g.camPos.w); v.wpos.y += (wv(v.wpos.xz, 0).x * 0.8 + ripple(v.wpos.xz).x * 0.6) * calm; v.n = n; v.pos = g.viewProj * vec4f(v.wpos, 1.0); v.col = c; v.a = a; return v;
+@vertex fn vsFace(@location(0) p: vec3f, @location(1) flat_: vec3f, @location(2) c: vec3f, @location(3) a: f32) -> VO {
+  var v: VO; v.wpos = (o.model * vec4f(p, 1.0)).xyz; let calm = smoothstep(0.1, 0.6, c.r) * (1.0 - g.camPos.w); let sw = c.b * smoothstep(0.03, 0.45, c.g) * (1.0 - g.camPos.w); v.wpos.y += (wv(v.wpos.xz, 0).x * 0.8 + ripple(v.wpos.xz).x * 0.6) * calm * (1.0 - 0.8 * sw); v.n = vec3f(0.0);
+  if (sw > 0.0) { let far = distance(v.wpos.xz, g.camPos.xz); var d = seaMoved(v.wpos.xz, far) * sw * (1.0 - smoothstep(110.0, 190.0, far)); let m = nearSea(v.wpos.xz); if (m > 0.0) { let t = textureSampleLevel(waveTex, repSmp, v.wpos.xz / ${LOCAL}.0, ${SEA.ldisp}, 0.0); d += t.xzy * m * sw; } v.wpos += d; v.n = d; } v.pos = g.viewProj * vec4f(v.wpos, 1.0); v.col = c; v.a = a; return v;
 }
 @fragment fn fsFace(i: VO) -> @location(0) vec4f {
   let P = i.wpos; let p = P.xz; let toEye = g.camPos.xyz - P; let away = length(toEye); let v = toEye / away; let dim = vec2f(textureDimensions(sceneT)); let uv = i.pos.xy / dim; let here = textureLoad(sceneT, vec2i(i.pos.xy), 0);
@@ -184,23 +197,24 @@ fn traceDown(P: vec3f, r: vec3f, uv0: vec2f, own: f32, jit: f32) -> Hit {       
   let ice = g.camPos.w; let l = normalize(g.sunDir.xyz); let t = g.misc.x; let jit = fract(52.9829189 * fract(dot(i.pos.xy, vec2f(0.06711056, 0.00583715))));
   let fl = flowAt(p); let near = 1.0 - smoothstep(0.022, 0.075, away * g.atm.x); let still = smoothstep(0.02, 0.45, fl.z); let sea = carried(p, fl.xy, near); let rp = ripple(p); let lively = (0.30 + 0.70 * still) * (0.55 + 0.45 * clamp(length(fl.xy), 0.0, 1.6)) * (1.0 - ice);
   var rr = vec2f(0.0); if (g.wx.x > 0.01 && ice < 0.9) { rr = rings(p) * 0.30 * near * (1.0 - ice); }      // rain on the river
-  let n = normalize(vec3f(-(sea.y * lively * mix(0.45, 1.0, near) + rp.y * 1.5) + rr.x, 1.0, -(sea.z * lively * mix(0.45, 1.0, near) + rp.z * 1.5) + rr.y));
+  let sw = i.col.b * smoothstep(0.03, 0.45, i.col.g) * (1.0 - ice); var big = Sea(vec2f(0.0), 0.0, 0.0, 0.0); if (sw > 0.004) { big = seaFace(p - i.n.xz, away); big.slope *= sw; big.fold *= sw; big.foam *= sw; }      // open sea: the river's small waves give way to it
+  let n = normalize(vec3f(big.slope.x, 0.0, big.slope.y) + vec3f(-(sea.y * (1.0 - sw * 0.85) * lively * mix(0.45, 1.0, near) + rp.y * 1.5) + rr.x, 1.0, -(sea.z * (1.0 - sw * 0.85) * lively * mix(0.45, 1.0, near) + rp.z * 1.5) + rr.y));
   let sh = shadow(P, vec3f(0.0, 1.0, 0.0), i.pos.xy) * cloud(p); let nv = clamp(dot(n, v), 0.0, 1.0); let fres = 0.045 + 0.955 * pow(1.0 - nv, 4.4);
   // below
-  let down = traceDown(P, refract(-v, n, 0.752), uv, away, jit); let deep = down.way; let keep = exp(-deep * vec3f(0.92, 0.34, 0.40)); let lift = clamp(sea.x * 2.2 + 0.5, 0.0, 1.0);
+  let down = traceDown(P, refract(-v, n, 0.752), uv, away, jit); let deep = down.way; let keep = exp(-deep * vec3f(0.92, 0.34, 0.40)); let lift = clamp(mix(sea.x * 2.2, i.n.y * 0.9, sw) + 0.5, 0.0, 1.0);
   let murk = (g.sky.rgb * 0.62 + g.ground.rgb * 0.25 + g.sunCol.rgb * (0.10 + 0.42 * sh)) * mix(vec3f(0.165, 0.300, 0.285), vec3f(0.30, 0.40, 0.42), g.sunCol.w * 0.6) * (0.86 + 0.28 * lift);
   var col = down.col * keep + grade(murk) * (1.0 - keep); col += grade(vec3f(0.10, 0.34, 0.24) * g.sunCol.rgb * sh * smoothstep(0.5, 1.0, lift) * pow(max(dot(-v, l), 0.0), 2.0));      // sun through a crest
   // above
   let r0 = reflect(-v, n); let r = normalize(vec3f(r0.x, max(r0.y, 0.04), r0.z)); var up = skyLight(r); { let q = r.xz / max(r.y, 0.2) * 0.9 + vec2f(t * 0.006, t * 0.002); up = mix(up, g.sunCol.rgb * 0.5 + g.sky.rgb * 0.55, smoothstep(0.50, 0.72, vn(q) * 0.62 + vn(q * 2.7 + 5.0) * 0.38) * 0.55); }
-  let bankside = grade(g.ground.rgb * vec3f(0.42, 0.50, 0.34) + g.sunCol.rgb * vec3f(0.03, 0.05, 0.02)); var above = mix(bankside, grade(up), smoothstep(0.06, 0.40, r.y + (vn(p * 0.31) - 0.5) * 0.2));
+  let bankside = grade(g.ground.rgb * vec3f(0.42, 0.50, 0.34) + g.sunCol.rgb * vec3f(0.03, 0.05, 0.02)); var above = mix(mix(bankside, grade(up), sw), grade(up), smoothstep(0.06, 0.40, r.y + (vn(p * 0.31) - 0.5) * 0.2));
   if (face.opt.x > 0.5) { let m = textureSampleLevel(mirrorT, linSmp, uv + n.xz * vec2f(0.055, 0.045) / (1.0 + away * 0.02), 0.0); above = mix(m.rgb, grade(up), smoothstep(900.0, 1500.0, m.a)); } else if (face.opt.y > 0.5) { let h = traceUp(P, r, jit); above = mix(above, h.col, h.w); }
   col = mix(col, above, clamp(fres * 1.12, 0.0, 1.0));
   col += stars(r) * clamp(fres * 3.0 + 0.10, 0.0, 0.8) * (1.0 - ice);      // the stars lie in it too, broken up by the ripples
   // the sun on it, the lanterns on it
-  var hot = min(glint(n, v, l, 0.16 + 0.20 * smoothstep(20.0, 140.0, away), vec3f(0.02)), vec3f(3.0)) * g.sunCol.rgb * sh * 2.0; hot += lampsOn(P, n, v, vec3f(0.03), 0.16, vec3f(0.06)); col += hot;
+  var hot = min(glint(n, v, l, 0.16 + 0.20 * smoothstep(20.0, 140.0, away) * (1.0 - sw) + sqrt(big.lost * sw) * 1.1, vec3f(0.02)), vec3f(3.0)) * g.sunCol.rgb * sh * 2.0; hot += lampsOn(P, n, v, vec3f(0.03), 0.16, vec3f(0.06)); col += hot;
   // foam: where the ripples carry it, along the stones and the banks. Its lace moves with the current
   let T = 1.8; let pa = fract(t / T); let pb = fract(t / T + 0.5); let wa = 1.0 - abs(2.0 * pa - 1.0); let la = lace(p - fl.xy * (pa - 0.5) * T); let lb = lace(p - fl.xy * (pb - 0.5) * T + 5.3); let web = la * wa + lb * (1.0 - wa);
-  let much = clamp(rp.w * 1.30 + (1.0 - smoothstep(0.03, 0.34, select(fl.z, deep, fl.z > 1.45) + 0.05 * sin(t * 1.3 + p.y * 0.8))) * 0.55 + fl.w * 0.55, 0.0, 1.0); let foam = smoothstep(1.02 - much * 0.95, 1.30 - much * 0.85, web) * smoothstep(0.02, 0.25, much) * (1.0 - ice);
+  let much = clamp(rp.w * 1.30 + (1.0 - smoothstep(0.03, 0.34, select(fl.z, deep, fl.z > 1.45) + 0.05 * sin(t * 1.3 + p.y * 0.8))) * 0.55 * (1.0 - 0.6 * sw) + fl.w * 0.55 + clamp(big.foam * 1.25 + max(0.0, big.fold - 0.62) * 0.9, 0.0, 0.92), 0.0, 1.0); let foam = smoothstep(1.02 - much * 0.95, 1.30 - much * 0.85, web) * smoothstep(0.02, 0.25, much) * (1.0 - ice);
   col = mix(col, grade((g.sky.rgb * 0.90 + g.ground.rgb * 0.2 + g.sunCol.rgb * sh * 0.72) * (0.80 + 0.20 * web)), foam * 0.86);
   if (ice > 0.0) { let f = frozen(P, v, l, sh, ice); col = mix(col, f.rgb, f.a); }
   col = mix(here.rgb, col, smoothstep(0.0, 0.05, here.a - away + 0.012));                       // no hard line where it meets the shore

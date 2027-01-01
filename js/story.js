@@ -203,7 +203,7 @@ export function createStory(Q) {
       () => { T.step = 's0'; U.card(CHAPTER[0], 'Find the Spring Shrine', 'Chapter one'); X.persist(); }));
   }
   function wake(i) {
-    if (T.awake[i]) return; T.awake[i] = 1; tr = {}; Q.cut = 3.4; T.respawn = i + 1;
+    if (T.awake[i]) return; T.awake[i] = 1; Q.legends?.deed('shrine', { what: ['Spring', 'Summer', 'Autumn', 'Winter'][i] }); tr = {}; Q.cut = 3.4; T.respawn = i + 1;
     for (const e of Q.E) if (e.trial) Q.kill(e, true);
     const s = shrines[i], c = P.ACCENT[KEYS[i]]; s.tint = null; Q.retint(s); sound.sfx('awake'); Q.shake = 0.35;
     Q.fxAdd('pillar', { x: s.x, y: s.y + 2.6, z: s.z - 0.1, w: 0.45, h: 46, life: 3.2, col: [c[0] * 1.6, c[1] * 1.6, c[2] * 1.6], a: 0.5 });
@@ -240,8 +240,8 @@ export function createStory(Q) {
     const written = () => { v.hold = 1e9; say(paid ? [[v.name, 'You did it. I hardly dared hope. Here, for your trouble, and thank you.']] : lines, release); };
     v.hold = 1e9; v.yaw = Math.atan2(H.x - v.x, H.z - v.z); H.yaw = Math.atan2(v.x - H.x, v.z - H.z);     // they stop and turn to each other
     if (!paid && Q.street.cold(v, release)) return;
-    if (!Q.talk.can()) return written();
-    try { Q.talk.villager(v, paid, written, release); } catch (e) { console.warn('conversation could not start', e); written(); }
+    const speak = () => { v.hold = 1e9; if (Q.voice?.takes(v, paid)) return Q.voice.converse(v, written, release); if (!Q.talk.can()) return written(); try { Q.talk.villager(v, paid, written, release); } catch (e) { console.warn('conversation could not start', e); written(); } };
+    if (paid || !Q.legends) return speak(); Q.legends.hail(v, speak, release);
   }
 
   // ---------------------------------------------------------------- what people can tell you, and ask of you
@@ -330,7 +330,7 @@ export function createStory(Q) {
     if (tr.ending) return; tr.ending = true; Q.cut = 7.5; sound.sfx('toll'); Q.shake = 0.4; flashTo = 1;
     Q.fxAdd('ring', { x: freed.x, y: freed.y + 0.3, z: freed.z, life: 2.2, r0: 1, r1: 30, col: [1.8, 1.5, 0.7], a: 0.45 });
     Q.after(1.5, () => {
-      T.step = 'done'; freed.hide = true; Q.ice = 0; for (const e of Q.E) Q.kill(e, true);
+      T.step = 'done'; Q.legends?.deed('bell', {}); freed.hide = true; Q.ice = 0; for (const e of Q.E) Q.kill(e, true);
       const p = spot(houseAt.x + 4.6, houseAt.z + 1.5); Q.place(p.x, p.z, Math.atan2(houseAt.x - p.x, houseAt.z - p.z)); const k = spot(p.x + 1.4, p.z + 1.2); keeper.x = k.x; keeper.z = k.z; keeper.y = heightAt(k.x, k.z);
       X.weather.lock = null; X.weather.toSeason(0, 0.1); X.setEvolve(true); sound.sfx('toll'); flashTo = 0; X.persist();
     });

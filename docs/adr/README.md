@@ -80,3 +80,8 @@ Why the engine is built as it is. Newest numbers are measured on a machine witho
 - [0076](0076-models-for-the-city.md) Models for the city
 - [0077](0077-hair-drawn-from-sculptures.md) Hair drawn from sculptures, beards, and a comb
 - [0078](0078-faces-that-live.md) Faces that live
+- [0079](0079-minds-that-are-handed-down.md) Minds that are handed down, and fifty generations with and without
+- [0080](0080-a-village-that-writes-its-own-history.md) A village that writes its own history
+- [0081](0081-voices-of-their-own.md) Voices of their own: a language model on the player's machine
+- [0082](0082-courting-and-a-line-of-your-own.md) Courting, and a line of your own
+- [0083](0083-the-sea.md) The sea: a port of NVIDIA WaveWorks

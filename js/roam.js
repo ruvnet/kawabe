@@ -148,11 +148,11 @@ export function createRoam({ R, beyond, flora, low, homeBlocked, homeGrass, setC
     const drop = step * 1.5 + 2, skirt = (a, b) => { const a2 = { p: [a.p[0], a.p[1] - drop, a.p[2]], n: a.n, c: a.c }, b2 = { p: [b.p[0], b.p[1] - drop, b.p[2]], n: b.n, c: b.c }; t(a, b, b2); t(a, b2, a2); };      // hides the seam with a neighbour of another fineness
     for (let i = 0; i < n; i++) { skirt(at(i + 1, 0), at(i, 0)); skirt(at(i, n), at(i + 1, n)); skirt(at(0, i), at(0, i + 1)); skirt(at(n, i + 1), at(n, i)); }
     let wet = null;
-    { const S = step, m = Math.round(CH / S), Y = (i, j) => H[i + 1 + (j + 1) * w];
+    { const S = step, m = Math.round(CH / S), Y = (i, j) => H[i + 1 + (j + 1) * w], Z = [new Float32Array(NR), new Float32Array(NR), new Float32Array(NR), new Float32Array(NR)]; [[0, 0], [CH, 0], [0, CH], [CH, CH]].forEach(([dx, dz], k) => beyond.parts(x0 + dx, z0 + dz, Z[k])); const K = Z.map(q => clamp((q[COAST] - 0.12) / 0.3, 0, 1)), salt = (u, v) => lerp(lerp(K[0], K[1], u), lerp(K[2], K[3], u), v), fine = step === 2 && Math.max(...K) > 0 && !T.plain ? 2 : 1;      // (how far this is the sea: js/waveworks.js moves it. Near by it is laid twice as fine)
       for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
         if (Math.min(Y(i, j), Y(i + 1, j), Y(i, j + 1), Y(i + 1, j + 1)) > WATER_Y + 0.3) continue;
-        wet = wet || new MB(); const P = (a, b) => [[x0 + a * S, WATER_Y, z0 + b * S], [clamp((WATER_Y - Y(a, b)) / 0.85, 0, 1), 0, 0]], a = P(i, j), b = P(i, j + 1), c = P(i + 1, j + 1), d = P(i + 1, j);
-        for (const v of [a, b, c, a, c, d]) wet.raw(v[0], UP, v[1]);
+        wet = wet || new MB(); const P = (u, v) => { const e = WATER_Y - lerp(lerp(Y(i, j), Y(i + 1, j), u), lerp(Y(i, j + 1), Y(i + 1, j + 1), u), v); return [[x0 + (i + u) * S, WATER_Y, z0 + (j + v) * S], [clamp(e / 0.85, 0, 1), clamp(e / 7, 0, 1), salt((i + u) / m, (j + v) / m)]]; };
+        for (let q = 0; q < fine; q++) for (let r = 0; r < fine; r++) { const a = P(r / fine, q / fine), b = P(r / fine, (q + 1) / fine), c = P((r + 1) / fine, (q + 1) / fine), d = P((r + 1) / fine, q / fine); for (const v of [a, b, c, a, c, d]) wet.raw(v[0], UP, v[1]); }
       } }
     return { ground: mb.finish(), water: wet ? wet.finish() : null };
   }

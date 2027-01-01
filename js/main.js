@@ -21,6 +21,10 @@ import { growAll, createField } from './flora.js';
 import { createBench } from './bench.js';
 import { initBrain, DIM } from './brain.js';
 import { createAgents, ACT_LABEL, DRIVES } from './agents.js';
+import { createLineage } from './lineage.js';
+import { createTales } from './tales.js';
+import { createYear, GENES, randGenome, childGenome } from './year.js';
+import { WAY, CUSTOMS } from './ways.js';
 import { createCivic } from './civic.js';
 import { createSociety, ERAS } from './society.js';
 import { createQuest } from './quest.js';
@@ -65,7 +69,7 @@ let R, brain;
 loading.step(0.05, 'Waking the graphics…', 0.11, 900);
 const brainSoon = initBrain(); brainSoon.catch(() => {});     // RuVector and rvlite are fetched while the graphics start, not after
 try {
-  R = await createRenderer(canvas, { judge: (chip) => { LOW = COARSE || (TIGHT && !chip.desk); return { small: LOW, dprCap: LOW ? 1.5 : 2 }; }, onError: (m) => trouble('Graphics: ' + m), onLost: () => comeBack(), matsynth: +new URLSearchParams(location.search).get('ms') || 0 });      // ?ms=64: grow Matsynth's snow at that size even where there is no graphics chip (trials)
+  R = await createRenderer(canvas, { judge: (chip) => { LOW = COARSE || (TIGHT && !chip.desk); return { small: LOW, dprCap: LOW ? 1.5 : 2 }; }, onError: (m) => trouble('Graphics: ' + m), onLost: () => comeBack(), waves: window.__waves, matsynth: +new URLSearchParams(location.search).get('ms') || 0 });      // ?ms=64: grow Matsynth's snow at that size even where there is no graphics chip (trials)
 } catch (e) {
   loading.fail(`This game renders with WebGPU, and it is not available here.<small>${String(e.message).replace(/[<>&]/g, '')} ${gpuAdvice(systemOf())}</small>`);
   throw e;
@@ -417,12 +421,6 @@ function proveRoute(b) {
 const NAMES = ['Aki', 'Hana', 'Ren', 'Yui', 'Sora', 'Mio', 'Kai', 'Emi', 'Taro', 'Nao', 'Riku', 'Saki', 'Jun', 'Mei', 'Haru', 'Kiko', 'Daichi', 'Aya', 'Shin', 'Nami', 'Goro', 'Rin', 'Kenta', 'Yuki', 'Masa', 'Chie', 'Toma', 'Suzu', 'Isao', 'Fumi', 'Koji', 'Mika', 'Sen', 'Tami', 'Hiro', 'Noe', 'Kazu', 'Ume', 'Yasu', 'Rei',
   'Akio', 'Botan', 'Chiyo', 'Eiji', 'Fuyu', 'Gen', 'Hide', 'Ichi', 'Jiro', 'Kana', 'Kyo', 'Mako', 'Mitsu', 'Nobu', 'Oto', 'Raku', 'Ryo', 'Sada', 'Shizu', 'Sumi', 'Tae', 'Take', 'Tatsu', 'Toki', 'Tomo', 'Tsuru', 'Uta', 'Waka', 'Yae', 'Yori', 'Yoshi', 'Zen', 'Asa', 'Iku', 'Kume', 'Matsu', 'Nui', 'Sayo', 'Tetsu', 'Kiyo'];
 const ROLES = ['farmer', 'carpenter', 'mason', 'weaver', 'smith', 'merchant'];     // the last three need a discovery and a place to work (js/society.js)
-// Heritable traits, each 0..1. The last two do nothing: they only drift, as a control for the selected ones.
-const GENES = ['Vigor', 'Fertility', 'Strength', 'Hardiness', 'Foraging', 'Sociability', 'Neutral A', 'Neutral B'];
-const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 0.87;
-const randGenome = () => Float32Array.from({ length: DIM }, () => 0.5 + (Math.random() - 0.5) * 0.5);
-// each gene comes from one parent or the other, then mutates a little; now and then, a lot
-const childGenome = (a, b) => Float32Array.from({ length: DIM }, (_, i) => clamp((Math.random() < 0.5 ? a[i] : b[i]) + gauss() * 0.065 + (Math.random() < 0.035 ? (Math.random() - 0.5) * 0.5 : 0), 0.02, 0.98));
 const ageOf = (v) => S.year - v.born;
 const houseCap = (b) => (b.tier > 1 ? 7 + (soc?.knows('masonry') ? 1 : 0) : 4);
 const residents = (b) => S.villagers.filter(v => v.home === b.id);
@@ -649,12 +647,12 @@ function renderInspector(force) {
       `<div class="row">${S.spots.length ? `<button class="btn pri" data-act="here" ${can ? '' : 'disabled'}>${can ? `Build at ${(S.say?.k ?? 0) + 1}` : 'Not enough yet'}</button>` : ''}${S.wood ? '<button class="btn" data-act="fell">Clear and build</button>' : ''}${quest?.talk?.can?.() && S.spots.length > 1 && !S.say ? `<button class="btn" data-act="ask" ${S.asking ? 'disabled' : ''}>${S.asking ? 'He is thinking\u2026' : 'Ask the headman'}</button>` : ''}<button class="btn sm" data-act="cancel" aria-label="Close the list">${ico('no')}</button></div>`;
   } else if (pv) {
     const d = agents.describe(pv), nm = (id) => S.villagers.find(o => o.id === id)?.name, bar = (label, val) => `<div class="trait need"><span>${label}</span><i><u style="width:${Math.round(val * 100)}%"></u></i></div>`;
-    const ties = [pv.partner && `partner ${nm(pv.partner)}`, pv.friend && nm(pv.friend) && `friend ${nm(pv.friend)}`, pv.mentor && nm(pv.mentor) && `mentor ${nm(pv.mentor)}`, agents.leaderOf() === pv && 'leads the council'].filter(Boolean).join(' · ');
+    const ties = [pv.partner === 'you' ? 'married to you' : pv.partner && `partner ${nm(pv.partner)}`, pv.friend && nm(pv.friend) && `friend ${nm(pv.friend)}`, pv.mentor && nm(pv.mentor) && `mentor ${nm(pv.mentor)}`, agents.leaderOf() === pv && 'leads the council'].filter(Boolean).join(' · ');
     html = `<h2>${pv.name}, ${ageOf(pv)}</h2><div class="sub">${pv.role} · generation ${pv.gen} · ${pv.clan} line${ties ? ' · ' + ties : ''}</div>` +
       `<div class="line">${ico('pop')}<span>${d.now}</span></div>` +
       `<div class="traits" style="margin-top:8px">${bar('Hunger', pv.needs.hunger)}${bar('Tiredness', pv.needs.rest)}${bar('Loneliness', pv.needs.social)}${bar('Restlessness', pv.needs.purpose)}</div>` +
       `<div class="line">${ico('star')}<span>Sees itself as best at ${d.best.toLowerCase()}, weakest at ${d.worst.toLowerCase()}. Self-knowledge ${Math.round(d.acc * 100)}%, wellbeing ${Math.round(d.well * 100)}%.</span></div>` +
-      `<div class="line">${ico('evo')}<span>${d.harness}. ${d.record}.${d.last ? ' Last: ' + d.last + '.' : ''}</span></div>` + soc.personHTML(pv, ico) + civic.personHTML(pv, ico);
+      `<div class="line">${ico('evo')}<span>${d.harness}. ${d.record}.${d.last ? ' Last: ' + d.last + '.' : ''}</span></div>` + soc.personHTML(pv, ico) + (quest?.legends?.personHTML(pv, ico) || '') + civic.personHTML(pv, ico);
   } else if (g) {
     const k = KIT[g.kind], cost = k.cost[0], can = g.fit.ok && afford(cost) && soc.unlocked(g.kind);
     html = `<h2>Plan: ${k.tierName[0]}</h2>${costHTML(cost)}` +
@@ -794,7 +792,7 @@ function persist() {
   if (film?.on) return;
   if (wiping || leaving) return false;
   syncResidents();
-  brain.extra = { ground: ground ? ground.save() : brain.extra?.ground, hist: S.hist, ideal: IDEAL.house, leader: agents.leader, trials: agents.trials, wins: agents.wins, adv: quest && quest.loaded ? quest.save() : brain.extra?.adv, minds: minds.save(), soc: soc.save(), civ: civic.save(), wx: weather.save(), evo: 1 };
+  brain.extra = { ground: ground ? ground.save() : brain.extra?.ground, hist: S.hist, ideal: IDEAL.house, leader: agents.leader, trials: agents.trials, wins: agents.wins, adv: quest && quest.loaded ? quest.save() : brain.extra?.adv, minds: minds.save(), soc: soc.save(), civ: civic.save(), lin: lineage.save(), tal: tales.save(), wx: weather.save(), evo: 1 };
   for (const v of S.villagers) if (v.trialsN !== v.savedTrials) { v.savedTrials = v.trialsN; brain.setPerson(v.id, { dgen: v.dgen, wins: v.wins, trials: v.trialsN }); }
   brain.setState({ rice: S.res.rice, wood: S.res.wood, stone: S.res.stone, mon: S.res.mon, seq: S.seq, day: S.day, min: Math.floor(S.min), goal: S.goal, year: S.year, evolve: S.evolveKeep ?? S.evolve ? 1 : 0, vseq: S.vseq, era: S.era });
   let ok = brain.save(); for (let k = 0; k < 3 && !ok && quest?.lands.makeRoom(); k++) ok = brain.save();      // out of room: the valley walked longest ago is let go, and the save tried again
@@ -806,7 +804,7 @@ const snapshot = () => { if (wiping) return { v: 1 }; const ok = performance.now
 const offerSnapshot = () => { try { window.claude?.hot?.snapshot?.(snapshot); } catch { /* no such hook here */ } };
 
 // ------------------------------------------------------------------ camera + input
-let camUnder = false, camKick = null, fogWait = 0, fogBase = 0, fogAim = 0, peaksNow = 0, peaksAim = 0, fogSet = false;
+const seaParts = new Float32Array(16); let camUnder = false, seaNow = null, camKick = null, fogWait = 0, fogBase = 0, fogAim = 0, peaksNow = 0, peaksAim = 0, fogSet = false;
 function camVectors() {
   if (film?.on) { const c = film.camera(film.aspect || pane.w / Math.max(1, pane.h)), [ex, ey, ez] = c.eye, [tx, ty, tz] = c.target, h = Math.hypot(ex - tx, ez - tz); cam.tx = tx; cam.tz = tz; cam.ty = ty; cam.dist = c.cull; cam.pitch = Math.atan2(ey - ty, h); cam.yaw = Math.atan2(ex - tx, ez - tz); cam.fov = c.fov; return { eye: [ex, ey, ez], target: [tx, ty, tz] }; }
   const adv = S.mode === 'adv', pitch = cam.pitch + (adv ? cam.rise || 0 : 0), dist = cam.dist * (adv ? cam.pull || 1 : 1), cp = Math.cos(pitch), sp = Math.sin(pitch), ty = cam.ty ?? 0.9, k = camKick || [0, 0, 0];
@@ -902,7 +900,7 @@ addEventListener('keydown', (e) => {
 // ------------------------------------------------------------------ simulation
 // where does this person go for what they have decided to do?
 function goalFor(v, done) {
-  const env = { frost: S.frost, scarce: S.res.rice < S.villagers.length * 0.6, crowd: 0.5, pupils: pupilsOf, night: S.nightF > 0.6, yearFrac: S.evolve ? S.yearT / YEAR_LEN : 0.2 };
+  const env = { frost: S.frost, scarce: S.res.rice < S.villagers.length * 0.6, crowd: 0.5, pupils: Year.pupilsOf, night: S.nightF > 0.6, yearFrac: S.evolve ? S.yearT / YEAR_LEN : 0.2 };
   const act = agents.now(v, env, 0.12), home = S.buildings.find(b => b.id === v.home), at = (b) => ({ x: b.fit.ent.x, z: b.fit.ent.z });
   const wander = (far) => { for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, r = far ? 16 + Math.random() * 18 : 4 + Math.random() * 8, x = v.x + Math.cos(a) * r, z = v.z + Math.sin(a) * r; if (walkable(Math.floor(x), Math.floor(z))) return { x, z }; } return null; };
   const cp = civic.placeFor(v); if (cp) return at(cp);                                          // locked up, or gone to stand by a grave
@@ -1008,111 +1006,31 @@ agents = createAgents({ S, brain, ageOf, chronicle, minds }); flushAgents();
 soc = createSociety({ S, brain, ageOf, residents, chronicle });      // prices, households and families, discoveries, eras
 const civic = createCivic({ S, soc, agents, brain, ageOf, residents, chronicle });      // feelings, ties, talk, property, laws, crime, the dead, the valleys next door
 civic.move = moveHome;
+const lineage = createLineage({ S, ageOf, residents, chronicle, minds, agents, soc, civic });      // minds, knacks, customs, songs and grudges handed down (docs/adr/0079)
+const tales = createTales({ S, ageOf, chronicle, lineage, soc, where: (k, f, o) => whereWas(k, f, o) });      // what happened, and how it is told (docs/adr/0080)
+lineage.on.event = (k, d) => { const w = d.way && WAY[d.way]; tales.record(k, { who: d.who || [], houses: d.houses || [], why: d.why, hero: k === 'found' || k === 'lost' ? d.who[0] : d.you ? 'the wayfarer' : undefined, way: w?.name, short: w?.short, again: d.again, y0: d.y0 }, { ids: d.ids, at: d.at }); };
+civic.event = (k, f) => tales.record(k, f);
+civic.greetOf = (a, b) => { const c = lineage.of(a).c.greet; return c == null ? null : `${CUSTOMS.greet[c]}, ${b.name}.`; };
+// old things come up between people: how somebody had it told to them, and that somebody else did not
+civic.lore = (a, b, out) => { const t = Object.keys(a.tales || {}).map(i => [tales.get(+i), a.tales[i]]).filter(q => q[0] && !q[1][1]), s = lineage.of(a).s.map(lineage.song).filter(Boolean); if (t.length && Math.random() < 0.65) { const [e, [k]] = t[Math.random() * t.length | 0], g = tales.gist(e, k).split(', and ')[0], q = b.tales?.[e.i]; if (g.length > 110) return false; out.push([a, `In ${e.t}, ${g}.`], [b, !q ? 'I never heard that.' : q[0] !== k ? 'That is not how we tell it.' : q[1] ? 'I was there. You were not.' : 'So my mother said.']); return true; } if (s.length) { const g = s[Math.random() * s.length | 0]; out.push([a, `Do you know \u201c${g.title}\u201d?`], [b, lineage.of(b).s.includes(g.i) ? 'Everybody knows that one.' : 'Sing it, then.']); return true; } return false; };
+// where a thing happened, for the stone that may one day stand there: at somebody's door, on the green, at the bridge
+function whereWas(k, f, o) { const v = (o.ids || []).map(id => S.villagers.find(q => q.id === id)).find(Boolean), b = v && S.buildings.find(q => q.id === v.home), of = (kind) => S.buildings.find(q => q.kind === kind && q.done), hs = S.buildings.filter(q => q.kind === 'house' && q.done); if (k === 'war' || k === 'rescue') { const br = of('bridge') || of('tower'); if (br) return { x: br.x, z: br.z }; return { x: road.x, z: road.z - 8 }; } if (k === 'frost' || k === 'famine') { const st = of('grave') || of('store'); if (st) return { x: st.x, z: st.z }; } if (b) return { x: b.fit.ent.x, z: b.fit.ent.z }; if (quest?.H && f.hero === 'the wayfarer') return { x: quest.H.x, z: quest.H.z }; if (hs.length) { const h = hs[Math.random() * hs.length | 0]; return { x: h.fit.ent.x, z: h.fit.ent.z }; } return { x: road.x, z: road.z }; }
 soc.onLearn = (d) => { refreshTools(); if (d?.id === 'lamps') layRoads(); }; soc.onTrade = (v) => { v.mesh = figureFor(v); brain.setPerson(v.id, { role: v.role }); };
-const pupilsOf = (v, list) => { const kids = S.villagers.filter(c => c.home === v.home && c !== v && ageOf(c) < 16); return list ? kids : kids.length > 0; };
-const eraFor = (pop) => soc.eraFor(pop);
-function newYear() {
-  S.year++;
-  const houses = S.buildings.filter(b => b.kind === 'house' && b.done), stores = S.buildings.filter(b => b.kind === 'store' && b.done).length;
-  // --- climate varies from year to year: that is what selection acts through
-  const frost = S.frost = Math.random() < 0.08 ? 0.92 : Math.random() * 0.55;
-  const mods = soc.mods(), deaths = { famine: false, cold: 0 };
-  const harvest = S.harvest = (Math.random() < mods.badHarvest ? 0.45 : 0.75 + Math.random() * 0.5) * weather.harvest();      // (nothing but sun, or nothing but storm, costs a tenth of it)
-  // --- food: foragers bring it in; big, strong, fertile bodies cost more to feed (a trade-off)
-  // --- every agent lives the year under its own harness: what they chose to do is what the village gets
-  const cap0 = houses.reduce((a, b) => a + houseCap(b), 0) || 1;
-  const made = agents.yearly({ frost, scarce: S.res.rice < S.villagers.length * 0.6, crowd: clamp(S.villagers.length / cap0, 0, 1), pupils: pupilsOf, skill: soc.skillOf, teach: mods.teach });
-  S.res.wood = Math.min(999, Math.round(S.res.wood + made.wood * 1.6 * mods.work)); S.res.stone = Math.min(999, Math.round(S.res.stone + made.stone * 1.6 * mods.work));
-  let food = made.food * (harvest + Math.max(0, 0.8 - harvest) * mods.soften) * 1.05 * mods.food, need = 0;        // fields and tools add to it; irrigation softens a bad year
-  for (const v of S.villagers) { const g = v.genome, a = ageOf(v); need += (a < 14 ? 0.55 : 1) * (0.7 + 0.6 * (g[0] + g[1] + g[2]) / 3); }
-  need *= mods.need;                                       // milled rice goes further
-  const storeCap = (90 + 110 * stores) * mods.store;
-  S.res.rice += soc.market({ made, food, need, storeCap });   // goods made, prices set, and the caravan (it can bring rice in a lean year)
-  const had = S.res.rice, shortage = Math.max(0, need - food - had);
-  S.res.rice = Math.round(clamp(had + food - need, 0, storeCap));   // stores are the buffer against a bad year
-  if (shortage > 0) {                                      // famine takes those least able to endure it
-    deaths.famine = true;
-    const n = Math.min(Math.ceil(shortage / 1.1), Math.ceil(S.villagers.length * 0.3));
-    const order = [...S.villagers].sort((a, b) => (a.genome[3] * 0.6 + a.genome[4] * 0.4 + Math.random() * 0.25) - (b.genome[3] * 0.6 + b.genome[4] * 0.4 + Math.random() * 0.25));
-    for (const v of order.slice(0, n)) removeVillager(v, `${v.name} starved in the lean year`);
-    if (n > 2) chronicle(`Famine: the harvest failed and ${n} died`, S.speed <= 4);
-  }
-  // --- old age (vigor) and winter (hardiness)
-  for (const v of [...S.villagers]) {
-    const a = ageOf(v), g = v.genome;
-    const pAge = ((a > 46 ? 0.012 * Math.exp((a - 46) / 9.5) * (1.9 - 1.8 * g[0]) : 0) * (1.6 - v.well) + (v.card?.regressed ? 0.05 : 0)) * mods.age, pCold = (a < 4 || a > 58 ? 0.16 : 0.03) * frost * (1.6 - 1.6 * g[3]) * mods.cold;
-    const r = Math.random(); if (r < pAge) removeVillager(v, `${v.name} died aged ${a}`); else if (r < pAge + pCold) { deaths.cold++; removeVillager(v, `${v.name} was lost to the winter, aged ${a}`); }
-  }
-  if (frost > 0.9) chronicle('A great frost gripped the valley', S.speed <= 4);
-  // --- mate choice: RuVector finds the genetically nearest unpaired adults; close kin are refused
-  const byId = new Map(S.villagers.map(v => [v.id, v])), parentsOf = new Map();
-  for (const [par, ch] of S.parents) { if (!parentsOf.has(ch)) parentsOf.set(ch, []); parentsOf.get(ch).push(par); }
-  const kin = (a, b) => { const pa = parentsOf.get(a.id) || [], pb = parentsOf.get(b.id) || []; return pa.includes(b.id) || pb.includes(a.id) || pa.some(x => pb.includes(x)); };
-  const singles = S.villagers.filter(v => !v.partner && !(v.mood?.grief > 0.3) && !(v.widowed > S.year - 3) && !civic.jailed(v) && ageOf(v) >= 18 && ageOf(v) <= 45);
-  if (singles.length > 1) {
-    brain.indexGenes(singles.map(v => ({ id: v.id, vec: v.genome })));
-    for (const v of singles) {
-      if (v.partner || Math.random() > 0.3 + 0.65 * v.genome[5]) continue;
-      for (const c of brain.nearestGenes(v.genome, 6)) {
-        const o = byId.get(c.id); if (!o || o === v || o.partner || kin(v, o) || Math.abs(ageOf(v) - ageOf(o)) > 16) continue;
-        v.partner = o.id; o.partner = v.id;
-        const hv = houses.find(b => b.id === v.home), ho = houses.find(b => b.id === o.home);     // they share whichever home has room
-        if (hv && ho && hv !== ho) { const [mover, to] = residents(ho).length < houseCap(ho) ? [v, ho] : residents(hv).length < houseCap(hv) ? [o, hv] : [null, null]; if (mover) moveHome(mover, to); }
-        const gift = soc.wed(v, o, v.home === o.home ? houses.find(b => b.id === v.home) : null);
-        chronicle(`${v.name} and ${o.name} married${gift > 30 ? `, with ${gift} mon from their families` : ''}`); break;
-      }
-    }
-  }
-  // --- grown children leave a crowded house when there is room elsewhere
-  for (const v of S.villagers) {
-    const a = ageOf(v), home = houses.find(b => b.id === v.home); if (!home || a < 19 || a > 32 || residents(home).length < 4) continue;
-    const to = houses.find(b => b !== home && residents(b).length <= 1 && residents(b).length < houseCap(b)); if (!to) continue;
-    const mate = v.partner && byId.get(v.partner);
-    soc.moved(v, home, to);                                  // they take their share of the savings
-    for (const m of [v, mate]) if (m && S.villagers.includes(m)) moveHome(m, to);
-    chronicle(`${v.name} set up home at house ${to.num}`);
-  }
-  // --- births: fertility is heritable; the child's genome is a recombination of both parents, plus mutation
-  for (const v of S.villagers.slice()) {
-    const o = v.partner && byId.get(v.partner); if (!o || v.id > o.id || !S.villagers.includes(o) || v.home !== o.home) continue;
-    const b = houses.find(h => h.id === v.home); if (!b || residents(b).length >= houseCap(b)) continue;
-    if (ageOf(v) > 44 || ageOf(o) > 44) continue;
-    const cap = soc.capacity(), room = clamp((cap - S.villagers.length) / (0.2 * cap), 0, 1);      // families grow more slowly as the valley fills
-    if (Math.random() < (0.05 + 0.8 * (v.genome[1] + o.genome[1]) / 2) * (S.res.rice > 0 ? 1 : 0.35) * (0.35 + 0.9 * (v.well + o.well) / 2) * room) {
-      const kids = [];                                       // now and then, twins; now and then a child is named for a grandparent
-      for (let k = 0; k < (Math.random() < 0.04 ? 2 : 1) && residents(b).length < houseCap(b); k++) {
-        const c = addVillager(b, true, null, { born: S.year, genome: childGenome(v.genome, o.genome), gen: Math.max(v.gen, o.gen) + 1, clan: v.clan, pa: v, pb: o, name: k ? null : soc.nameFor(v, o), avoid: S.parents.filter(t => t[0] === v.id || t[0] === o.id).map(t => S.villagers.find(c => c.id === t[1])?.name).filter(Boolean) });
-        c.trade = undefined; c.role = 'child'; c.mesh = figureFor(c); S.parents.push([v.id, c.id], [o.id, c.id]); soc.born(c, v, o); kids.push(c.name);
-      }
-      if (kids.length) chronicle(`${v.name} and ${o.name} had ${kids.length > 1 ? 'twins, ' + kids.join(' and ') : 'a child, ' + kids[0]}`);
-    }
-  }
-  // --- gene flow: newcomers arrive by the road when there are empty beds
-  const cap = houses.reduce((a, b) => a + houseCap(b), 0);
-  if (houses.length && cap - S.villagers.length >= 2 && Math.random() < (S.villagers.length < 6 ? 0.9 : 0.05)) {
-    const to = [...houses].sort((a, b) => residents(a).length - residents(b).length)[0];
-    if (residents(to).length <= houseCap(to) - 2) { const v = addVillager(to, false), w = addVillager(to, false); v.partner = w.id; w.partner = v.id; chronicle(`${v.name} and ${w.name} arrived by the road`); }
-  }
-  for (const v of S.villagers) { const r = roleFor(v); if (r !== v.role) { v.role = r; v.mesh = figureFor(v); brain.setPerson(v.id, { role: r }); } }
-  // --- cultural evolution: remember how each house site turned out, and let the council's ideal site drift toward what worked
-  for (const b of houses) if (S.year - (b.built || 800) === 4) {
+const Year = createYear({ S, brain, agents, soc, civic, weather, lineage, tales, ageOf, residents, houseCap, roleFor, addVillager, removeVillager, moveHome, chronicle, figure: (v) => { v.mesh = figureFor(v); },
+  // cultural evolution: remember how each house site turned out, and let the council's ideal site drift toward what worked
+  sites: (houses) => { for (const b of houses) if (S.year - (b.built || 800) === 4) {
     const vec = siteVec(b.x, b.z), reward = clamp(residents(b).length / houseCap(b), 0, 1) * 0.7 + (b.route?.ok ? 0.3 * Math.exp(-b.route.len / 60) : 0);
     brain.remember(b.id, vec, reward);
     const W = [1, 1, 1, 0.5, 1, 0.6, 0.6, 2]; for (let i = 0; i < 7; i++) IDEAL.house[i] = clamp(IDEAL.house[i] + 0.25 * (reward - 0.5) * (vec[i] / W[i] - IDEAL.house[i]), 0, 1);
-  }
-  // --- the record: population, mean genome, generations, surviving founder lineages
-  const n = S.villagers.length || 1, mean = Array.from({ length: DIM }, (_, i) => +(S.villagers.reduce((a, v) => a + v.genome[i], 0) / n).toFixed(3));
-  S.hist.push({ y: S.year, pop: S.villagers.length, g: mean, well: +(agents.meanWell || 0).toFixed(3), acc: +(agents.meanAcc || 0).toFixed(3), promo: agents.yearTrials ? +(agents.yearWins / agents.yearTrials).toFixed(2) : null, gen: S.villagers.reduce((a, v) => Math.max(a, v.gen), 0), clans: new Set(S.villagers.map(v => v.clan)).size });
-  if (S.hist.length > 360) S.hist = S.hist.filter((_, i) => i % 2 === 0 || i > S.hist.length - 40);
-  if (S.year % 25 === 0) { brain.pruneDead(S.year - 45); const alive = new Set(S.villagers.map(v => v.id)); S.parents = S.parents.filter(t => alive.has(t[1])); }
-  soc.close({ rows: made.rows, deaths });                  // the year's accounts, and what the village learned
-  { const foe = civic.Z.war?.n; for (const v of civic.year()) if (S.villagers.includes(v)) removeVillager(v, `${v.name} fell fighting ${foe || 'raiders'}, aged ${ageOf(v)}`); if (civic.Z.war) quest?.street.raid(civic.Z.near.find(n => n.name === civic.Z.war.n)); }
-  const era = eraFor(S.villagers.length);
-  if (era > S.era) { S.era = era; chronicle(`The settlement is now a ${ERAS[era].toLowerCase()}`, true); if (S.speed >= 16) S.dirtyRoads = true; else layRoads(); }
-  if (S.speed >= 16) { council(); for (const b of S.buildings) if (!b.done) completeBuilding(b, true); }
-  if (S.speed < 16 || S.year % 4 === 0) syncResidents();
-  renderRes(); renderInspector(false); renderEvo(); if (!ledger.hidden) renderLedger();
-}
+  } },
+  after: (up) => {
+    if (civic.Z.war) quest?.street.raid(civic.Z.near.find(n => n.name === civic.Z.war.n));
+    if (up) { if (S.speed >= 16) S.dirtyRoads = true; else layRoads(); }
+    if (S.speed >= 16) { council(); for (const b of S.buildings) if (!b.done) completeBuilding(b, true); }
+    if (S.speed < 16 || S.year % 4 === 0) syncResidents();
+    quest?.heirs?.year();                                   // the wayfarer's own house (js/courting.js)
+    renderRes(); renderInspector(false); renderEvo(); if (!ledger.hidden) renderLedger();
+  } }), newYear = Year.step;
 // learned bonus for a site: similarity-weighted reward of the most similar remembered sites
 function learned(vec) {
   const r = brain.recall(vec, 4); if (!r.length) return 0.5;
@@ -1180,7 +1098,7 @@ function restore(given) {
   S.parents = brain.triples('parent_of');
   const byP = new Map(S.villagers.map(v => [v.id, v])); for (const [a, b2] of brain.triples('partner_of')) if (byP.has(a) && byP.has(b2)) { byP.get(a).partner = b2; byP.get(b2).partner = a; }
   S.hist = brain.extra?.hist || []; if (brain.extra?.ideal) IDEAL.house = brain.extra.ideal;
-  if (brain.extra) { agents.leader = brain.extra.leader || null; agents.trials = brain.extra.trials || 0; agents.wins = brain.extra.wins || 0; minds.load(brain.extra.minds); soc.load(brain.extra.soc); civic.load(brain.extra.civ); weather.load(brain.extra.wx); }
+  if (brain.extra) { agents.leader = brain.extra.leader || null; agents.trials = brain.extra.trials || 0; agents.wins = brain.extra.wins || 0; minds.load(brain.extra.minds); soc.load(brain.extra.soc); civic.load(brain.extra.civ); lineage.load(brain.extra.lin); tales.load(brain.extra.tal); weather.load(brain.extra.wx); }
   if (!brain.extra?.evo) S.evolve = true;                   // a village from before years passed by themselves: they do now
   for (const b of S.buildings) if (b.done) proveRoute(b);
   return true;
@@ -1206,6 +1124,7 @@ function seed() {                                          // first house: the n
   if (homes[1]) { const o = grown(homes[1], 58), s = kid(o, o, 24), w = grown(homes[1], 23, s.clan); s.role = roleFor(s); s.mesh = figureFor(s); wed(s, w); civic.warm(o, w, -0.35); }                     // an old one, a son, and a daughter-in-law who do not quite get on
   if (homes[2]) { const p = grown(homes[2], 34), q = grown(homes[2], 33, p.clan); wed(p, q); kid(p, q, 9); kid(p, q, 13); p.friend = f1.id; civic.warm(p, f1, 0.4); }
   if (homes[3]) { const p = grown(homes[3], 21), q = grown(homes[3], 19, p.clan); civic.warm(p, q, 0.5); if (homes[2]) { const L = S.villagers.find(v => v.home === homes[2].id); civic.Z.own[homes[3].id] = L.id; civic.warm(p, L, -0.3); } }                                               // two of one family, renting from the house next door
+  tales.record('founding', { who: [f1.name, f2.name] }, { at: { x: b.fit.ent.x, z: b.fit.ent.z } });
   for (const h of homes) proveRoute(h); syncResidents(); cam.tx = b.x - 2; cam.tz = b.z - 1;
 }
 await loading.stage(0.8, 'Calling the village home…', 0.89, 600);
@@ -1228,7 +1147,7 @@ const disc = (x, z, r, fn) => { for (let j = Math.floor(z - r); j <= Math.floor(
 await loading.stage(0.9, 'Lighting the lanterns…', 0.935, 400);
 quest = createQuest({
   loading,
-  R, S, cam, canvas, walkable, groundY, inbounds: inb, nearestWalkable, findPath, road, roadDist, project, toast, fitSite, suggest, startBuilding, chronicle, renderRes, ageOf, persist, setMode, agents, soc, minds, brain, weather, showMinds: () => showcase.refresh(),
+  R, S, cam, canvas, walkable, groundY, inbounds: inb, nearestWalkable, findPath, road, roadDist, project, toast, fitSite, suggest, startBuilding, chronicle, renderRes, ageOf, persist, setMode, agents, soc, minds, brain, weather, lineage, tales, addVillager, moveHome, houseCap, figure: (v) => { v.mesh = figureFor(v); }, showMinds: () => showcase.refresh(),
   beyond, roam: () => roam, reterrain, blockers: scen.blockers, rocks: [...scen.blockers.filter(b => b.rr), ...STONES.filter(s => s.top > 0.30).map(s => ({ x: s.x, z: s.z, rr: s.w, low: true }))],      // boulders, and the stones in and along the water that are more than a step high
   solid: (i, j) => !inb(i, j) || !!tree[ci(i, j)] || !!occ[ci(i, j)],
   free: (i, j) => inb(i, j) && !!base[ci(i, j)] && !occ[ci(i, j)] && !tree[ci(i, j)] && !bridgeId[ci(i, j)] && !reserved[ci(i, j)],
@@ -1267,7 +1186,7 @@ quest.load(restored ? brain.extra?.adv : null, restored);
 if (quest.sites.placedNow) S.dirtyRoads = true;             // old places have just taken ground: the village's paths are laid again round them
 if (!restored) weather.settle();
 quest.lands.arrive(quest.fresh);                           // coming in over the pass from another valley, if so
-const showcase = createShowcase({ root: $('#mbody'), S, brain, minds, agents, ageOf, voices: () => quest.talk.state(), folk: () => quest.folk.stats(), music: () => quest.music.stats(), matsynth: () => R.matsynth, persist });      // the Minds panel
+const showcase = createShowcase({ root: $('#mbody'), S, brain, minds, agents, ageOf, voices: () => quest.talk.state(), folk: () => quest.folk.stats(), music: () => quest.music.stats(), matsynth: () => R.matsynth, persist, lineage, tales, own: () => quest.voice });      // the Minds panel
 setMode('adv'); refreshGround();
 
 // ------------------------------------------------------------------ frame
@@ -1399,13 +1318,14 @@ function step(now) {
   if ((fogWait -= dt) <= 0) {
     fogWait = 0.4; let lo = 1e9; for (let k = 0; k < 16; k++) { const a = k * 2.4, far = 4 + k * 3.4; lo = Math.min(lo, heightAt(cam.tx + Math.cos(a) * far, cam.tz + Math.sin(a) * far, false)); }
     fogAim = Math.max(WATER_Y, lo); const when = 0.34 + 0.66 * Math.exp(-(((S.hv - 6.6) / 2.2) ** 2)) + 0.20 * Math.exp(-(((S.hv - 19) / 2.0) ** 2)) + 0.28 * (moon ? 1 : 0) + 0.7 * wx.fog + 0.3 * wx.wet;
+    { let most = 0, by = 0; if (!quest?.room) for (let k = 0; k < 13; k++) { const a = k * 1.05, far = k === 0 ? 0 : k < 7 ? 45 : 150, c = beyond.parts(cam.tx + Math.cos(a) * far, cam.tz + Math.sin(a) * far, seaParts)[1]; most = Math.max(most, c); if (far < 50) by = Math.max(by, c); } const a = 0.9 + 0.5 * Math.sin(S.day * 1.7); seaNow = most > 0.12 ? { near: by > 0.12, force: clamp(1.2 + wx.wind * 2.1, 1, 6.5), dir: [Math.cos(a), Math.sin(a)] } : null; if (seaNow && window.__sea) seaNow.force = window.__sea; }      // is there a sea within sight, and how hard does it blow (js/waveworks.js)
     peaksAim = quest?.room ? 0 : clamp(beyond.weight(cam.tx, cam.tz) * beyond.mount(cam.tx, cam.tz) * 1.5, 0, 1) * clamp(when, 0, 1);
   }
   { const k = fogSet ? Math.min(1, dt * 0.7) : 1; fogSet = true; fogBase += (fogAim - fogBase) * k; peaksNow += (peaksAim - peaksNow) * k; }
   const high = norm([Math.cos(az) * 0.8, skySine(el), 0.45]), after = sstep(0.04, -0.20, el);      // the sun as the sky sees it; how far on the afterglow is
   const d = glow, c3 = (n3, dy, dk) => mixv(n3, mixv(dy, dk, warm), amb);
   const G = {
-    viewProj: VP, lightVP, sunDir: [...sun, 1 - amb], sunCol: [...(moon ? [0.30, 0.38, 0.58].map(v => v * nightL) : mixv(mixv([1.10, 0.98, 0.81], [1.2, 0.60, 0.34], warm), [1.30, 0.50, 0.24], 0.75 * (1 - sstep(0.0, 0.20, el))).map(v => v * dayL)), snow],
+    sea: seaNow, viewProj: VP, lightVP, sunDir: [...sun, 1 - amb], sunCol: [...(moon ? [0.30, 0.38, 0.58].map(v => v * nightL) : mixv(mixv([1.10, 0.98, 0.81], [1.2, 0.60, 0.34], warm), [1.30, 0.50, 0.24], 0.75 * (1 - sstep(0.0, 0.20, el))).map(v => v * dayL)), snow],
     sky: [...c3([0.115, 0.15, 0.27], [0.52, 0.58, 0.62], mixv([0.90, 0.74, 0.86], [0.44, 0.48, 0.82], after)), autumn], ground: [...mixv(c3([0.05, 0.06, 0.10], [0.36, 0.37, 0.28], [0.62, 0.48, 0.47]), c3([0.10, 0.12, 0.18], [0.54, 0.60, 0.68], [0.70, 0.60, 0.68]), snow * 0.85), bloom],      // (snow throws back far more than turf does, and it throws it back white)
     fires: fallsMist && (qv.ice || 0) < 0.5 ? [...(quest?.fires.filter(f => !f.gone) || []), fallsMist] : quest?.fires.filter(f => !f.gone), camPos: [...eye, qv.ice], lamp: qv.lamp, lampCol: qv.lampCol, hero: qv.hero, fog: [...c3([0.04, 0.06, 0.12], [0.78, 0.86, 0.84], mixv([1.00, 0.74, 0.50], [0.34, 0.34, 0.54], after)), 0.0042], time: S.time, dt, hidden: cam.pitch < 0.75 ? behindHill : null, grassThick: grassQ, look0: target, night: S.nightF, dusk: d, fov: cam.fov, dist: cam.dist, quality: quality.level, scale: quality.scale, sunTrue: high, glow: [...onClouds(high[1]), el > -0.42 ? eyeOpen(high[1]) * sstep(-0.42, -0.24, el) : 0], cover: clamp(0.42 + 0.22 * Math.sin(S.time * 0.004 + S.day * 2.1) + 0.12 * autumn + 0.25 * snow, 0, 1),
     mist: clamp(0.16 + 0.95 * Math.exp(-(((S.hv - 6.4) / 1.7) ** 2)) + 0.16 * Math.exp(-(((S.hv - 20) / 1.8) ** 2)) + 0.18 * autumn + 0.10 * snow, 0, 1) * (reduceMotion.matches ? 0.6 : 1),

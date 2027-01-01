@@ -102,14 +102,14 @@ export function createTalk(Q) {
   }
   function villager(v, paid, fallback, onEnd) {
     const d = X.agents.describe(v), nm = (id) => (S.villagers.find(o => o.id === id) || {}).name, age = X.ageOf(v), adult = age >= 14, f = Q.story.favour();
-    const ties = [v.partner && nm(v.partner) && 'partner ' + nm(v.partner), v.friend && nm(v.friend) && 'friend ' + nm(v.friend), v.mentor && nm(v.mentor) && 'mentor ' + nm(v.mentor)].filter(Boolean).join(', ') || 'none close yet';
+    const ties = [v.partner === 'you' && 'married to the wayfarer', v.partner && nm(v.partner) && 'partner ' + nm(v.partner), v.friend && nm(v.friend) && 'friend ' + nm(v.friend), v.mentor && nm(v.mentor) && 'mentor ' + nm(v.mentor)].filter(Boolean).join(', ') || 'none close yet';
     const what = age < 14 ? `a child of ${age}` : `aged ${age}, ${v.role === 'elder' ? 'an elder' : 'a ' + v.role}`;
     const who = `About ${v.name}: ${what}${v.clan && v.clan !== v.name ? ', of ' + v.clan + '\'s line' : ''}${X.agents.leaderOf() === v ? ', who leads the village council' : ''}. Ties: ${ties}. At this moment: ${DOING[v.now] || 'out walking'}, because ${WHY[v.why] || 'it is that sort of day'}. Hunger ${level(v.needs.hunger)}, tiredness ${level(v.needs.rest)}, loneliness ${level(v.needs.social)}, restlessness ${level(v.needs.purpose)}; spirits ${level(d.well)}. Thinks of themself as best at ${d.best.toLowerCase()} and weakest at ${d.worst.toLowerCase()}.${v.trial ? ` This year ${v.name} is trying a change of habit: ${v.trial.what}.` : ''}`;
     const fav = paid ? `${v.name} had asked the wayfarer to ${paid.text}, and the wayfarer has just done it. ${v.name} is glad and grateful, and has just handed over the promised ${paid.pay} mon.`
       : f && f.by === v.id ? `${v.name} earlier asked the wayfarer to ${f.text}: ${f.got} of ${f.n} done so far.`
       : f ? `The wayfarer is already doing a favour for ${f.who}.`
       : adult ? `If the wayfarer offers help, ${v.name} may ask one small favour with the ask_favour tool, choosing what fits ${v.name}'s own worries.` : '';
-    converse(v.name, v.id, [`You are writing the spoken lines of ${v.name}, a villager.`, rules(v.name), WORLD, `Now: ${season()}. It is ${hour()}.`, who, X.soc?.brief(v), X.civic?.brief(v) + Q.street.brief(v), Q.missions?.brief(), loreSays(v, age), village(), wayfarer(), where(), Q.sites?.lore(), Q.foes?.brief(false), fav, past(v.id, v.name)].filter(Boolean).join('\n'),
+    converse(v.name, v.id, [`You are writing the spoken lines of ${v.name}, a villager.`, rules(v.name), WORLD, `Now: ${season()}. It is ${hour()}.`, who, X.soc?.brief(v), X.civic?.brief(v) + Q.street.brief(v), Q.legends?.brief(v), Q.missions?.brief(), loreSays(v, age), village(), wayfarer(), where(), Q.sites?.lore(), Q.foes?.brief(false), fav, past(v.id, v.name)].filter(Boolean).join('\n'),
       paid ? `The wayfarer comes back to ${v.name} with the favour done.` : `The wayfarer walks up and greets ${v.name}.`,
       paid ? ['It was no trouble.', 'How are you faring?'] : ['How are you faring?', 'What have you seen out there?', ...(!f && adult ? ['Can I help with anything?'] : [])],
       tools(v, !f && !paid && adult), fallback, onEnd);

@@ -40,7 +40,7 @@ export function createAgents({ S, brain, ageOf, chronicle, minds }) {
     v.wins = restored?.wins || 0; v.trialsN = restored?.trials || 0; v.dgen = restored?.dgen || 0; v.friend = null; v.mentor = null; v.now = 1; v.why = 'is settling in'; v.acts = ACTS.map(() => 0);
     const saved = restored && brain.getVec('h' + v.id);
     if (saved) v.policy = fromUnit(saved);
-    else if (pa && pb) {                                    // inherited learning: a recombination of both parents' promoted harnesses
+    else if (pa && pb && A.inherit !== false) {                                    // inherited learning: a recombination of both parents' promoted harnesses
       v.policy = crossoverGenome(pa.policy, pb.policy, SPEC, hashId(v.id), Math.max(pa.dgen, pb.dgen) + 1, 0).genome;
       v.dgen = Math.max(pa.dgen, pb.dgen);
       const share = 0.25 + 0.5 * clamp((pa.acts[5] + pb.acts[5]) / 3, 0, 1);       // parents who teach pass on more of what they know
@@ -54,6 +54,7 @@ export function createAgents({ S, brain, ageOf, chronicle, minds }) {
   // ---- the frozen decision rule: needs x harness x self-belief x recalled experience
   const competence = (v) => { const g = v.genome; return [g[4], g[0], g[5], g[2], 0.5, g[5]]; };
   function choose(v, policy, needs, env, tick, look, off = 0) {
+    const mw = A.mind ? A.mind.weight(v) : 0, mine = mw > 0.02 ? A.mind.ask(v, needs, SEASON_COLD[tick] * (0.5 + (env.frost || 0)), env.scarce, tick, ageOf(v)) : null;      // what this person's own network has learned (js/lineage.js)
     const a = ageOf(v), cold = SEASON_COLD[tick] * (0.5 + (env.frost || 0)), caution = policy.caution;
     if (look === undefined) look = minds && minds.ready ? minds.lore.outlook(needs, cold, env.scarce, tick, a) : null;
     const lw = look ? minds.lore.weight : 0;
@@ -68,7 +69,7 @@ export function createAgents({ S, brain, ageOf, chronicle, minds }) {
     if (v.bias) for (let i = 0; i < 6; i++) if (urg[i] > 0) urg[i] += v.bias[i];      // what they feel bends what they want (js/civic.js)
     let best = 0, bu = -1;
     for (let i = 0; i < 6; i++) {
-      const u = policy[KEYS[i]] * Math.max(0, urg[i]) * (0.55 + 0.9 * v.belief[i]) + v.mem[i] * 0.25 + (lw && urg[i] > 0 ? (look[off + i] - 0.5) * lw : 0) + Math.random() * 0.05;
+      const u = policy[KEYS[i]] * Math.max(0, urg[i]) * (0.55 + 0.9 * v.belief[i]) + v.mem[i] * 0.25 + (lw && urg[i] > 0 ? (look[off + i] - 0.5) * lw : 0) + (mine && urg[i] > 0 ? (mine[i] - 0.5) * mw : 0) + Math.random() * 0.05;
       if (u > bu) { bu = u; best = i; }
     }
     return { act: best, urg: urg[best] };
@@ -103,12 +104,12 @@ export function createAgents({ S, brain, ageOf, chronicle, minds }) {
         v.belief[act] += 0.3 * (outcome - v.belief[act]);     // the self-model is revised by what actually happened
         const surprise = Math.abs(pred - outcome); y.err += surprise;
         if (!y.ep || surprise > y.ep.surprise) y.ep = { surprise, vec: new Float32Array(sit), act, reward: outcome };
-        if (L) L.note(X, k * 8, act, outcome);
+        if (L) L.note(X, k * 8, act, outcome); if (A.mind) A.mind.note(v, { hunger: sit[0], rest: sit[1], social: sit[2], purpose: sit[3] }, SEASON_COLD[t] * (0.5 + env.frost), env.scarce, t, ageOf(v), act, outcome);
         y.acts[act]++; y.well += after; y.food += out.food; y.work += out.work; y.found += out.found;
         if (n.hunger > 0.92) y.starve++; if (after - before < 0.02) y.noop++;
       }
     }
-    if (L) L.learn();
+    if (L) L.learn(); if (A.mind) for (const v of pop) A.mind.learn(v);
     return pop.map((v, k) => {
       const y = Y[k], well = y.well / TICKS, contrib = clamp((y.food * 0.5 + y.work * 0.4) / 3, 0, 1), primary = 0.65 * well + 0.35 * contrib + 0.04 * y.found; v.needs = y.n;
       return { card: { variantId: v.trial?.variant.id || v.variant.id, primary, regressed: y.starve >= 3, noopRate: y.noop / TICKS, costPerWin: 1 / Math.max(primary, 0.05) }, well, contrib, food: y.food, work: y.work, found: y.found, acts: y.acts, acc: 1 - y.err / TICKS, ep: y.ep };
@@ -129,10 +130,10 @@ export function createAgents({ S, brain, ageOf, chronicle, minds }) {
     for (let k = 0; k < pop.length; k++) {
       const v = pop[k], r = lived[k];
       v.card = r.card; v.well += 0.5 * (r.well - v.well); v.contrib = r.contrib; v.acc += 0.4 * (r.acc - v.acc); v.acts = r.acts; v.score = r.card.primary;
-      const kid = ageOf(v) < 14;
-      totals.food += r.food * (kid ? 0.3 : v.role === 'farmer' ? 1.25 : 1); totals.found += r.found;
+      const kid = ageOf(v) < 14, able = env.food ? env.food(v) : 1;      // (what they know how to do makes the same day's work go further)
+      totals.food += r.food * able * (kid ? 0.3 : v.role === 'farmer' ? 1.25 : 1); totals.found += r.found;
       // work turns into goods by craft, and a practised hand makes more (skill 0..1; 0.5 is the plain rate). See js/society.js.
-      const made = kid ? 0 : r.work * (0.75 + 0.5 * (env.skill ? env.skill(v) : 0.5)), t = v.trade;
+      const made = kid ? 0 : r.work * (0.75 + 0.5 * (env.skill ? env.skill(v) : 0.5)) * (env.work ? env.work(v) : 1), t = v.trade;
       if (!kid) { if (t === 'mason') totals.stone += made; else if (t === 'weaver') totals.cloth += made; else if (t === 'smith') totals.tools += made; else if (t === 'merchant') { /* trade, not goods */ } else totals.wood += made * (t === 'farmer' ? 0.3 : 1); }      // (a farmer's working days go mostly to the fields)
       totals.rows.push({ v, food: r.food * (kid ? 0.3 : 1), work: made });
       if (r.ep) brain.remembers(v.id, v.memI++ % 8, r.ep.vec, r.ep.act, r.ep.reward);       // the year's most surprising moment is kept

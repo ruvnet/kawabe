@@ -13,7 +13,7 @@ const ramp = (t) => { const u = Math.max(0, Math.min(0.9999, t)) * (RAMP.length 
 const num = (n) => Math.round(n).toLocaleString('en-US');
 const PART = ['early spring', 'late spring', 'early summer', 'late summer', 'autumn', 'winter'];
 
-export function createShowcase({ root, S, brain, minds, agents, ageOf, voices, folk, music, persist, matsynth }) {
+export function createShowcase({ root, S, brain, minds, agents, ageOf, voices, folk, music, persist, matsynth, lineage, tales, own }) {
   const ups = [];                                                       // each part of the panel knows how to refresh itself
   const section = (title, tag, blurb) => { const tg = h('small', { text: tag }), el = h('section', { class: 'mz' }, h('h3', {}, h('span', { text: title }), tg), h('p', { text: blurb })); root.append(el); return { el, tag: tg }; };
   const facts = (el, names) => { const dl = h('dl', { class: 'mz-dl' }), dd = {}; for (const n of names) { dd[n] = h('dd', { text: '\u2013' }); dl.append(h('dt', { text: n }), dd[n]); } el.append(dl); return (vals) => { for (const n in vals) if (dd[n] && dd[n].textContent !== vals[n]) dd[n].textContent = vals[n]; }; };
@@ -170,6 +170,14 @@ export function createShowcase({ root, S, brain, minds, agents, ageOf, voices, f
   const dwFacts = facts(dw.el, ['Trials run', 'Kept', 'Longest line of changes', 'Exemplars']);
   ups.push(() => { const pop = S.villagers, kept = agents.trials ? ` (${Math.round(agents.wins / agents.trials * 100)}%)` : '', ex = agents.exemplars.map(id => pop.find(v => v.id === id)?.name).filter(Boolean);
     dwFacts({ 'Trials run': num(agents.trials), Kept: num(agents.wins) + kept, 'Longest line of changes': num(pop.reduce((a, v) => Math.max(a, v.dgen || 0), 0)), Exemplars: ex.length ? ex.slice(0, 4).join(', ') : 'none yet' }); });
+
+  // ---- what is handed down, and what is told (js/lineage.js, js/tales.js)
+  const hd = section('Handed down', 'minds, knacks, tales', 'What a life teaches goes on to the children: a small ruv-FANN network each, mixed from both parents\u2019 as they were that day; knacks shown from hand to hand; songs, customs and grudges; and tales, which change a little in the telling.');
+  const hdFacts = facts(hd.el, ['Born knowing something', 'Knacks alive', 'Each grown person knows', 'Lost', 'Houses at feud', 'Songs', 'Tales told', 'Told two ways', 'Legends']);
+  ups.push(() => { const a = lineage?.stats(), b = tales?.stats(); if (!a || !b) return; const pop = S.villagers, born = pop.filter(v => v.gen > 0 && (v.nseen || 0) > 0).length; hdFacts({ 'Born knowing something': `${born} of ${pop.length}`, 'Knacks alive': `${a.ways} of 26`, 'Each grown person knows': a.per.toFixed(1), Lost: num(a.lost), 'Houses at feud': num(a.feuds), Songs: num(a.songs), 'Tales told': num(b.told), 'Told two ways': num(b.two), Legends: num(b.legends) }); });
+  const ow = section('Their own voices', 'a language model on this device', 'A model of 56 million numbers, packed into 32 MB, that runs on your processor and asks no server. It knows nobody: before each answer it is handed a few facts out of the speaker\u2019s own life, found by RuVector, and a name or a year that is not among them is never said.');
+  const owFacts = facts(ow.el, ['Setting', 'State', 'Answers', 'Held back for the plain fact', 'Last answer']);
+  ups.push(() => { const v = own?.(); if (v) owFacts({ Setting: v.label(), State: v.state === 'ready' ? (v.where === 'worker' ? 'Ready, beside the page' : 'Ready, on the page') : { off: 'Not loaded', loading: `Loading, ${Math.round(v.part * 100)}%`, no: 'Did not load here' }[v.state], Answers: num(v.spoke), 'Held back for the plain fact': num(v.held), 'Last answer': v.last ? `${(v.last.ms / 1000).toFixed(1)} s, begun after ${(v.last.first / 1000).toFixed(1)} s` : '\u2013' }); });
 
   // ---- Claude
   const cl = section('Claude', 'voices', 'Villagers and the Keeper answer in their own words, from what the simulation knows of them. What is said is kept, so they remember, and talk travels.');

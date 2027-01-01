@@ -156,7 +156,8 @@ export function createSociety({ S, brain, ageOf, residents, chronicle }) {
     }
     E.aided = aided;
     // what the common purse pays for every year: the upkeep of what the village has built, and a festival when it can afford one
-    const keep = 12 * (done('workshop') + done('market') + done('school') + done('mill')) + (done('school') ? 2 * S.villagers.filter(v => ageOf(v) >= 6 && ageOf(v) < 14).length : 0);      // and the teacher's keep S.res.mon = Math.max(0, S.res.mon - keep); E.keep = keep;
+    const keep = 12 * (done('workshop') + done('market') + done('school') + done('mill')) + (done('school') ? 2 * S.villagers.filter(v => ageOf(v) >= 6 && ageOf(v) < 14).length : 0);      // and the teacher's keep
+    S.res.mon = Math.max(0, S.res.mon - keep); E.keep = keep;
     const n = S.villagers.length, feast = n >= 10 && S.res.mon > 300 + 9 * n; E.feast = feast ? Math.round(Math.min(S.res.mon * 0.3, 8 * n)) : 0;
     if (feast) { S.res.mon -= E.feast; for (const v of S.villagers) v.well = clamp(v.well + 0.015, 0, 1); if (!E.feastY || S.year - E.feastY >= 12) { E.feastY = S.year; chronicle('The village held a harvest festival, paid for from the common purse'); } }
     S.res.mon = Math.round(S.res.mon);
@@ -239,18 +240,20 @@ export function createSociety({ S, brain, ageOf, residents, chronicle }) {
     chronicle(`${heir.name} inherited ${crowded ? 'house ' + b.num : 'the savings'} of ${v.name}${left > 20 ? ` (${left} mon)` : ''}`);
     return crowded ? { heir, to: b } : null;
   };
-  const person = (id) => { const v = S.villagers.find(o => o.id === id); if (v) return { id, name: v.name, alive: true, age: ageOf(v) }; const d = E.dead[id]; return d ? { id, name: d.name, alive: false, born: d.born, died: d.died } : null; };
+  const person = (id) => { if (id === 'you') return { id, name: 'the wayfarer', alive: false, you: true }; const v = S.villagers.find(o => o.id === id); if (v) return { id, name: v.name, alive: true, age: ageOf(v) }; const d = E.dead[id]; return d ? { id, name: d.name, alive: false, born: d.born, died: d.died } : null; };
+  // who is whose child, looked up rather than searched for: drawn up again when the list of parents has changed
+  let kin0 = null, kinN = -1, KIDS = new Map(); const kidsOf = (id) => { if (kin0 !== S.parents || kinN !== S.parents.length) { kin0 = S.parents; kinN = S.parents.length; KIDS = new Map(); for (const [p, c] of S.parents) { const l = KIDS.get(p); if (l) l.push(c); else KIDS.set(p, [c]); } } return KIDS.get(id) || []; };
   C.family = (v) => {
     const par = E.kin[v.id]?.par || S.parents.filter(t => t[1] === v.id).map(t => t[0]);
     const grand = [...new Set(par.flatMap(p => E.kin[p]?.par || E.dead[p]?.par || S.parents.filter(t => t[1] === p).map(t => t[0])))];
-    const kids = S.parents.filter(t => t[0] === v.id).map(t => t[1]);
-    const sibs = par.length ? S.villagers.filter(o => o !== v && (E.kin[o.id]?.par || []).some(p => par.includes(p))).map(o => o.id) : [];
+    const kids = kidsOf(v.id), here = new Set(S.villagers.map(o => o.id));
+    const sibs = [...new Set(par.flatMap(kidsOf))].filter(id => id !== v.id && here.has(id));
     const f = (ids) => ids.map(person).filter(Boolean);
-    return { grand: f(grand), parents: f(par), partner: v.partner ? person(v.partner) : null, siblings: f(sibs), children: f(kids), grandchildren: f(kids.flatMap(c => S.parents.filter(t => t[0] === c).map(t => t[1]))) };
+    return { grand: f(grand), parents: f(par), partner: v.partner ? person(v.partner) : null, siblings: f(sibs), children: f(kids), grandchildren: f(kids.flatMap(kidsOf)) };
   };
 
   // ---------------------------------------------------------------- what is shown: a person's line, a household's page, the ledger, and a brief for talk
-  const chips = (label, list) => (list.length ? `<div class="kin"><b>${label}</b>${list.map(p => (p.alive ? `<button class="who" data-who="${p.id}">${p.name} ${p.age}</button>` : `<i>${p.name} \u2020${p.died}</i>`)).join(' ')}</div>` : '');
+  const chips = (label, list) => (list.length ? `<div class="kin"><b>${label}</b>${list.map(p => (p.alive ? `<button class="who" data-who="${p.id}">${p.name} ${p.age}</button>` : p.you ? '<i>you</i>' : `<i>${p.name} \u2020${p.died}</i>`)).join(' ')}</div>` : '');
   const wealth = (b) => { const n = residents(b).length || 1, per = (E.purse[b.id] || 0) / n; return E.poor[b.id] ? 'going short' : per > 60 ? 'comfortable' : per > 20 ? 'getting by' : 'with little put by'; };
   C.personHTML = (v, ico) => {
     const b = house(v.home), a = ageOf(v), f = C.family(v), t = v.trade && TRADES[v.trade], k = E.kin[v.id];

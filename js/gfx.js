@@ -13,6 +13,7 @@ import { ACT } from './actions.js';
 import { SKYLOOK, SKYLUT, VOLUME, ERODE, ERODE_SIZE, LUT_W, LUT_H } from './atmos.js';
 import { blankSurfaces, cloudNoise } from './surfaces.js';
 import { createProps } from './models3d.js';
+import { createSea, SEA } from './waveworks.js';
 import { WAVE_N, WAVE_TILES, RIP_N, RIP_CELL, spectrum, FFT, RIPPLE, WATERFACE } from './water.js';
 import { ENV, ENVLOOK, PCSS, LAMPSTRUCT, LAMP_MAX, LAMPLOOK, SSIL, DENOISE, SETTLE, BLOOM, AGX } from './light.js';
 import { PARTSIM, PARTDRAW } from './particles.js';
@@ -1095,7 +1096,7 @@ export async function createRenderer(canvas, opts = {}) {
   const grainView = (() => { const t = device.createTexture({ size: [256, 256], format: 'r8unorm', usage: TB_ | CD_ }), d = new Uint8Array(65536); let s = 20261227; for (let i = 0; i < 65536; i++) { s = Math.imul(s ^ (s >>> 15), 1 | s); s = (s + Math.imul(s ^ (s >>> 7), 61 | s)) ^ s; d[i] = ((s ^ (s >>> 14)) >>> 0) & 255; s = (s + 0x6d2b79f5) | 0; } device.queue.writeTexture({ texture: t }, d, { bytesPerRow: 256 }, [256, 256]); return t.createView(); })();
   let surf = blankSurfaces(device), splatView = dab([0, 0, 0, 0]), wornView = dab([128, 128, 128, 0]);
   const U_ = GPUBufferUsage.UNIFORM | CD_BUF, SB = GPUTextureUsage.STORAGE_BINDING, buffer = (size, usage) => device.createBuffer({ size, usage });
-  const waveTex = device.createTexture({ size: [WAVE_N, WAVE_N, WAVE_TILES.length], format: HDR, usage: TB_ | SB }), waveView = waveTex.createView({ dimension: '2d-array' }), envBuf = buffer(144, U_ | GPUBufferUsage.STORAGE), lampBuf = buffer(16 + LAMP_MAX * 32, U_), lampData = new Float32Array(4 + LAMP_MAX * 8);
+  const WN = small || opts.waves === 128 ? WAVE_N : 256, WLEV = Math.log2(WN) - 1, waveTex = device.createTexture({ size: [WN, WN, SEA.layers], mipLevelCount: WLEV, format: HDR, usage: TB_ | SB | GPUTextureUsage.COPY_SRC }), waveView = waveTex.createView({ dimension: '2d-array' }),      /* layers: the river's two tiles, then the sea's (js/waveworks.js). A computer gets them twice as fine */ envBuf = buffer(144, U_ | GPUBufferUsage.STORAGE), lampBuf = buffer(16 + LAMP_MAX * 32, U_), lampData = new Float32Array(4 + LAMP_MAX * 8);
   const cmp = device.createSampler({ compare: 'less', magFilter: 'linear', minFilter: 'linear' }), aoView = aoTex.createView(); let sBind = null;
   const grainsAll = grainStack(device, small ? 256 : 512), grainsView = grainsAll.view, matsynth = createMatsynth(device, grainsAll, { soft: pretend(adapter), ask: opts.matsynth || 0 }), NOMELT = new Float32Array(16);           // bark, cloth, rushes, moss, old paint, snow, sand, bamboo: made here, not fetched
   const prints = { on: false, tex: device.createTexture({ size: [1024, 1024], format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST }) }, printView = prints.tex.createView();
@@ -1115,8 +1116,9 @@ export async function createRenderer(canvas, opts = {}) {
   const W = { ready: false, drops: [], emits: [], ptr: 0, fall: [0, 0, 0, 0], fall2: [1, 0, 0, 0], trees: [], flip: 0, was: [0, 0], parts: 0 };
   function wake() {                                                                                     // made when first needed: a slow device never pays for it
     if (W.ready) return; W.ready = true;
-    const h0 = spectrum(), hb = buffer(h0.byteLength, GPUBufferUsage.STORAGE | CD_BUF), fb = buffer(h0.byteLength, GPUBufferUsage.STORAGE); device.queue.writeBuffer(hb, 0, h0);
-    const m = mod('waves', FFT); W.uT = buffer(16, U_); W.rows = comp(m, 'rows'); W.cols = comp(m, 'cols'); W.bRows = bindOf(W.rows, [[0, { buffer: W.uT }], [1, { buffer: hb }], [2, { buffer: fb }]]); W.bCols = bindOf(W.cols, [[2, { buffer: fb }], [3, waveView]]);
+    const h0 = spectrum(11, WN), hb = buffer(h0.byteLength, GPUBufferUsage.STORAGE | CD_BUF), fb = buffer(h0.byteLength, GPUBufferUsage.STORAGE); device.queue.writeBuffer(hb, 0, h0);
+    W.sea = createSea(device, { N: WN, tex: waveTex, levels: WLEV, repeat, comp, mod, local: !small });
+    const m = mod('waves', FFT(WN)); W.uT = buffer(16, U_); W.rows = comp(m, 'rows'); W.cols = comp(m, 'cols'); W.bRows = bindOf(W.rows, [[0, { buffer: W.uT }], [1, { buffer: hb }], [2, { buffer: fb }]]); W.bCols = bindOf(W.cols, [[2, { buffer: fb }], [3, waveTex.createView({ dimension: '2d-array', baseArrayLayer: 0, arrayLayerCount: WAVE_TILES.length, mipLevelCount: 1 })]]);
     W.rip = [0, 1].map(() => device.createTexture({ size: [RIP_N, RIP_N], format: HDR, usage: TB_ | SB }).createView()); W.uR = buffer(48 + 256, U_); W.pRip = comp(mod('ripples', RIPPLE), 'main');
     W.env = comp(mod('sky light', ENV(GSTRUCT, SKYLOOK)), 'main'); W.bEnv = bindOf(W.env, [[0, { buffer: gBuf }], [1, lutView], [2, linear], [3, { buffer: envBuf }]]);
     W.uP = buffer(96 + 24 * 16 + 48 * 16, U_); W.pSim = comp(mod('particles', PARTSIM), 'main'); W.uF = buffer(32, U_);
@@ -1352,12 +1354,13 @@ export async function createRenderer(canvas, opts = {}) {
     device.queue.writeBuffer(W.uT, 0, new Float32Array([t, 0, 0, 0]));
     const far = Math.hypot(ox - W.was[0], oz - W.was[1]) > S; uR.set([ox, oz, far ? -1e4 : W.was[0], far ? -1e4 : W.was[1], dt, W.drops.length / 4, t, G.camPos[3], W.fall[0], W.fall[2], W.fall2[0] * 1.5, W.fall[3]]); uR.fill(0, 12); uR.set(W.drops.slice(0, 64), 12); device.queue.writeBuffer(W.uR, 0, uR); W.was = [ox, oz];
     if (!W.bRip) W.bRip = [0, 1].map(k => bindOf(W.pRip, [[0, { buffer: W.uR }], [1, W.rip[k]], [2, W.rip[1 - k]], [3, W.flow], [4, linear]]));
-    uF.set([ox, oz, S, 0, rich > 2 && G.waterSeen !== false ? 1 : 0, 14, 0, 0]); device.queue.writeBuffer(W.uF, 0, uF);
+    uF.set([ox, oz, S, 0, rich > 2 && G.waterSeen !== false ? 1 : 0, 14, W.sea.local.on && G.sea ? 1 : 0, WN]); device.queue.writeBuffer(W.uF, 0, uF);
     setParts(rich > 2 ? 9000 : 4000); const E = W.emits, first = Math.ceil(0.82 * W.parts) + 1, room = Math.floor(W.parts * 0.17), P = G.petals || { col: [1, 1, 1], many: 0 }; let run = W.ptr;
     uP.fill(0); uP.set([t % 97, dt, W.parts, W.trees.length, G.look0[0], G.look0[1], G.look0[2], G.sway, G.sunDir[3], P.many, G.fireflies || 0, E.length, ...W.fall, ...W.fall2, ...P.col, 0]);
     E.forEach((e, k) => { const n = Math.min(e.n, room); if (run + n > room) run = 0; uP.set([e.x, e.y, e.z, n, e.speed ?? 2, e.size ?? 1, 0, e.dust ? 1 : 0, ...(e.col || [1, 1, 1]), run], 24 + k * 12); run += n; }); W.ptr = run;
     const near = W.trees.length > 48 ? W.near(G.look0) : W.trees; near.slice(0, 48).forEach((k, i) => uP.set(k, 120 + i * 4)); uP[3] = Math.min(near.length, 48); device.queue.writeBuffer(W.uP, 0, uP);
-    const p = enc.beginComputePass({ timestampWrites: tw('compute') }); p.setPipeline(W.rows); p.setBindGroup(0, W.bRows); p.dispatchWorkgroups(WAVE_N, WAVE_TILES.length); p.setPipeline(W.cols); p.setBindGroup(0, W.bCols); p.dispatchWorkgroups(WAVE_N, WAVE_TILES.length);
+    if (G.sea) { const q = G.sea, s = W.sea; if (Math.abs(q.force - s.wind) > 0.24 || q.dir[0] * s.dir[0] + q.dir[1] * s.dir[1] < 0.97) s.set(q.force, q.dir[0], q.dir[1]); s.step(enc, G.time, dt, G.look0, W.drops, q.near, tw('sea')); }      // (only where there is a sea to be seen)
+    const p = enc.beginComputePass({ timestampWrites: tw('compute') }); p.setPipeline(W.rows); p.setBindGroup(0, W.bRows); p.dispatchWorkgroups(WN, WAVE_TILES.length); p.setPipeline(W.cols); p.setBindGroup(0, W.bCols); p.dispatchWorkgroups(WN, WAVE_TILES.length);
     p.setPipeline(W.pRip); p.setBindGroup(0, W.bRip[W.flip]); p.dispatchWorkgroups(RIP_N / 8, RIP_N / 8); W.flip = 1 - W.flip;
     p.setPipeline(W.env); p.setBindGroup(0, W.bEnv); p.dispatchWorkgroups(1); if (W.bSim) { p.setPipeline(W.pSim); p.setBindGroup(0, W.bSim); p.dispatchWorkgroups(Math.ceil(W.parts / 64)); } p.end();
   }

@@ -63,7 +63,7 @@ export function createStreet(Q) {
     if (v.bark && (v.bark.t -= dt) <= 0) v.bark = null; if (v.kx || v.kz) { shift(v, v.kx * dt, v.kz * dt); const k = Math.max(0, 1 - dt * 6); v.kx *= k; v.kz *= k; if (Math.abs(v.kx) + Math.abs(v.kz) < 0.05) v.kx = v.kz = 0; }
     if (v.wounds > 0 && !v.fall) v.wounds = Math.max(0, v.wounds - dt / 45);
     if (v.fall) { const f = v.fall; f.t += dt; if (f.dead) { if (f.t > 7 && !gone.includes(v)) gone.push(v); return true; } if (f.t > f.dur) { v.fall = null; if (f.blow) run(v, 7); else v.wait = 0.8; } return true; }
-    if (v.stag > 0) { v.stag -= dt; return true; }
+    if (v.stag > 0) { v.stag -= dt; return true; } if (v.slapT > 0) return true;
     if (v.flee) { const f = v.flee; if ((f.t -= dt) <= 0) { v.flee = null; v.path = v.goal = null; v.wait = 0.6; return true; } const a0 = Math.atan2(v.x - f.x, v.z - f.z), sp = child(v) ? 3.9 : age(v) > 62 ? 2.2 : 3.5; for (const o of [0, 0.5, -0.5, 1.1, -1.1, 1.7, -1.7]) { const a = a0 + (f.lean || 0) + o, x = v.x + Math.sin(a) * 0.7, z = v.z + Math.cos(a) * 0.7; if (free(x, z)) { v.x += Math.sin(a) * sp * dt; v.z += Math.cos(a) * sp * dt; v.yaw = a; v.bob += Math.min(dt, 0.05) * 15; if (o) f.lean = clamp((f.lean || 0) + o * dt, -1.2, 1.2); break; } } return true; }
     return false;
   };
@@ -71,7 +71,7 @@ export function createStreet(Q) {
   // the watch answers the alarm: they go for whatever is nearest
   T.help = (x, z) => { const foes = Q.E.filter(e => !e.dead && !e.duel && !e.watch && Math.hypot(e.x - x, e.z - z) < 40).slice(0, 4); let n = 0; for (const e of foes) Q.after(2.2 + n * 0.7, () => { if (e.dead) return; Q.fxAdd('puff', { x: e.x, y: e.y + 1, z: e.z, vx: 0, vy: 0.5, vz: 0, life: 0.4, s: 0.4, col: [1.4, 1.3, 0.9] }); sound.sfx('clank'); Q.harm(e, e.boss ? 3 : 6, 3, { x: e.x + 1, z: e.z }); if (!e.dead) e.stun = Math.max(e.stun || 0, 1.6); }, n++); return n; };
   const run = (v, t, from = H) => { v.flee = { t, x: from.x, z: from.z }; v.path = v.goal = null; v.wait = 0; };
-  T.pose = (v) => (v.fall ? { act: 'down', u: v.fall.dead ? Math.min(1, v.fall.t / 1.1) : v.fall.t < 1 ? v.fall.t / 1.0 : v.fall.t > v.fall.dur - 0.7 ? Math.max(0, (v.fall.dur - v.fall.t) / 0.7) : 1 } : v.stag > 0 ? { act: 'hurt' } : null);
+  T.pose = (v) => (v.fall ? { act: 'down', u: v.fall.dead ? Math.min(1, v.fall.t / 1.1) : v.fall.t < 1 ? v.fall.t / 1.0 : v.fall.t > v.fall.dur - 0.7 ? Math.max(0, (v.fall.dur - v.fall.t) / 0.7) : 1 } : v.slapT > 0 ? Q.court.pose(v, Q.dt || 0.016) : v.stag > 0 ? { act: 'hurt' } : null);
 
   // ---------------------------------------------------------------- blows
   T.sweep = (inArc, dmg) => { let any = false; for (const v of S.villagers.slice()) if (!indoors(v) && !v.fall?.dead && inArc(v.x, v.z, 0.32)) any = T.strike(v, dmg) || any; for (const o of T.officers) if (inArc(o.x, o.z, 0.35)) { resist(); return true; } return any; };
@@ -80,7 +80,7 @@ export function createStreet(Q) {
     if (child(v)) { if (!v.flee) { run(v, 8); bark(v, pick(CHILD), 3); hurtBy(v, 0.6); crime('struck', v, `raising a hand to ${v.name}, a child`); } return false; }      // the blow never lands
     v.wounds = (v.wounds || 0) + (dmg >= 3 ? 1.5 : 1) + (age(v) > 62 ? 0.5 : 0); v.kx = dx / d * 4.2; v.kz = dz / d * 4.2; v.yaw = Math.atan2(-dx, -dz); v.path = v.goal = null; v.wait = 0; v.flee = null; v.stag = 0; sound.sfx('hit'); Q.burst(v.x, X.groundY(v.x, v.z) + 1, v.z, 5, [1.3, 1.1, 0.8], 2.6);
     const dead = v.wounds >= 5 || (v.wounds >= 3 && Math.random() < 0.22 * (v.wounds - 2)); hurtBy(v, 0.8); feel(v, 'fear', 0.7, 'the wayfarer attacked them'); feel(v, 'anger', 0.4);
-    v.fall = { t: v.fall ? Math.min(v.fall.t, 0.7) : 0, dur: 2.2 + v.wounds * 0.8, blow: true, dead }; if (dead) { v.fall.t = 0; v.bark = null; sound.sfx('fall'); civic()?.tell(`The wayfarer killed ${v.name}`, 'fear', [v.id], 1.8); for (const o of S.villagers) if (o !== v) { const t = civic()?.tie(o, v) || 0; if (t > 0.25) { hurtBy(o, t * 2); feel(o, 'anger', 0.7, `the wayfarer killed ${v.name}`); } } L.kills++; } else bark(v, pick(STRUCK), 2.8);
+    v.fall = { t: v.fall ? Math.min(v.fall.t, 0.7) : 0, dur: 2.2 + v.wounds * 0.8, blow: true, dead }; if (dead) { v.fall.t = 0; v.bark = null; sound.sfx('fall'); civic()?.tell(`The wayfarer killed ${v.name}`, 'fear', [v.id], 1.8); Q.legends?.deed('murder', { who: [v.name] }); for (const o of S.villagers) if (o !== v) { const t = civic()?.tie(o, v) || 0; if (t > 0.25) { hurtBy(o, t * 2); feel(o, 'anger', 0.7, `the wayfarer killed ${v.name}`); } } L.kills++; } else bark(v, pick(STRUCK), 2.8);
     crime(dead ? 'killed' : 'struck', v, dead ? `the death of ${v.name}` : `striking ${v.name}`); return true;
   };
   T.crime = (...a) => crime(...a); T.run = (...a) => run(...a);
@@ -146,7 +146,7 @@ export function createStreet(Q) {
   T.raid = (foe) => {
     if (Q.mode !== 'adv' || S.speed > 2 || Q.cut > 0 || (!Q.story.done && Q.story.stage() < 1) || Q.story.tr?.on || T.raiders.some(e => !e.dead)) return; const hs = S.buildings.filter(b => b.kind === 'house' && b.done); if (!hs.length) return; const c = { x: hs.reduce((a, b) => a + b.x, 0) / hs.length, z: hs.reduce((a, b) => a + b.z, 0) / hs.length }; if (toH(c) > 60) return;
     const at = near(c.x, c.z, 12, 20); if (!at) return; const n = 2 + Math.min(3, Math.floor(foe.power / 14)), tier = clamp(Q.foes.danger ? Q.foes.danger() - 1 : 1, 1, 3); let left = n; T.raiders = [];
-    for (let i = 0; i < n; i++) { const p = near(at.x, at.z, 0, 4) || at; T.raiders.push(Q.foes.spawn(['blade', 'spear', 'glaive', 'archer', 'brute'][i % (tier > 1 ? 5 : 2)], p.x, p.z, { tier, hue: 3, aggro: 30, raider: true, dead: () => { if (--left <= 0) { const Z = civic()?.Z; if (Z) Z.help = (Z.help || 0) + 16; for (const v of S.villagers) { feel(v, 'joy', 0.5, 'the wayfarer drove the raiders off'); L.sore[v.id] = sore(v) * 0.5; } civic()?.tell(`The wayfarer beat ${foe.name}\u2019s men`, 'joy', [], 1.6); H.mon += 25; toast(`${foe.name}\u2019s raiders are beaten. The village gives you 25 mon.`); } } })); }
+    for (let i = 0; i < n; i++) { const p = near(at.x, at.z, 0, 4) || at; T.raiders.push(Q.foes.spawn(['blade', 'spear', 'glaive', 'archer', 'brute'][i % (tier > 1 ? 5 : 2)], p.x, p.z, { tier, hue: 3, aggro: 30, raider: true, dead: () => { if (--left <= 0) { const Z = civic()?.Z; if (Z) Z.help = (Z.help || 0) + 16; for (const v of S.villagers) { feel(v, 'joy', 0.5, 'the wayfarer drove the raiders off'); L.sore[v.id] = sore(v) * 0.5; } civic()?.tell(`The wayfarer beat ${foe.name}\u2019s men`, 'joy', [], 1.6); Q.legends?.deed('rescue', { foe: foe.name }); H.mon += 25; toast(`${foe.name}\u2019s raiders are beaten. The village gives you 25 mon.`); } } })); }
     for (const v of S.villagers) if (!indoors(v) && Math.hypot(v.x - at.x, v.z - at.z) < 12) run(v, 6, at); sound.sfx('toll'); toast(`Raiders from ${foe.name} are in the village!`); Q.way = { x: at.x, z: at.z, name: 'The raiders' };
   };
 
