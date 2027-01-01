@@ -77,3 +77,4 @@ Why the engine is built as it is. Newest numbers are measured on a machine witho
 - [0073](0073-the-new-opening.md) The opening is the made film; the long flight stays in the menu
 - [0074](0074-the-film-made-walkable.md) The look of the film, its city, and its scenes
 - [0075](0075-what-things-are-made-of.md) What buildings and things are made of
+- [0076](0076-models-for-the-city.md) Models for the city

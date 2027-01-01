@@ -1,6 +1,7 @@
 // Kagari, the city of lanterns, as plain numbers (docs/adr/0074): its streets, its canal, its houses in rows, its castle on a terrace of stone. In its own frame the way in is from +z
 // and the castle lies at -z. js/beyond.js shapes the ground by it, js/city.js puts it up. Everything follows from one number, so it comes out the same every time.
 import { WATER_Y } from './geo.js';
+import { PROPDATA } from './propdata.js';
 export const R0 = 98, UP = 0.14, E = Math.PI / 2;            // how far it reaches; how far the paving lies above the ground
 export const CANAL = { z: 14, hw: 4.3, to: 90, bed: WATER_Y - 1.55 }, LEVEL = WATER_Y + 1.5;
 export const TERR = { z: -63, hx: 27, hz: 18, h: 6.4, batter: 2.6 }, RAMP = { hw: 4.2, z0: -28, z1: -45 }, KEEP = { x: 0, z: -67 }, GATE = 89;
@@ -45,13 +46,21 @@ export function plan(seed) {
   return { houses, rects };
 }
 
-// the height of a pitched roof at a point of its own frame (ridge along x, front at +z)
-export function roofAt(h, lx, lz) {
-  const top = h.h1 + h.h2 + h.h3 + 0.15, half = h.d / 2 + 0.75, a = Math.abs(lz);
-  if (Math.abs(lx) <= h.w / 2 + 0.12 && a <= half) return top + h.rise * (1 - a / half);
-  if (Math.abs(lx) <= h.w / 2 && lz > 0 && lz <= h.d / 2 + 1.35 && (h.h2 || h.h3)) return h.h1 + 0.52 * (1 - (lz - h.d / 2) / 1.35);      // the little roof over the shop front
-  return null;
+// Which model stands for a house (js/models3d.js, docs/adr/0076), and how it sits on its plot. bx: how much of half its width is wall, the rest is eaves; f, b: where its front and back walls are, of half its
+// depth; in_: how far its front wall stands back from the street, so that what hangs over the front does not fill it
+export const FITS = { shop: { bx: 0.85, f: 0.63, b: -0.86, in_: 0.8 }, store: { bx: 0.86, f: 0.79, b: -0.79, in_: 0.3 }, diner: { bx: 0.84, f: 0.62, b: -0.82, in_: 0.6 }, tea: { bx: 0.86, f: 0.46, b: -0.76, in_: 0.9, deep: 6.2 }, inn: { bx: 0.89, f: 0.66, b: -0.79, in_: 0.9 } };
+export const bodyOf = (h) => (h.h3 ? 'inn' : !h.h2 ? 'tea' : h.tone < 0.40 ? 'shop' : h.tone < 0.70 ? 'diner' : 'store');
+// the box it fills, in the house's own frame (front to +z): how far its middle lies toward the street, and its width, height and depth
+export function boxOf(h) { const k = bodyOf(h), F = FITS[k], d = Math.min(h.d - F.in_, F.deep || 99), sz = d / (F.f - F.b), tall = h.h1 + h.h2 + h.h3 + h.rise; return { name: k, oz: h.d / 2 - F.in_ - F.f * sz, w: h.w * 0.98 / F.bx, h: tall * (k === 'inn' ? 1.12 : k === 'tea' ? 1.08 : 1.1), d: sz * 2, front: h.d / 2 - F.in_, back: h.d / 2 - F.in_ - d, lip: h.d / 2 - F.in_ - F.f * sz + sz }; }
+// how high the top of a model is at a place of its foot (u, v from -1 to 1), as a share of its height; null where there is nothing
+const LET = {}; 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.split('').forEach((c, i) => { LET[c] = i ? (i - 1) / 62 : -1; }); const tops = {};
+export function topOf(name, u, v) {
+  if (Math.abs(u) > 1 || Math.abs(v) > 1 || !PROPDATA[name]) return null; const T = tops[name] || (tops[name] = Float32Array.from(PROPDATA[name].top, (c) => LET[c])), N = 40, x = (u + 1) / 2 * N - 0.5, y = (v + 1) / 2 * N - 0.5, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j; let a = 0, w = 0, hi = -1, lo = 2;
+  for (let k = 0; k < 4; k++) { const p = Math.max(0, Math.min(N - 1, i + (k & 1))), q = Math.max(0, Math.min(N - 1, j + (k >> 1))), t = T[q * N + p], m = (k & 1 ? fx : 1 - fx) * (k >> 1 ? fy : 1 - fy); if (t < 0) continue; a += t * m; w += m; if (t > hi) hi = t; if (t < lo) lo = t; }
+  if (w < 0.25) return null; if (hi - lo > 0.09) { const p = Math.max(0, Math.min(N - 1, Math.round(x))), q = Math.max(0, Math.min(N - 1, Math.round(y))), t = T[q * N + p]; return t < 0 ? null : t; } return a / w;      // (at an edge nothing is blended: it is one or the other)
 }
+// the height of a house's roof at a point of its own frame (ridge along x, front at +z)
+export function roofAt(h, lx, lz) { const B = h.box || (h.box = boxOf(h)), t = topOf(B.name, lx / (B.w / 2), (lz - B.oz) / (B.d / 2)); return t == null ? null : t * B.h; }
 // how the ground lies: level, but for the canal, whose banks are cut back under the quays so that they never show through the stone
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function groundAt(lx, lz, y) { const d = Math.abs(lz - CANAL.z), a = Math.abs(lx); if (d > 7.2 || a > CANAL.to + 4) return y; return y + (CANAL.bed - y) * (1 - ss(5.0, 7.0, d)) * (1 - ss(CANAL.to - 4, CANAL.to + 2, a)); }

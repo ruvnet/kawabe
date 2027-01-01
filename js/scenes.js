@@ -48,7 +48,7 @@ export function createScenes(Q) {
   const secs = (t) => `${t.toFixed(1)} s`;
 
   // ---------------------------------------------------------------- the scenes themselves
-  const roofY = (h, back2 = 0) => h.h1 + h.h2 + h.h3 + 0.15 + h.rise * (1 - Math.abs(back2) / (h.d / 2 + 0.75));
+  const roofY = (h, back2 = 0) => roofAt(h, 0, -Math.abs(back2)) ?? h.h1 + h.h2 + h.h3 + h.rise;
   const ACTS = {
     roofs: {
       go(r) {
@@ -69,7 +69,7 @@ export function createScenes(Q) {
       go(r) {
         wing(true); const L = [[0, 74, 12.5], [0, 62, 11.2], [1.4, 48, 10.2], [-1.4, 34, 9.8], [0, 20, 9.4], [0, 6, 9.2], [0, -8, 9.8], [0, -21, 13], [0, -33, 18], [13, -44, 23.5], [21, -60, 28], [10, -78, 32.5], [-9, -79, 36], [-17, -64, 39.5]];
         L.forEach(([x, z, y], i) => { const n = L[Math.min(L.length - 1, i + 1)], p = L[Math.max(0, i - 1)], [wx, wz] = at(x, z); lights.push({ x: wx, z: wz, y: C.y + y, r: 2.9, yaw: yawOf(p[0], p[1], n[0], n[1]) }); });
-        const [x, z] = at(0, GATE + 7); Q.place(x, z, yawOf(0, 10, 0, 0)); H.y = C.y + 15; X.cam.yaw = H.yaw - Math.PI; const A = Q.air; A.launch?.(9.5, 1.5); toast('Steer with the stick. Go through the hoops.');
+        const [x, z] = at(0, GATE + 4); Q.place(x, z, yawOf(0, 10, 0, 0)); H.y = C.y + 18.5; X.cam.yaw = H.yaw - Math.PI; const A = Q.air; A.launch?.(9.5, 1.5); toast('Steer with the stick. Go through the hoops.');
       },
       step(r, dt) {
         const A = Q.air; take(r); const l = lights.find((q) => !q.got);

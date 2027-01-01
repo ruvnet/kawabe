@@ -1,0 +1,7 @@
+// walks pushed against walls and through gates of the city: nobody may stand inside a house, and the gates must let him through
+export default async (p) => {
+  await p.evaluate(() => { localStorage.setItem('kawabe-wild', JSON.stringify({ seed: 794244, w: {} })); }); await p.reload(); await p.waitForFunction(() => window.__q && window.__k, null, { timeout: 120000 }); await p.waitForTimeout(2000);
+  await p.evaluate(async () => { const q = window.__q; await q.bodyReady; q.story.T.step = 's0'; q.spawnT = 1e9; const C = q.city, [x, z] = C.at(0, 60); q.place(x, z, C.turn + Math.PI); }); await p.waitForFunction(() => window.__q.city.ready(), null, { timeout: 200000 });
+  console.log('T:', JSON.stringify(await p.evaluate(() => { const q = window.__q, C = q.city, go = (x0, z0, dx, dz, n, y = 0.14) => { const b = { x: 0, z: 0, y: C.y + y }; [b.x, b.z] = C.at(x0, z0); let [lx, lz] = [x0, z0]; for (let i = 0; i < n; i++) { const [wx, wz] = C.at(lx + dx * 0.1, lz + dz * 0.1); b.x = wx; b.z = wz; const f = C.floor(b.x, b.z, b.y); if (f != null && f - b.y < 0.9 && f - b.y > -1) b.y = f; C.push(b, 0.3); [lx, lz] = C.into(b.x, b.z); } return [lx, lz, b.y - C.y].map((v) => +v.toFixed(2)); };
+    return { southGate: go(0, 99, 0, -1, 200), castle: go(0, -24, 0, -1, 280), house: go(0, 60, 1, 0, 100), house2: go(0, 60, -1, 0, 100), house3: go(0, 46, 1, 0, 100), pagoda: go(34, 52, 0, 1, 150), drum: go(-32, -8, 0, -1, 150), turretFoot: go(33, 97, 0, -1, 150), stall: go(-40, -22, -1, 0, 100), keepSide: go(20, -67, -1, 0, 150, 6.4) }; })));
+};
