@@ -6,10 +6,10 @@ import { M as MAT } from './geo.js';
 import { shelfAt } from './heights.js';
 import { buildPerson, buildStillOne, FIG } from './people.js';
 import { createPlayer } from './anim.js';
-import { openClip, CLIPS, streams } from './filmvideo.js';
+import { openClip, FILMS, streams } from './filmvideo.js';
 
 export const FILM_SECS = 218.5;                       // the length of audio/opening.aac
-const SONG = 'audio/opening.mp3', AAC = 'audio/opening.aac', SEEN = 'kawabe-film', TAU = Math.PI * 2;
+const SONG = 'audio/opening.mp3', AAC = 'audio/opening.aac', SEEN = 'kawabe-film-2', TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 // ------------------------------------------------------------------ the sky over each shot
@@ -280,18 +280,18 @@ export function createFilm(host) {
 
   // ---- the recording. The game stands still behind it, silent, and comes back as it was when it ends or is skipped
   let clip = null;                                        // { video, wait, feed, heard, playing, sound }
-  function makeClip(on) {
+  function makeClip(which, on) {
     const D = screen(), video = document.createElement('video'), note = document.createElement('p');
     video.playsInline = true; video.setAttribute('playsinline', ''); video.preload = 'auto'; video.hidden = true; note.className = 'f-wait'; note.setAttribute('role', 'status'); note.textContent = 'Loading the film…'; note.hidden = true;
     D.root.insertBefore(video, D.skip); D.root.insertBefore(note, D.skip);
     const c = clip = { video, note, feed: null, playing: false, sound: null };
-    const kind = window.innerHeight > window.innerWidth ? 'mobile' : 'desktop';      // (a screen held upright gets the tall film)
+    const cut = FILMS[which][window.innerHeight > window.innerWidth ? 'tall' : 'wide']; c.streams = streams(cut);      // (a screen held upright gets the tall film)
     const broke = (e) => { if (clip !== c) return; console.warn('film:', e); endClip(); F.close(); F.offer({ live: true }); };
     video.addEventListener('waiting', () => { note.textContent = 'Loading the film…'; note.hidden = false; }); video.addEventListener('playing', () => { note.hidden = true; });
     video.addEventListener('ended', () => { if (clip === c) F.stop(); });
     video.addEventListener('error', () => { if (clip === c && video.getAttribute('src')) broke(video.error?.message || 'the video did not play'); });
     video.addEventListener('click', () => { c.held = !video.paused; if (video.paused) video.play().catch(() => {}); else { video.pause(); note.textContent = 'Paused. Tap to go on'; note.hidden = false; } });
-    c.open = () => { c.feed = openClip(video, CLIPS[kind], { ready: on?.ready, progress: on?.progress, error: broke }); };
+    c.open = () => { c.feed = openClip(video, cut, { ready: on?.ready, progress: on?.progress, error: broke }); };
     return c;
   }
   function startClip() {                                  // to be called from a tap, so that a phone lets it be heard
@@ -311,20 +311,23 @@ export function createFilm(host) {
 
   // ---- the welcome, the first time, and the same card from the menu
   // opts.welcome: the first visit. opts.live: the recording would not play here, so the film is offered drawn live
+  // opts.flight: the long flight over the valley that the game drew of itself, with the credits
   F.offer = (opts = {}) => {
     const D = screen(); D.root.hidden = false; D.skip.hidden = true; endClip();
-    const note = opts.live ? 'The video did not play here. The film can be drawn live instead.' : opts.welcome ? 'A flight over the valley, set to music. 3 min 38 s, with sound.' : 'The opening film. 3 min 38 s.';
-    const c = card(`<div class="f-box" role="dialog" aria-label="The opening film"><p class="f-ja" lang="ja">川辺</p><h2>Kawabe</h2><p class="f-note">${note}</p><button type="button" class="f-go" disabled>Making ready…</button><button type="button" class="f-save" hidden>Save it as a video</button><button type="button" class="f-no">${SKIP}<span>${opts.welcome ? 'Skip' : 'Close'}</span></button></div>`);
-    const go = c.querySelector('.f-go'), no = c.querySelector('.f-no'), sv = c.querySelector('.f-save');
-    const ready = () => { if (!go.isConnected) return; go.disabled = false; go.textContent = opts.live ? 'Watch it live' : 'Watch the opening'; sv.hidden = !!opts.welcome; go.focus?.({ preventScroll: true }); };
+    const which = opts.flight ? 'flight' : 'opening';
+    const note = opts.live ? 'The video did not play here. The long flight over the valley can be drawn live instead.' : opts.flight ? 'A flight over the valley drawn by the game, with the credits. 3 min 38 s.' : opts.welcome ? 'The year bell, the wind, and a stranger on it. 1 min 35 s, with sound.' : 'The opening film. 1 min 35 s.';
+    const c = card(`<div class="f-box" role="dialog" aria-label="The opening film"><p class="f-ja" lang="ja">川辺</p><h2>Kawabe</h2><p class="f-note">${note}</p><button type="button" class="f-go" disabled>Making ready…</button><button type="button" class="f-save" data-b="flight" hidden>The long flight, with credits</button><button type="button" class="f-save" data-b="save" hidden>Save it as a video</button><button type="button" class="f-no">${SKIP}<span>${opts.welcome ? 'Skip' : 'Close'}</span></button></div>`);
+    const go = c.querySelector('.f-go'), no = c.querySelector('.f-no'), sv = c.querySelector('[data-b="save"]'), fl = c.querySelector('[data-b="flight"]');
+    const ready = () => { if (!go.isConnected) return; go.disabled = false; go.textContent = opts.live ? 'Watch it live' : opts.flight ? 'Watch the long flight' : 'Watch the opening'; sv.hidden = !opts.flight && !opts.live; fl.hidden = !!(opts.welcome || opts.flight || opts.live); go.focus?.({ preventScroll: true }); };
     F.fonts();
     if (opts.live) { Promise.all([F.load(), F.ready()]).then(ready, (e) => { go.textContent = 'The song did not arrive'; console.warn(e); }); }
     else {
-      const clipNow = makeClip({ progress: (k) => { if (go.isConnected) go.textContent = `Making ready… ${Math.round(k * 100)}%`; }, ready: () => { if (!streams()) ready(); } });
-      if (streams()) ready(); else clipNow.open();       // (without a MediaSource the whole film is fetched before it can be offered)
+      const clipNow = makeClip(which, { progress: (k) => { if (go.isConnected) go.textContent = `Making ready… ${Math.round(k * 100)}%`; }, ready: () => { if (!clipNow.streams) ready(); } });
+      if (clipNow.streams) ready(); else clipNow.open();       // (without a MediaSource the whole film is fetched before it can be offered)
     }
     go.addEventListener('click', () => (opts.live ? F.play() : startClip()));
     no.addEventListener('click', () => { try { localStorage.setItem(SEEN, '1'); } catch { /* as above */ } endClip(); F.close(); });
+    fl.addEventListener('click', () => F.offer({ flight: true }));
     sv.addEventListener('click', () => { endClip(); F.saver?.(); });
   };
   return F;

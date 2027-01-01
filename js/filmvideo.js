@@ -1,17 +1,21 @@
 // The opening as a video (docs/adr/0058): the two films the owner saved from the game, made small enough to stream, one tall and one wide. Each is a fragmented MP4
 // in two parts, the second given a copy of the header so that both are whole files. Where the browser has a MediaSource the parts are poured in as they arrive and
 // the picture starts almost at once; where it has none, both are fetched first and joined.
-const MIME = 'video/mp4; codecs="avc1.64001f,mp4a.40.2"';
-export const CLIPS = { desktop: ['video/opening-desktop-1.mp4', 'video/opening-desktop-2.mp4'], mobile: ['video/opening-mobile-1.mp4', 'video/opening-mobile-2.mp4'] };
-const source = () => { const S = window.ManagedMediaSource || window.MediaSource; return S && S.isTypeSupported?.(MIME) ? S : null; };
-export const streams = () => !!source();
+// Two films: the opening (docs/adr/0073, made in tools/film) and the long flight that the game drew of itself (0058).
+const two = (name) => [`video/${name}-1.mp4`, `video/${name}-2.mp4`], mime = (avc) => `video/mp4; codecs="${avc},mp4a.40.2"`;
+export const FILMS = {
+  opening: { wide: { urls: two('film-wide'), mime: mime('avc1.640028') }, tall: { urls: two('film-tall'), mime: mime('avc1.640020') } },
+  flight: { wide: { urls: two('opening-desktop'), mime: mime('avc1.64001f') }, tall: { urls: two('opening-mobile'), mime: mime('avc1.64001f') } },
+};
+const source = (type) => { const S = window.ManagedMediaSource || window.MediaSource; return S && S.isTypeSupported?.(type) ? S : null; };
+export const streams = (clip) => !!source(clip.mime);
 const wait = (ms) => new Promise((res) => setTimeout(res, ms));
 
 // a part without its header (the ftyp and moov boxes): what is joined on behind the part before it
 const headless = (buf) => { const v = new DataView(buf); let at = 0; while (at + 8 <= buf.byteLength) { const size = v.getUint32(at), type = v.getUint32(at + 4); if ((type !== 0x66747970 && type !== 0x6d6f6f76) || size < 8) break; at += size; } return buf.slice(at); };
 
 // Puts a clip into a video element. on.ready(): it can be asked to play (at once when streaming). on.progress(0..1), on.error(e). Returns how to let go of it.
-export function openClip(video, urls, on = {}) {
+export function openClip(video, { urls, mime: MIME }, on = {}) {
   const ac = new AbortController(); let src = null, dead = false;
   const get = async (url) => { const r = await fetch(url, { signal: ac.signal }); if (!r.ok) throw new Error(`The film did not arrive (${r.status}).`); return r; };
 
@@ -52,7 +56,7 @@ export function openClip(video, urls, on = {}) {
     if (!dead && ms.readyState === 'open') ms.endOfStream();
   }
 
-  const Source = source();
+  const Source = source(MIME);
   (Source ? poured(Source) : whole()).catch((e) => { if (!dead) on.error?.(e); });
   return { close() { if (dead) return; dead = true; ac.abort(); video.pause(); video.removeAttribute('src'); video.load(); if (src) URL.revokeObjectURL(src); } };
 }
