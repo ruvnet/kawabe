@@ -5,7 +5,7 @@ const G = (lift, gamma, gain, sat, con, vig, haze, light = 1) => ({ lift: [...li
 const mix = (a, b, t) => { const o = {}; for (const k in a) o[k] = a[k].map((v, i) => v + (b[k][i] - v) * t); return o; };
 // (toned after the opening film, docs/adr/0074: gold where the light falls, blue where it does not, and darks that are dark)
 const DAY = G([0.002, 0.009, 0.020], [1.03, 1.01, 0.99], [1.07, 1.01, 0.94], 1.14, 0.27, 0.38, 0.010);
-const DUSK = G([0.006, 0.012, 0.034], [1.27, 1.18, 1.22], [1.20, 1.04, 0.91], 1.24, 0.37, 0.44, 0.002, 1.14);          // blue in the shadows, amber in the light
+const DUSK = G([0.006, 0.012, 0.034], [1.30, 1.31, 1.27], [1.14, 1.09, 0.82], 1.16, 0.36, 0.42, 0.002, 1.26);          // blue in the shadows, amber in the light
 const DAWN = G([0.008, 0.014, 0.028], [1.28, 1.22, 1.22], [1.14, 1.04, 0.95], 1.16, 0.30, 0.38, 0.010, 1.10);          // pale, soft
 const NIGHT = G([0.000, 0.010, 0.040], [1.06, 1.14, 1.34], [1.18, 1.05, 0.99], 1.22, 0.36, 0.48, 0.000, 1.14);
 const AUTUMN = G([0.010, 0.006, 0.004], [1.05, 1.00, 0.94], [1.06, 1.00, 0.92], 1.10, 0.22, 0.38, 0.024);

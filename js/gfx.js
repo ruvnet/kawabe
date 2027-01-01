@@ -165,6 +165,7 @@ ${LAMPSTRUCT}@group(2) @binding(11) var<uniform> env: Env;
 @group(2) @binding(12) var<uniform> lamps: Lamps;
 @group(2) @binding(13) var grainTex: texture_2d<f32>;
 @group(2) @binding(14) var grains: texture_2d_array<f32>;
+@group(2) @binding(16) var archColor: texture_2d_array<f32>;      // what buildings are made of (js/surfaces.js), two sheets to each: colour and height; then how it leans, how rough it is, how open to the sky
 @group(2) @binding(15) var printTex: texture_2d<f32>;      // what has been trodden into snow and sand: 51.2 paces square, laid end to end over the world (js/tracks.js)
 ${ENVLOOK}
 ${PCSS}
@@ -260,6 +261,13 @@ fn koshi(w: vec3f, n: vec3f, d: f32) -> vec2f {
   let h = hash(pane + floor(vec2f(w.x + w.z, w.z - w.x) / 9.0) * 3.7); let room = select(0.10, 0.45 + 0.75 * hash(pane + 11.0), h > 0.26); let low = 0.72 + 0.42 * (1.0 - fract(w.y / 1.9));
   return vec2f(max(max(bars, rail), post), room * low * (0.94 + 0.06 * sin(g.misc.x * (2.0 + h * 3.0) + h * 40.0)));
 }
+// Some fronts stand open behind their bars, and there is a room in there: one of four pictures, set back from the wall so that it shifts as one walks by (after van Dongen's interior mapping).
+// rgb: what is seen of it; a: whether this window is open at all
+fn room(w: vec3f, n: vec3f, v: vec3f, d: f32, always: bool) -> vec4f {
+  if (textureDimensions(archColor).x < 2) { return vec4f(0.0); } let side = abs(n.x) > abs(n.z); let u = select(w.x, w.z, side); let cell = floor(vec2f(u / 1.84, w.y / 1.9)); let h = hash(cell * 1.7 + floor((w.x + w.z + w.y) / 23.0) + 2.0); if (h < 0.52 && !always) { return vec4f(0.0); }
+  let vu = select(v.x, v.z, side); let vn2 = max(abs(dot(v, n)), 0.22); var p = vec2f(u / 1.84, w.y / 1.9) - cell; let off = vec2f(vu, v.y) / vn2 * 0.55; p -= off / vec2f(1.84, 1.9) * 0.62; p = (p - 0.5) * 0.80 + 0.5; let edge = smoothstep(0.0, 0.03, min(min(p.x, 1.0 - p.x), min(p.y, 1.0 - p.y)));
+  p = clamp(p, vec2f(0.012), vec2f(0.988)); let q = floor(h * 97.0) % 4.0; let uv = (vec2f(p.x, 1.0 - p.y) + vec2f(q % 2.0, floor(q / 2.0))) * 0.5; return vec4f(textureSampleLevel(archColor, repSmp, uv, 20, min(max(log2(d * g.atm.x * 560.0) - 0.4, 0.0), 5.0)).rgb * (0.25 + 0.75 * edge), 1.0);
+}
 fn matDetail(col: vec3f, a: f32, w: vec3f, n: vec3f) -> vec3f {
   if (a > -1.5) { return col; }
   let m = i32(round(-a)); var c = col;
@@ -293,14 +301,70 @@ fn laid(s: Surf, c: vec4f, k: i32, uv: vec2f, T: vec3f, B: vec3f, lod: f32, bump
   return Surf(s.alb * mix(vec3f(1.0), c.rgb / 0.42, tint), normalize(s.n + (T * h.x + B * h.y) * bump), d.b, 0.0, d.a);
 }
 fn mossy(s: Surf, uv: vec2f, T: vec3f, B: vec3f, d: f32, much: f32) -> Surf { let q = grainOf(3, uv, d, 1.1); let m = smoothstep(0.25, 0.75, much + (q.tone - 1.0) * 0.45); return Surf(mix(s.alb, vec3f(0.23, 0.29, 0.13) * q.tone, m * 0.85), normalize(s.n + (T * q.h.x + B * q.h.y) * 0.9 * m), mix(s.rough, 0.97, m), 0.0, mix(s.ao, 0.5 + 0.5 * q.tone, m * 0.7)); }
+// One of the materials of js/surfaces.js ARCH, laid on a face. q: the place on it in metres, along T and B; size: how many metres the picture covers; deep: how far its hollows go in, in metres.
+// Near by, the line of sight is walked down into its heights, so that a stone stands before the joint behind it, and a short walk toward the light says what its own stones shade.
+fn arch(s: Surf, k: i32, q0: vec2f, size: vec2f, T: vec3f, B: vec3f, w: vec3f, n: vec3f, d: f32, deep: f32, bump: f32, tint: f32) -> Surf {
+  let lod = max(log2(d * g.atm.x * f32(textureDimensions(archColor).x) / min(size.x, size.y)) - 0.45, 0.0); var q = q0 / size; var shade1 = 1.0; let near = (1.0 - smoothstep(11.0, 19.0, d)) * step(1.5, g.atm.z);
+  if (near > 0.01 && deep > 0.004) {
+    let v = (g.camPos.xyz - w) / d; let up = max(dot(v, n), 0.30); let along = vec2f(dot(v, T), dot(v, B)) / up * (deep * near) / size; let steps = select(8, 14, g.atm.z > 2.5); let st = 1.0 / f32(steps); var y = 1.0; var h = textureSampleLevel(archColor, repSmp, q, k * 2, lod).a; var was = 0.0;
+    for (var i = 0; i < steps; i++) { if (y <= h) { break; } was = y - h; y -= st; q -= along * st; h = textureSampleLevel(archColor, repSmp, q, k * 2, lod).a; }
+    let over = max(h - y, 0.0); let f = over / max(over + was, 0.001); q += along * st * f; y += st * f;
+    if (g.atm.z > 2.5) { let l = normalize(g.sunDir.xyz); let lu = dot(l, n); if (lu > 0.02) { let sl = vec2f(dot(l, T), dot(l, B)) / max(lu, 0.25) * (deep * near) / size; for (var i = 1; i < 4; i++) { let t = f32(i) * 0.22; shade1 = min(shade1, 1.0 - clamp((textureSampleLevel(archColor, repSmp, q + sl * t, k * 2, lod).a - y - t) * 3.2, 0.0, 0.62)); } } }
+  }
+  let c = textureSampleLevel(archColor, repSmp, q, k * 2, lod); let e = textureSampleLevel(archColor, repSmp, q, k * 2 + 1, lod); let h2 = (e.rg * 255.0 - 127.5) / 127.5;
+  return Surf(s.alb * mix(vec3f(1.0), c.rgb / 0.42, tint) * mix(1.0, shade1, 0.75), normalize(n + (T * h2.x + B * h2.y) * bump), e.b, 0.0, min(e.a, shade1 * 0.4 + 0.6));
+}
+// Timber has a grain, and it runs the long way of whatever was cut from it: geo.js writes that way into the number of its material (.2 along x, .35 along z, nothing: upright)
+fn timber(s: Surf, k: i32, a: f32, w: vec3f, n: vec3f, d: f32, size: vec2f, deep: f32, bump: f32, tint: f32) -> Surf {
+  let f = fract(-a); let an = abs(n); var way = vec3f(0.0, 1.0, 0.0); if (f > 0.28 && f < 0.42) { way = vec3f(0.0, 0.0, 1.0); } else if (f > 0.1 && f < 0.28) { way = vec3f(1.0, 0.0, 0.0); } else if (an.y > 0.72) { way = vec3f(0.0, 0.0, 1.0); }
+  let dom = select(select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), an.x > an.z), vec3f(0.0, 1.0, 0.0), an.y > max(an.x, an.z));
+  if (dot(dom, way) > 0.5) { let T = dom.yzx; let B = dom.zxy; var e = arch(s, k, vec2f(dot(w, T), dot(w, B) * 0.12), size * 0.6, T, B, w, n, d, 0.0, bump * 0.4, tint * 0.6); e.alb *= 0.72; return e; }      // (sawn across: the end of the grain, darker)
+  let T = abs(cross(dom, way)); let own3 = hash(floor(vec2f(dot(w, T) * 0.37 + dot(w, dom) * 0.7, dot(w, dom) * 0.9))); return arch(s, k, vec2f(dot(w, T) + own3 * 3.1, dot(w, way) + own3 * 5.7), size, T, way, w, n, d, deep, bump, tint);
+}
+// water that has run down a wall for years: pale or dark streaks under the eaves, and green where it never dries
+fn stained(s: Surf, w: vec3f, n: vec3f, d: f32, much: f32) -> Surf {
+  let u = select(w.x, w.z, abs(n.x) > abs(n.z)); let run = vn(vec2f(u * 3.1, w.y * 0.22)) * 0.55 + vn(vec2f(u * 9.7 + 3.0, w.y * 0.5)) * 0.45; let blot = vn(vec2f(u, w.y) * 0.55 + 9.0) * 0.6 + vn(vec2f(u, w.y) * 2.3) * 0.4; var o = s;
+  o.alb *= 1.0 - much * (0.34 * smoothstep(0.52, 0.86, run) + 0.20 * smoothstep(0.50, 0.85, blot)) * (1.0 - abs(n.y)); return o;
+}
 fn built(col: vec3f, a: f32, w: vec3f, n: vec3f, d: f32) -> Surf {                                   // timber, stone, thatch, plaster, tile, trodden earth: laid from the side it is seen from
   var s = Surf(col, n, 0.86, 0.0, 1.0); if (a > -1.5) { return s; }
   let m = i32(round(-a)); let an = abs(n); var k = 8; var tile = 1.5; var bump = 0.9; var tint = 0.9;
   if (m == 2) { k = 5; tile = 1.7; bump = 1.1; } else if (m == 3) { k = 6; tile = 1.35; bump = 0.8; } else if (m == 5) { k = 7; tile = 2.4; bump = 0.7; } else if (m == 6) { k = 9; tile = 1.1; bump = 0.6; } else if (m == 7) { k = 2; tile = 2.1; bump = 1.0; }
+  if (textureDimensions(archColor).x > 1) {      // (until they are here, as it was)
+    let side = an.x > an.z; let TH = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), side); let UPV = vec3f(0.0, -1.0, 0.0); let flatU = an.y > 0.72; let P = select(vec2f(dot(w, TH), -w.y), w.xz, flatU); let T1 = select(TH, vec3f(1.0, 0.0, 0.0), flatU); let B1 = select(UPV, vec3f(0.0, 0.0, 1.0), flatU);
+    if (m == 3) { var t = timber(s, 2, a, w, n, d, vec2f(0.62, 1.25), 0.0, 0.55, 0.62); t.rough = clamp(t.rough + 0.30, 0.45, 0.92); return t; }
+    if (m == 17) { return stained(timber(s, 1, a, w, n, d, vec2f(1.9, 1.9), 0.022, 1.0, 0.92), w, n, d, 0.8); }
+    if (m == 10) { var t = timber(s, 7, a, w, n, d, vec2f(1.05, 1.05), 0.006, 0.8, 0.0); let c0 = textureSampleLevel(archColor, repSmp, vec2f(dot(w, TH), w.y) / 1.05, 14, lodAt(d, 0.55)); let old = smoothstep(0.66, 0.86, vn(w.xz * 1.3 + w.y * 0.9) * 0.55 + vn(vec2f(dot(w, TH) * 5.0, w.y * 2.0)) * 0.45 + (c0.r - c0.b) * 0.5) * 0.85; let lum1 = dot(c0.rgb, vec3f(0.3, 0.6, 0.1)) / 0.42;
+      t.alb = mix(col * (0.88 + 0.20 * lum1 * 0.5), vec3f(0.27, 0.205, 0.15) * lum1, old); t.rough = mix(0.34, 0.82, old); return stained(t, w, n, d, 0.5); }
+    if (m == 5) { let o2 = vec2f(hash(floor(P / 2.7)), hash(floor(P / 2.7) + 7.0)) * 0.0; var t = arch(s, 3, P + o2, vec2f(2.6, 2.6), T1, B1, w, n, d, 0.0, 1.1, 0.75); let t2 = textureSampleLevel(archColor, repSmp, P.yx / 4.3 + 0.37, 6, lodAt(d, 4.3) + 1.0); t.alb *= mix(vec3f(1.0), t2.rgb / 0.42, 0.45); return stained(t, w, n, d, 1.0); }
+    if (m == 18 || (m == 4 && !flatU && d > 0.0 && f32(a) < -3.9 && f32(a) > -4.1 && col.r < 0.0)) { var t = arch(s, 0, P, vec2f(3.3, 3.3), T1, B1, w, n, d, 0.13, 1.25, 0.95); let wet = (1.0 - smoothstep(${WATER_Y.toFixed(2)} + 0.15, ${WATER_Y.toFixed(2)} + 1.5, w.y + vn(P * 1.1) * 0.7)) * (1.0 - n.y); t.alb = mix(t.alb, t.alb * vec3f(0.42, 0.52, 0.36), wet * 0.85); t.rough = mix(t.rough, 0.36, wet * 0.7); let g2 = smoothstep(0.58, 0.82, vn(P * 0.5 + 3.0) * 0.6 + vn(P * 2.1) * 0.4) * 0.8; if (g2 > 0.03) { t = mossy(t, P, T1, B1, d, g2); } return stained(t, w, n, d, 0.7); }
+    if (m == 6) {
+      if (an.y < 0.34) {      // the edge of a roof, seen from the front: a row of round ends, one to each ridge of tiles
+        let p = vec2f(fract(dot(w, TH) / 0.30 + 0.0) - 0.5, 0.0); let bead = smoothstep(0.30, 0.20, abs(p.x)); s.alb = col * (0.68 + 0.50 * bead); s.n = normalize(n + TH * p.x * 2.4 * bead); s.rough = 0.5; return s; }
+      let dir = normalize(vec3f(n.x, 0.0, n.z) + vec3f(0.0001, 0.0, 0.0)); let T2 = vec3f(-dir.z, 0.0, dir.x); let B2 = normalize(vec3f(dir.x * n.y, -length(n.xz), dir.z * n.y)); let run2 = vec2f(dot(w, T2), dot(w, dir) * 1.22);
+      var t = arch(s, 5, run2, vec2f(1.20, 1.45), T2, B2, w, n, d, 0.075, 1.15, 1.0); let old = smoothstep(0.55, 0.85, vn(run2 * 0.45 + 5.0) * 0.6 + vn(run2 * 1.7) * 0.4); t.alb *= 0.92 + 0.26 * vn(run2 * vec2f(0.5, 0.18)); t.alb = mix(t.alb, t.alb * vec3f(0.88, 0.98, 0.74) + vec3f(0.012, 0.018, 0.0), old * 0.55 * (1.0 - t.ao * 0.5)); return t; }
+    if (m == 27) { let r = room(w, n, normalize(g.camPos.xyz - w), d, true); s.alb = r.rgb * 0.6; s.rough = 0.9; s.ao = 0.6; return s; }
+    if (m == 20) { var t = arch(s, 15, w.xz, vec2f(2.8, 2.8), vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), w, n, d, 0.03, 1.1, 0.95); t.alb *= 0.86 + 0.26 * vn(w.xz * 0.35); return t; }      // raked gravel
+    if (m == 26) { var t = arch(s, 14, P, vec2f(1.5, 1.5), T1, B1, w, n, d, 0.0, 0.7, 0.62); return stained(t, w, n, d, 0.4); }      // granite, cut and left out in the rain
+    if (m == 25) { var t = arch(s, 13, vec2f(dot(w, TH), -w.y), vec2f(1.5, 1.5), TH, UPV, w, n, d, 0.05, 1.5, 0.9); t.rough = 0.62; return t; }      // carved boards
+    if (m >= 21 && m <= 24) {      // a picture set on a face: where on it is told in the place of the colour (js/city.js panel)
+      var k2 = 8; var deep2 = 0.05; var b2 = 1.4; if (m == 21) { k2 = 9; deep2 = 0.0; b2 = 0.8; } else if (m == 22) { k2 = 11; deep2 = 0.03; b2 = 1.3; } else if (m == 24) { k2 = 12; deep2 = 0.0; b2 = 0.9; }
+      var t = arch(Surf(vec3f(0.42), n, 0.8, 0.0, 1.0), k2, col.rg, vec2f(1.0, 1.0), T1 * select(-1.0, 1.0, col.b > 0.5), B1, w, n, d * 0.6, deep2, b2, 1.0);
+      t.alb *= 0.9; if (m == 21) { let fold = sin(dot(w, TH) * 11.0 + sin(w.y * 2.0 + w.x) * 0.8); t.n = normalize(t.n + TH * fold * 0.24); t.alb *= 0.86 + 0.16 * fold; } if (m == 24) { t.metal = 0.35; t.rough = 0.38; } return t; }
+    if (m == 19) { var t = arch(s, 6, P, vec2f(0.42, 0.42), T1, B1, w, n, d, 0.0, 0.9, 0.8); let fold = sin(dot(w, TH) * 11.0 + sin(w.y * 2.0 + w.x) * 0.8); t.n = normalize(t.n + TH * fold * 0.22 * (1.0 - an.y)); t.rough = 0.9; return t; }
+  }
   var uv = w.xz; var T = vec3f(1.0, 0.0, 0.0); var B = vec3f(0.0, 0.0, 1.0);
   if (an.y < select(0.72, 0.97, m == 2)) { B = vec3f(0.0, -1.0, 0.0); let y = -w.y * select(1.0, 1.35, m == 2); if (an.x > an.z) { uv = vec2f(w.z, y); T = vec3f(0.0, 0.0, 1.0); } else { uv = vec2f(w.x, y); } }
   if (m == 16) { s.rough = 0.8; return s; }
-  if (m == 15) { let q = koshi(w, n, d); s.alb = mix(vec3f(0.62, 0.55, 0.40), col, q.x); s.rough = 0.7; s.ao = 0.72 + 0.28 * q.x; return s; }
+  if (m == 15) { let q = koshi(w, n, d); let TH = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), an.x > an.z); let u = dot(w, TH); var bar = col; var pap = vec3f(0.62, 0.55, 0.40); s.rough = mix(0.88, 0.62, q.x);
+    if (textureDimensions(archColor).x > 1) { let lo = lodAt(d, 0.5); bar *= 0.55 + 0.9 * dot(textureSampleLevel(archColor, repSmp, vec2f(u / 0.5, w.y / 1.2), 4, lo).rgb, vec3f(0.79)); pap *= 0.45 + 0.55 * textureSampleLevel(archColor, repSmp, vec2f(u, w.y) / 0.6, 12, lo).g / 0.42; }
+    { let r = room(w, n, normalize(g.camPos.xyz - w), d, false); pap = mix(pap, r.rgb * 0.55, r.a); }
+    let edge3 = (fract(u / 0.115) - 0.5) * 2.0; s.n = normalize(n - TH * sign(edge3) * (1.0 - smoothstep(0.55, 1.0, abs(edge3))) * 0.9 * q.x * (1.0 - smoothstep(10.0, 24.0, d))); s.alb = mix(pap, bar, q.x); s.ao = 0.55 + 0.45 * q.x; return s; }
+  if (m == 14 && textureDimensions(archColor).x > 1) {      // a street of worn flags, always a little wet: where the water lies it is dark and throws the lanterns back
+    let U3 = vec3f(1.0, 0.0, 0.0); let V3 = vec3f(0.0, 0.0, 1.0); let turnQ = hash(floor(w.xz / 11.0)); var t = arch(s, 4, w.xz, vec2f(3.0, 3.0), U3, V3, w, n, d, 0.028, 1.35, 0.95); let high = textureSampleLevel(archColor, repSmp, w.xz / 3.0, 8, lodAt(d, 1.5)).a; let t3 = textureSampleLevel(archColor, repSmp, w.zx / 7.9 + 0.31, 8, lodAt(d, 7.9) + 1.0).rgb / 0.42;
+    t.alb *= mix(vec3f(1.0), t3, 0.35); let damp2 = smoothstep(0.30, 0.78, vn(w.xz * 0.31 + 4.0) * 0.58 + vn(w.xz * 1.2) * 0.30 + (1.0 - high) * 0.34); let lowq = smoothstep(0.62, 0.90, damp2 + (1.0 - high) * 0.30);
+    t.alb *= mix(vec3f(0.92), vec3f(0.46, 0.48, 0.52), damp2); t.rough = mix(t.rough * 0.85, 0.14, damp2 * 0.8 + lowq * 0.2); t.n = normalize(mix(t.n, n, lowq * 0.75)); return t;
+  }
   if (m == 14) {      // a street of great flags, worn smooth and always a little wet: laid in courses, each stone its own shade, the joints dark between them
     let course = floor(w.z / 0.52); let p = vec2f(w.x / 0.84 + hash(vec2f(course, 3.0)) * 0.9, w.z / 0.52); let id = floor(p); let f = abs(fract(p) - 0.5) * 2.0; let far = smoothstep(14.0, 60.0, d); let e = 0.02 + d * 0.006;
     let gap = max(smoothstep(0.955 - e, 0.985, f.x), smoothstep(0.935 - e, 0.975, f.y)) * (1.0 - far); let own2 = hash(id + 5.0); let t = textureSampleLevel(surfColor, repSmp, w.xz / 1.9 + own2 * 3.0, 8, lodAt(d, 1.9));
@@ -489,10 +553,11 @@ fn fibre(t: vec3f, v: vec3f, l: vec3f, alb: vec3f, jit: f32) -> vec3f {
 fn shade(i: VO) -> vec4f {
   if (abs(kind() - 2.0) < 0.5) { if (g.cold.z > 0.5) { return vec4f(drowned(vec3f(0.0), i.wpos, true), 1.0); } return vec4f(skyColor(normalize(i.wpos - g.camPos.xyz)), 1.0); }
   let n0 = normalize(i.n); let l = normalize(g.sunDir.xyz); let toEye = g.camPos.xyz - i.wpos; let away = length(toEye); farOff = away; let v = toEye / away; let rich = g.atm.z > 0.5;
-  var sway = max(i.a, 0.0); var emis = 0.0; var glow = 0.0;
+  var sway = max(i.a, 0.0); var emis = 0.0; var glow = 0.0; var shine = vec3f(2.7, 1.02, 0.19);      // (shine: the colour of what is lit from within)
   if (i.a < 0.0 && i.a > -1.1) { emis = -i.a; } else if (i.a <= -1.1 && i.a > -1.5) { glow = 1.0; }
   if (i.a <= -15.5 && i.a > -16.5 && kind() < 0.5) { let rib = 0.80 + 0.20 * smoothstep(0.10, 0.45, abs(fract(i.wpos.y * 17.0) - 0.5)); let nv = clamp(dot(n0, v), 0.0, 1.0); emis = mix(rib, 0.92, smoothstep(10.0, 26.0, away)) * (0.34 + 0.44 * nv) * (0.95 + 0.05 * sin(g.misc.x * 2.3 + i.wpos.x * 3.0 + i.wpos.z * 1.7)); }
-  if (i.a < -14.5 && i.a > -15.5 && kind() < 0.5) { let q = koshi(i.wpos, n0, away); emis = (1.0 - q.x) * q.y; }
+  if (i.a < -26.5 && i.a > -27.5 && kind() < 0.5) { let rm = room(i.wpos, n0, v, away, true); if (rm.a > 0.5) { shine = rm.rgb * rm.rgb * vec3f(2.3, 1.75, 1.05) + rm.rgb * 0.22; } else { shine = vec3f(1.3, 0.52, 0.12); } emis = 0.95; }      // an open door
+  if (i.a < -14.5 && i.a > -15.5 && kind() < 0.5) { let q = koshi(i.wpos, n0, away); let v4 = v / max(abs(dot(v, n0)), 0.35); let back = koshi(i.wpos - v4 * 0.05, n0, away); let rm = room(i.wpos, n0, v, away, false); if (rm.a > 0.5) { shine = rm.rgb * rm.rgb * vec3f(2.3, 1.75, 1.05) + rm.rgb * 0.22; emis = (1.0 - q.x) * 0.92; } else { emis = (1.0 - q.x) * q.y * (1.0 - 0.45 * back.x * (1.0 - smoothstep(9.0, 20.0, away))); } }
   if (kind() > 3.5) { sway = 0.0; emis = 0.0; glow = step(0.3, i.a - floor(i.a + 0.2)); }   // a person: no wind; parts tagged .4 or .7 are self-lit
   if (kind() < 0.5 && g.hero.w > 0.0 && i.wpos.y > g.hero.y + 2.5) {                 // whatever stands between the camera and the hero is stippled away
     let toH = g.hero.xyz + vec3f(0.0, 0.9, 0.0) - g.camPos.xyz; let toF = i.wpos - g.camPos.xyz; let t = dot(toF, toH) / dot(toH, toH);
@@ -501,9 +566,9 @@ fn shade(i: VO) -> vec4f {
   var sf: Surf;
   if (kind() > 3.5) { sf = Surf(i.col, n0, select(0.82, skinRough, skinRough >= 0.0), skinMetal, 1.0); }
   else if (kind() > 2.5 && rich) { sf = soil(i.col, i.wpos, n0, away); }
-  else if (rich && i.a < -19.0) { sf = peak(i.col, i.wpos - o.model[3].xyz, n0, away); }
+  else if (rich && i.a < -39.0) { sf = peak(i.col, i.wpos - o.model[3].xyz, n0, away); }
   else if (rich) { let bark = i.a >= 0.0 && i.a < 0.42 && i.col.r > i.col.g * 1.17 && i.col.r < 0.42; sf = built(i.col, select(i.a, -8.0, bark), i.wpos, n0, away); if (i.a > 0.0 && !bark) { sf.rough = 0.62; } }
-  else { sf = Surf(matDetail(i.col, select(i.a, 0.0, i.a < -19.0), i.wpos, n0), n0, 0.9, 0.0, 1.0); }
+  else { sf = Surf(matDetail(i.col, select(i.a, 0.0, i.a < -39.0), i.wpos, n0), n0, 0.9, 0.0, 1.0); }
   var n = sf.n;
   let wrap = clamp((dot(n, l) + 0.3) / 1.3, 0.0, 1.0); let sun = shadow(i.wpos + l * select(0.0, 0.22, dot(hairT, hairT) > 0.25), n0, i.pos.xy) * cloud(i.wpos.xz);      /* (hair looks for its shade a little way toward the sun: its own cards would lie on it in blocks) */
   let lit = wrap * sun; let isHair = dot(hairT, hairT) > 0.25; var litD = lit; if (isHair) { let tl = dot(hairT, l); litD = mix(wrap, sqrt(max(1.0 - tl * tl, 0.0)), 0.5) * sun; }      // (a fibre is lit most when the light is square to it, whichever way its card happens to face)
@@ -604,11 +669,11 @@ fn shade(i: VO) -> vec4f {
   let lv = g.lamp.xyz - i.wpos; let la = clamp(1.0 - length(lv) / max(g.lamp.w, 0.01), 0.0, 1.0);
   col += alb * g.lampCol.rgb * la * la * (0.45 + 0.55 * clamp(dot(n, normalize(lv + vec3f(0.0, 0.0001, 0.0))), 0.0, 1.0));   // the lantern the hero carries
   if (lamps.n.x > 0.5) { let flag = kind() < 0.5 && i.a < -13.5 && i.a > -14.5; col += lampsOn(i.wpos, n, v, alb * select(1.0, 1.5, flag), sf.rough, vec3f(select(0.04, 0.16, flag))); }                                                                       // and those that hang about the valley
-  col = mix(col, vec3f(2.7, 1.16, 0.27), emis * g.misc.y);
+  col = mix(col, shine, emis * g.misc.y);
   col = mix(col, i.col * 2.4, glow);
   col = grade(col);
   col = mix(col, o.tint.rgb, o.tint.a);
-  return vec4f(fogged(col, select(i.wpos, mix(g.camPos.xyz, i.wpos, 0.54), kind() < 0.5 && i.a < -19.0)), select(o.params.x, 1.0, kind() > 3.5));      // (the great peaks are further off than the haze lets anything be seen: for them it is thinned)
+  return vec4f(fogged(col, select(i.wpos, mix(g.camPos.xyz, i.wpos, 0.54), kind() < 0.5 && i.a < -39.0)), select(o.params.x, 1.0, kind() > 3.5));      // (the great peaks are further off than the haze lets anything be seen: for them it is thinned)
 }
 // water: waves that run with the river, light lost with depth, the sky and the dark banks in its face, a glitter where the sun is, and foam at the edges
 fn waves(p: vec2f, t: f32) -> vec3f {                                                              // height, and its slope along x and z
@@ -945,7 +1010,7 @@ export async function createRenderer(canvas, opts = {}) {
     { binding: 0, visibility: 3, texture: { sampleType: 'depth' } }, { binding: 1, visibility: 3, sampler: { type: 'comparison' } },
     { binding: 2, visibility: 3, texture: {} }, { binding: 3, visibility: 3, sampler: {} }, { binding: 4, visibility: 2, texture: {} }, { binding: 5, visibility: 3, texture: { viewDimension: '2d-array' } }, { binding: 6, visibility: 2, texture: { viewDimension: '2d-array' } },
     { binding: 7, visibility: 3, texture: {} }, { binding: 8, visibility: 2, texture: {} }, { binding: 9, visibility: 3, sampler: {} },
-    { binding: 10, visibility: 3, texture: { viewDimension: '2d-array' } }, { binding: 11, visibility: 3, buffer: {} }, { binding: 12, visibility: 3, buffer: {} }, { binding: 13, visibility: 3, texture: {} }, { binding: 14, visibility: 2, texture: { viewDimension: '2d-array' } }, { binding: 15, visibility: 3, texture: {} }] });
+    { binding: 10, visibility: 3, texture: { viewDimension: '2d-array' } }, { binding: 11, visibility: 3, buffer: {} }, { binding: 12, visibility: 3, buffer: {} }, { binding: 13, visibility: 3, texture: {} }, { binding: 14, visibility: 2, texture: { viewDimension: '2d-array' } }, { binding: 15, visibility: 3, texture: {} }, { binding: 16, visibility: 2, texture: { viewDimension: '2d-array' } }] });
   const lit = device.createShaderModule({ code: LIT }), sh = device.createShaderModule({ code: COMMON }), grassMod = device.createShaderModule({ code: GRASS }), postMod = device.createShaderModule({ code: POST });
   const vbuf = [{ arrayStride: VERT * 4, attributes: [
     { shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' },
@@ -1002,9 +1067,9 @@ export async function createRenderer(canvas, opts = {}) {
   const grainsAll = grainStack(device, small ? 256 : 512), grainsView = grainsAll.view, matsynth = createMatsynth(device, grainsAll, { soft: pretend(adapter), ask: opts.matsynth || 0 }), NOMELT = new Float32Array(16);           // bark, cloth, rushes, moss, old paint, snow, sand, bamboo: made here, not fetched
   const prints = { on: false, tex: device.createTexture({ size: [1024, 1024], format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST }) }, printView = prints.tex.createView();
   const setPrints = (data, x, y, w, h) => { prints.on = true; device.queue.writeTexture({ texture: prints.tex, origin: [x, y] }, data, { bytesPerRow: w }, [w, h]); };
-  const bindScene = () => { sBind = device.createBindGroup({ layout: bglS, entries: [shadowView, cmp, aoView, linear, lutView, surf.color, surf.detail, splatView, wornView, repeat, waveView, { buffer: envBuf }, { buffer: lampBuf }, grainView, grainsView, printView].map((resource, binding) => ({ binding, resource })) }); };
+  const bindScene = () => { sBind = device.createBindGroup({ layout: bglS, entries: [shadowView, cmp, aoView, linear, lutView, surf.color, surf.detail, splatView, wornView, repeat, waveView, { buffer: envBuf }, { buffer: lampBuf }, grainView, grainsView, printView, surf.arch].map((resource, binding) => ({ binding, resource })) }); };
   bindScene();
-  const setSurfaces = (v) => { surf = v; bindScene(); };
+  const setSurfaces = (v) => { surf = { ...surf, ...v }; bindScene(); };
   // ---- the sky's table, the clouds, and what is done to the finished scene
   const full = (code, layouts, fmt, name) => { const m = device.createShaderModule({ code }); if (name) named.push([name, m]); else extra.push(m); return device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: layouts }), vertex: { module: m, entryPoint: 'vs' }, fragment: { module: m, entryPoint: 'fs', targets: [{ format: fmt }] }, primitive: { topology: 'triangle-list' } }); }, extra = [];
   const bglV = device.createBindGroupLayout({ entries: [{ binding: 5, visibility: 2, texture: { sampleType: 'depth' } }, { binding: 6, visibility: 2, sampler: { type: 'comparison' } }, { binding: 7, visibility: 2, buffer: {} }, { binding: 0, visibility: 2, texture: {} }, { binding: 1, visibility: 2, sampler: {} }, { binding: 2, visibility: 2, texture: { viewDimension: '3d' } }, { binding: 3, visibility: 2, sampler: {} }, { binding: 4, visibility: 2, texture: {} }, { binding: 8, visibility: 2, texture: { sampleType: 'unfilterable-float' } }] });
@@ -1138,8 +1203,8 @@ export async function createRenderer(canvas, opts = {}) {
   function gatherLamps(list, at, night, time, given) {
     if (given) { lampT = -9; return lampList = given; }
     if (night < 0.08) return lampList = [];
-    if (time - lampT > 0.4 || time < lampT) { lampT = time; const all = []; for (const d of list) if (d.mesh.lights) { const m = d.obj.data; for (const l of d.mesh.lights) { if (l[3] >= (d.first || 0) + d.count) continue; const x = m[0] * l[0] + m[4] * l[1] + m[8] * l[2] + m[12], y = m[1] * l[0] + m[5] * l[1] + m[9] * l[2] + m[13], z = m[2] * l[0] + m[6] * l[1] + m[10] * l[2] + m[14]; all.push([Math.hypot(x - at[0], z - at[2]), x, y, z, l[4] || 0, l[5] || 0, l[6] || 1]); } } all.sort((a, b) => a[0] - b[0]); lampList = all.filter(l => l[0] < 60).slice(0, LAMP_MAX).map((l, i) => ({ fire: l[4], at: [l[1], l[2], l[3], l[5] || (l[4] ? 9.5 : 7.5)], col: [0, 0, 0, 0], k: l[6] * Math.min(1, (60 - l[0]) / 12), s: l[1] * 3.1 + l[3] })); }
-    for (const l of lampList) { const f = night * l.k * flicker(time, l.s, l.fire ? 1.1 : 0.28) * (l.fire ? 0.50 * (1 - 0.88 * Fi.soakAt(l.at[0], l.at[2])) : 1); l.col[0] = 2.05 * f; l.col[1] = 0.93 * f; l.col[2] = 0.27 * f; } return lampList;
+    if (time - lampT > 0.4 || time < lampT) { lampT = time; const all = []; for (const d of list) if (d.mesh.lights) { const m = d.obj.data; for (const l of d.mesh.lights) { if (l[3] >= (d.first || 0) + d.count) continue; const x = m[0] * l[0] + m[4] * l[1] + m[8] * l[2] + m[12], y = m[1] * l[0] + m[5] * l[1] + m[9] * l[2] + m[13], z = m[2] * l[0] + m[6] * l[1] + m[10] * l[2] + m[14]; all.push([Math.hypot(x - at[0], z - at[2]), x, y, z, l[4] || 0, l[5] || 0, l[6] || 1]); } } all.sort((a, b) => a[0] - b[0]); lampList = all.filter(l => l[0] < 60).slice(0, LAMP_MAX).map((l, i) => ({ fire: l[4], at: [l[1], l[2], l[3], l[5] || (l[4] ? 9.5 : 7.5)], col: [0, 0, 0, 0], k: l[6] * Math.min(1, (60 - l[0]) / 12), air: l[5] ? 0.13 : 1, s: l[1] * 3.1 + l[3] })); }
+    for (const l of lampList) { const f = night * l.k * flicker(time, l.s, l.fire ? 1.1 : 0.28) * (l.fire ? 0.50 * (1 - 0.88 * Fi.soakAt(l.at[0], l.at[2])) : 1); l.col[0] = 2.05 * f; l.col[1] = 0.93 * f; l.col[2] = 0.27 * f; l.col[3] = l.air; } return lampList;
   }
   // a mesh as large as the valley is sorted into square tiles, so that a view draws only those it can see (docs/adr/0010)
   function tiled(m, size) {
@@ -1149,7 +1214,7 @@ export async function createRenderer(canvas, opts = {}) {
     for (let i = 0; i < n; i++) { const o = i * T3, x = (d[o] + d[o + VERT] + d[o + VERT * 2]) / 3, z = (d[o + 2] + d[o + VERT + 2] + d[o + VERT * 2 + 2]) / 3, k = Math.max(0, Math.min(W - 1, Math.floor((x - x0) / size))) + Math.max(0, Math.min(W - 1, Math.floor((z - z0) / size))) * W; key[i] = k; cnt[k + 1]++; }
     for (let k = 0; k < W * W; k++) cnt[k + 1] += cnt[k]; const at = cnt.slice(), out = new Float32Array(d.length); for (let i = 0; i < n; i++) out.set(d.subarray(i * T3, i * T3 + T3), at[key[i]]++ * T3);
     const tiles = []; for (let k = 0; k < W * W; k++) { const a = cnt[k], b = cnt[k + 1]; if (a === b) continue; const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let v = a * 3; v < b * 3; v++) for (let c = 0; c < 3; c++) { const q = out[v * VERT + c]; if (q < lo[c]) lo[c] = q; if (q > hi[c]) hi[c] = q; } tiles.push({ first: a * 3, count: (b - a) * 3, lo, hi }); }
-    return { data: out, count: m.count, tiles };
+    return { data: out, count: m.count, tiles, lamps: m.lamps, fires: m.fires };
   }
   // the six planes of a view, and the runs of tiles that lie before all of them (neighbours are joined, to keep the calls few)
   const planesOf = (m) => [[m[3] + m[0], m[7] + m[4], m[11] + m[8], m[15] + m[12]], [m[3] - m[0], m[7] - m[4], m[11] - m[8], m[15] - m[12]], [m[3] + m[1], m[7] + m[5], m[11] + m[9], m[15] + m[13]], [m[3] - m[1], m[7] - m[5], m[11] - m[9], m[15] - m[13]], [m[2], m[6], m[10], m[14]], [m[3] - m[2], m[7] - m[6], m[11] - m[10], m[15] - m[14]]];

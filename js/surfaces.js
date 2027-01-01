@@ -10,7 +10,7 @@ const sheet = async (url) => { const r = await fetchAgain(url); return createIma
 
 export function blankSurfaces(device) {                       // until the sheets are here (or if they never come): plain colour, as smooth as chalk
   const mk = (px) => { const t = device.createTexture({ size: [1, 1, N], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST }); for (let i = 0; i < N; i++) device.queue.writeTexture({ texture: t, origin: [0, 0, i] }, new Uint8Array(px), { bytesPerRow: 4 }, [1, 1]); return t.createView({ dimension: '2d-array' }); };
-  return { color: mk([107, 107, 107, 128]), detail: mk([128, 128, 217, 255]), ready: false };
+  return { color: mk([107, 107, 107, 128]), detail: mk([128, 128, 217, 255]), arch: mk([107, 107, 107, 128]), ready: false };
 }
 export async function loadSurfaces(device, pause, small) {      // small: a phone. The slopes and roughness are kept at half the size: 10 MB less to hold and to read, and not to be told apart from three steps off
   const LOSS = small ? 1 : 0;
@@ -31,6 +31,32 @@ export async function loadSurfaces(device, pause, small) {      // small: a phon
     if (pause) await pause();
   }
   ca.close?.(); ha.close?.(); return { bark, color: color.createView({ dimension: '2d-array' }), detail: detail.createView({ dimension: '2d-array' }), ready: true };
+}
+// What buildings and things are made of (docs/adr/0075; tools/tex/arch.py): a second set, twice as fine, with slopes, roughness and hollows that were measured and not worked out from the heights.
+// `half`: a phone holds it at half the size. As each level is made smaller, whatever its slopes lose in being averaged is given to its roughness (after Toksvig), so that far off a tiled roof shines
+// broadly and does not glitter.
+// The second eight are Higgsfield pictures with heights worked out for them (tools/tex/things.py): what stands about, what hangs in a doorway, and what is seen through a window.
+export const ARCH = ['stone', 'planks', 'grain', 'plaster', 'flags', 'tiles', 'linen', 'lacquer', 'kegs', 'noren', 'rooms', 'goods', 'gold', 'frieze', 'granite', 'gravel'];
+export async function loadArch(device, pause, half) {
+  const [ca, na, ha] = await Promise.all(['color', 'shape', 'high'].map((n) => sheet(`./tex/arch-${n}${half ? '-s' : ''}.webp`))), B = ca.width / 4, top = B, L = ARCH.length, levels = Math.log2(top) + 1;
+  const mk = () => device.createTexture({ size: [top, top, L * 2], mipLevelCount: levels, format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST }), both = mk(), cv = document.createElement('canvas'); cv.width = cv.height = top; const x = cv.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high';
+  for (let i = 0; i < L; i++) {
+    const at = [(i % 4) * B, (i >> 2) * B, B, B, 0, 0, top, top], read = (im) => { x.drawImage(im, ...at); return x.getImageData(0, 0, top, top).data; }, c = read(ca), h = read(ha), n = read(na);
+    for (let q = 0; q < c.length; q += 4) { c[q + 3] = h[q]; n[q + 3] = h[q + 1]; } if (pause) await pause();
+    let s = top, C = new Uint8Array(c.buffer), D = new Uint8Array(n.buffer), N = new Float32Array(s * s * 3); for (let q = 0, k = 0; q < D.length; q += 4, k += 3) { const a = (D[q] - 127.5) / 127.5, b = (D[q + 1] - 127.5) / 127.5; N[k] = a; N[k + 1] = b; N[k + 2] = Math.sqrt(Math.max(0, 1 - a * a - b * b)); }
+    for (let k = 0; k < levels; k++) {
+      device.queue.writeTexture({ texture: both, mipLevel: k, origin: [0, 0, i * 2] }, C, { bytesPerRow: s * 4 }, [s, s]); if (!k) device.queue.writeTexture({ texture: both, mipLevel: 0, origin: [0, 0, i * 2 + 1] }, D, { bytesPerRow: s * 4 }, [s, s]); if (s === 1) break;
+      const t = s >> 1, C2 = new Uint8Array(t * t * 4), D2 = new Uint8Array(t * t * 4), N2 = new Float32Array(t * t * 3);
+      for (let y = 0; y < t; y++) for (let u = 0; u < t; u++) { const a = (y * 2 * s + u * 2), b = a + 1, e = a + s, f = e + 1, o = y * t + u; for (let j = 0; j < 4; j++) C2[o * 4 + j] = (C[a * 4 + j] + C[b * 4 + j] + C[e * 4 + j] + C[f * 4 + j] + 2) >> 2;
+        let X = 0, Y = 0, Z = 0; for (const g of [a, b, e, f]) { X += N[g * 3]; Y += N[g * 3 + 1]; Z += N[g * 3 + 2]; } X /= 4; Y /= 4; Z /= 4; N2[o * 3] = X; N2[o * 3 + 1] = Y; N2[o * 3 + 2] = Z; const l = Math.min(1, Math.hypot(X, Y, Z)), r0 = (D[a * 4 + 2] + D[b * 4 + 2] + D[e * 4 + 2] + D[f * 4 + 2]) / 1020;
+        D2[o * 4] = 127.5 + 127.5 * X / (l || 1); D2[o * 4 + 1] = 127.5 + 127.5 * Y / (l || 1); D2[o * 4 + 2] = r0 * 255; D2[o * 4 + 3] = (D[a * 4 + 3] + D[b * 4 + 3] + D[e * 4 + 3] + D[f * 4 + 3] + 2) >> 2; }
+      C = C2; D = D2; N = N2; s = t; if (k < 3 && pause) await pause();
+      // (the roughness written is the surface's own and what its slopes have lost by now; the surface's own is carried on by itself)
+      if (k + 1 < levels) { const W = D.slice(); for (let o = 0; o < s * s; o++) { const l = Math.min(0.9999, Math.hypot(N[o * 3], N[o * 3 + 1], N[o * 3 + 2])), r = D[o * 4 + 2] / 255; W[o * 4 + 2] = 255 * Math.min(1, Math.sqrt(Math.sqrt(r * r * r * r + Math.min(0.5, (1 - l) / l * 1.1)))); } device.queue.writeTexture({ texture: both, mipLevel: k + 1, origin: [0, 0, i * 2 + 1] }, W, { bytesPerRow: s * 4 }, [s, s]); }
+    }
+    if (pause) await pause();
+  }
+  for (const im of [ca, na, ha]) im.close?.(); return { arch: both.createView({ dimension: '2d-array' }) };
 }
 // a small block of noise that repeats in every direction, for the clouds: r broad billows, g their ragged edges
 export function cloudNoise(device) {

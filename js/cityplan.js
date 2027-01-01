@@ -14,18 +14,19 @@ export const PAVED = [
   [48.6, 24.2, 55.4, 84, 1], [14.6, 44, 48.6, 50, 1],                                  // the back lane, and the way to it past the temple
   [-46, -30, -17, -7.5, 2], [-17, -21, -4.9, -15.6, 1], [-34.6, -7.5, -29.4, 3.9, 1],  // the fair, and the two ways into it
   [14.6, 50, 46, 78, 2],                                                              // the temple's yard
+  [-88, -12.6, -46, -7.2, 1], [16.5, -12.6, 88, -7.2, 1], [-29, 65, -23.5, 84, 1], [-29, 34, -23.5, 56, 1], [-34.8, -12.6, -29.2, -7.5, 1],      // lanes behind the quay and behind the west row
   [4.9, -28, 40, -22.4, 1], [-34, 58, -14.2, 63, 1],                                   // before the lords' houses; the path into the bamboo
 ];
 // the houses in rows. kinds are what may be gone into; the rest are somebody's home
 export function plan(seed) {
   const Q = rnd(seed), houses = [], rects = [], put = (x, z, yaw, w, d, o) => { const side = Math.abs(Math.sin(yaw)) > 0.5; houses.push({ x, z, yaw, w, d, hx: (side ? d : w) / 2, hz: (side ? w : d) / 2, v: Math.floor(Q() * 1e6), ...o }); };
-  const KINDS = ['ramen', 'tea', 'bakery', 'sake', 'smithy', 'music', 'shop', 'tea', 'ramen', 'shop', 'sake', 'shop'], GRAND = [0, 5, 9]; let nk = 0;
+  const KINDS = ['ramen', 'tea', 'bakery', 'sake', 'smithy', 'music', 'shop', 'tea', 'ramen', 'shop', 'sake', 'shop'], GRAND = { west: [0], east: [0, 5, 9] }; let nk = 0;
   // a row of houses from a to b along a line, its fronts on that line. dir: the way they face
   function row(axis, line, a, b, yaw, o = {}) {
     const s = Math.sign(b - a); let t = a, n = 0, open = true, last = null;
     while ((b - t) * s > 5.2) {
       const w = [5.4, 6.0, 6.6, 7.2][Math.floor(Q() * 4)]; if ((b - t) * s < w) break; const c = t + s * w / 2, D = o.d || 9, out = D / 2;
-      const grand = o.grand && GRAND.includes(n), two = Q() < (o.low ?? 0.86), H1 = 2.75 + Q() * 0.25, H2 = two ? 2.1 + Q() * 0.75 : 0, kind = o.shops && (n % 2 === (o.odd || 0)) ? KINDS[nk++ % KINDS.length] : 'house';
+      const grand = (GRAND[o.name] || []).includes(n), two = Q() < (o.low ?? 0.86), H1 = 2.75 + Q() * 0.25, H2 = two ? 2.1 + Q() * 0.75 : 0, kind = o.shops && (n % 2 === (o.odd || 0)) ? KINDS[nk++ % KINDS.length] : 'house';
       const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)], x = axis === 'z' ? line - fx * out : c, z = axis === 'z' ? c : line - fz * out;
       put(x, z, yaw, w, D, { kind, h1: H1, h2: grand ? 2.5 : H2, h3: grand ? 2.4 : 0, rise: 1.9 + Q() * 0.5, tone: Q(), cloth: Math.floor(Q() * 6), row: o.name, ends: 0 });
       // which of its sides can be seen (1: toward -x of its own frame, 2: toward +x)
@@ -34,11 +35,13 @@ export function plan(seed) {
     }
     if (last) last[0].ends |= last[1];
   }
-  row('z', -5.0, 84, 25.0, E, { shops: true, grand: true, name: 'west' }); row('z', 5.0, 84, 25.0, -E, { shops: true, odd: 1, grand: true, name: 'east' });
-  row('z', -5.0, 3.2, -14.6, E, { shops: true, odd: 1, name: 'avenue' }); row('z', 5.0, 3.2, -21.6, -E, { shops: true, name: 'avenue' });
+  row('z', -5.0, 84, 25.0, E, { shops: true, low: 1, name: 'west' }); row('z', 5.0, 84, 25.0, -E, { shops: true, odd: 1, name: 'east' });
+  row('z', -5.0, 3.2, -14.6, E, { shops: true, odd: 1, low: 1, name: 'avenue' }); row('z', 5.0, 3.2, -21.6, -E, { shops: true, name: 'avenue' });
   for (const s of [-1, 1]) { row('x', 24.3, s * 21.5, s * 87, Math.PI, { shops: s > 0, low: 0.8, name: 'quay' }); if (s > 0) row('x', 3.8, 16, 87, 0, { shops: true, odd: 1, low: 0.8, name: 'quay' }); }
   row('x', 3.8, -16, -29.0, 0, { low: 0.9, name: 'quay' }); row('x', 3.8, -35.0, -87, 0, { shops: true, odd: 1, low: 0.8, name: 'quay' });
   row('z', 48.5, 82, 51, E, { d: 7.5, low: 0.6, gaps: false, name: 'lane' }); row('z', 55.5, 82, 35, -E, { d: 7.5, low: 0.6, name: 'lane' });
+  row('x', -12.7, -47, -87, 0, { shops: true, low: 0.75, name: 'north' }); row('x', -12.7, 17.5, 87, 0, { shops: true, odd: 1, low: 0.75, name: 'north' });
+  row('z', -23.4, 84, 66, -E, { d: 8, low: 0.7, name: 'back' }); row('z', -23.4, 55, 35, -E, { d: 8, low: 0.7, name: 'back' });
   return { houses, rects };
 }
 

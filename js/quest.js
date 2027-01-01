@@ -42,6 +42,7 @@ import { createBeasts } from './beasts.js';
 import { createHoldings } from './holdings.js';
 import { createTowns } from './towns.js';
 import { createCity } from './city.js';
+import { createScenes } from './scenes.js';
 import { createSaga } from './saga.js';
 import { createCombat } from './combat.js';
 import { createWheel } from './wheel.js';
@@ -123,7 +124,7 @@ export function createQuest(X) {
   function moveBody(b, dx, dz, r = 0.3) {                               // slide along whatever blocks the way
     const x0 = b.x, z0 = b.z;
     let ok = b === H || b.bold ? heroStand : canStand;
-    if (b === H && !Q.room && X.beyond?.weight(x0, z0) > 0) {      // out in the mountains a face of rock is not walked up (it can always be gone down); keep pushing at it and he clambers, slowly, so that nothing walls him in
+    if (b === H && !Q.room && X.beyond?.weight(x0, z0) > 0 && !(Q.city?.near(x0, z0) && H.y > Q.city.y + 1)) {      // out in the mountains a face of rock is not walked up (it can always be gone down); keep pushing at it and he clambers, slowly, so that nothing walls him in
       const y0 = floorY(x0, z0), s = Math.hypot(dx, dz), ahead = s > 1e-4 ? (floorY(x0 + dx / s * 0.4, z0 + dz / s * 0.4) - y0) / 0.4 : 0;
       H.push = ahead > 1.8 && !H.ride ? Math.min(1.1, (H.push || 0) + s / 4) : Math.max(0, (H.push || 0) - s / 3);
       if (H.push > 0.6) { const slow = Math.max(0.2, Math.min(0.5, 1.1 / Math.max(1, ahead))); dx *= slow; dz *= slow; } else ok = (x, z, rr) => heroStand(x, z, rr) && floorY(x, z) - y0 <= Math.hypot(x - x0, z - z0) * 1.8 + 0.04;
@@ -369,6 +370,7 @@ export function createQuest(X) {
   // behind the guard he keeps his face to whoever is nearest, whichever way his feet go
   function facing(dt) { let b = null, bd = 9; for (const e of Q.E) if (!e.dead) { const d = Math.hypot(e.x - H.x, e.z - H.z); if (d < bd) { bd = d; b = e; } } if (!b) return false; H.yaw += angDiff(Math.atan2(b.x - H.x, b.z - H.z), H.yaw) * Math.min(1, dt * 12); return true; }
   function stepHero(dt) {
+    if (Q.swing) { H.guard = false; return; }      // (on the end of a rope: js/scenes.js moves him)
     Q.moves.tick(dt);
     if (H.ward > 0) { H.ward -= dt; if ((H.wardT = (H.wardT || 0) - dt) <= 0) { H.wardT = 1.3; addFx('ring', { x: H.x, y: H.y + 0.12, z: H.z, life: 0.9, r0: 0.5, r1: 1.0, col: [1.4, 1.3, 0.95], a: 0.45 }); } }
     H.slow = Math.max(0, (H.slow || 0) - dt); H.inv = Math.max(0, H.inv - dt); H.cdL = Math.max(0, H.cdL - dt); H.cdN = Math.max(0, H.cdN - dt); H.cdR = Math.max(0, H.cdR - dt); H.cdA = Math.max(0, H.cdA - dt); H.comboT = Math.max(0, H.comboT - dt); H.lit = Math.max(0, H.lit - dt * 1.6);
@@ -691,8 +693,9 @@ export function createQuest(X) {
     else if (a === 'shops') { U.menu(false); U.shops(true, Q.trade.view(), H.mon); }
     else if (a === 'land') { U.menu(false); if (!U.dlg && Q.cut <= 0) { if (H.ride || Q.air.aloft || Q.mode !== 'adv') toast('Stand on your own two feet first.'); else Q.holdings?.offer(); } }
     else if (a === 'look') { U.menu(false); if (Q.room || H.ride || Q.air.aloft || H.st !== 'free') return toast('Stand on open ground first.'); Q.look2.open(); }
-    else if (a === 'close') { Q.company.panel(false); Q.music.close(); U.shops(false); U.help(false); U.menu(false); U.journal(false); U.minds(false); Q.skipArm = Q.newArm = false; }
+    else if (a === 'close') { Q.company.panel(false); Q.scenes?.panel(false); Q.music.close(); U.shops(false); U.help(false); U.menu(false); U.journal(false); U.minds(false); Q.skipArm = Q.newArm = false; }
     else if (a === 'minds') { if (!U.dlg) { U.minds(true); X.showMinds?.(); } }
+    else if (a === 'scenes') { U.menu(false); U.journal(false); if (U.dlg || Q.cut > 0) return; if (!Q.scenes) return toast('Kagari lies beyond the home valley. Go back to Kawabe first.'); Q.scenes.panel(true); }
     else if (a === 'company') { U.menu(false); U.journal(false); if (!U.dlg) Q.company.panel(true); }
     else if (a === 'path') { if (!U.dlg) { menu('journal'); U.tab('path'); } }
     else if (a === 'journal') { if (!U.dlg) { U.journal(true, { tale: Q.story.journal() + (Q.saga?.journalHTML() || '') + Q.foes.journalHTML() + Q.missions.journalHTML() + Q.stable.journalHTML() + Q.ginger.journalHTML() + Q.shura.journalHTML() + Q.folk.journalHTML() + Q.music.journalHTML() + Q.moves.journalHTML() + (Q.hamlets?.journalHTML() || '') }); U.tale(Q.talk.can() || Q.talk.lastTale ? { text: Q.talk.lastTale, can: Q.talk.can(), tell: (el, after) => Q.talk.tale(el, after) } : null); mapT = 0; stepMap(1); } }
@@ -814,7 +817,7 @@ export function createQuest(X) {
     others: () => { const L = Q.mode === 'adv' && !Q.room && H.st !== 'dead' && !Q.air.aloft ? [{ x: H.x, z: H.z, r: 0.34, vx: H.vx, vz: H.vz, steered: false }] : []; for (const e of Q.E) if (!e.dead && !e.fly) L.push({ x: e.x, z: e.z, r: e.rad || 0.4, vx: 0, vz: 0, steered: false }); for (const a of Q.animals.list) if (!a.gone && !a.fly) L.push({ x: a.x, z: a.z, r: a.kind === 'cow' ? 0.6 : a.kind === 'sheep' ? 0.42 : 0.24, vx: 0, vz: 0, steered: false }); if (Q.horse.st !== 'away') for (const o of [0.55, -0.55]) L.push({ x: Q.horse.x + Math.sin(Q.horse.yaw) * o, z: Q.horse.z + Math.cos(Q.horse.yaw) * o, r: 0.45, vx: Math.sin(Q.horse.yaw) * Q.horse.v, vz: Math.cos(Q.horse.yaw) * Q.horse.v, steered: false }); for (const a of Q.animals.list) if (!a.fly) L.push({ x: a.x, z: a.z, r: Q.animals.wide(a), ux: 0, uz: 0, steered: false }); return L; },
     things: () => Q.things.filter(t => !t.alive), stones: Q.stonesNear, walkable: X.walkable });
   Q.wilds = createWilds(Q);                                             // things to snatch up, and trees to fell
-  if (X.beyond) { Q.holdings = createHoldings(Q); Q.towns = createTowns(Q); Q.city = createCity(Q); Q.saga = createSaga(Q); Q.landmarks = createLandmarks(Q); Q.mountain = createMountain(Q); }                        // (after the trees: a plot built on has its own taken out)
+  if (X.beyond) { Q.holdings = createHoldings(Q); Q.towns = createTowns(Q); Q.city = createCity(Q); Q.scenes = createScenes(Q); Q.saga = createSaga(Q); Q.landmarks = createLandmarks(Q); Q.mountain = createMountain(Q); }                        // (after the trees: a plot built on has its own taken out)
   Q.look = view; Q.rooms = createRooms(Q);                              // behind the doors
   Q.overRiver = () => H.x < riverX(H.z) - 5.5 && riverDist(H.x, H.z) > 5;
   // travel by the map: a dip to dark, and he stands there. Not in the middle of a fight or a trial

@@ -229,7 +229,11 @@ export class MB {
   quadG(a, b, c, d, lo, hi) { this.tri(a, b, c, [lo, lo, hi]); this.tri(a, c, d, [lo, hi, hi]); }
   raw(p, n, c, sw = 0) { if (this.mute) return; this.cur.v.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], sw); }
   // axis-aligned box in the current frame. top face may take a different colour.
-  box(cx, cy, cz, sx, sy, sz, col, top) { this._m(col, () => this._box(cx, cy, cz, sx, sy, sz, col, top)); }
+  box(cx, cy, cz, sx, sy, sz, col, top) {
+    // timber: its grain runs the long way (js/gfx.js timber()). Turned a quarter, x is z
+    const m = this.sw === 0 && this.mats ? this.mats.get(col) : 0; if ((m === 3 || m === 10 || m === 17) && Math.max(sx, sz) > sy * (m === 17 ? 3 : 1.02)) { const t = this.T, turned = Math.abs(t[0]) < Math.abs(t[2]), x = (sx > sz) !== turned; this.sw = -(m + (x ? 0.2 : 0.35)); this._box(cx, cy, cz, sx, sy, sz, col, top); this.sw = 0; return; }
+    this._m(col, () => this._box(cx, cy, cz, sx, sy, sz, col, top));
+  }
   _box(cx, cy, cz, sx, sy, sz, col, top) {
     const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2, z0 = cz - sz / 2, z1 = cz + sz / 2;
     const side = [col[0] * 0.9, col[1] * 0.9, col[2] * 0.9];
@@ -241,6 +245,11 @@ export class MB {
     this.quadG([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], slo, side);
     this.quadG([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], slo, side);
   }
+  // a picture set on an upright or level face (js/gfx.js built()): kind 21 cloth of a doorway, 22 goods on a stall, 23 stacked casks, 24 a gilded screen. a..d go round it from the foot; uv: which part of it
+  panel(kind, a, b, c, d, [u0, v0, u1, v1] = [0, 0, 1, 1]) {
+    const T = this.T, W = [a, b, c, d].map((p) => M.xf(T, p[0], p[1], p[2])), e = W[1].map((v, i) => v - W[0][i]), f = W[3].map((v, i) => v - W[0][i]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n) || 1, N = n.map((v) => v / l), way = Math.abs(N[1]) > 0.72 ? e[0] : Math.abs(N[0]) > Math.abs(N[2]) ? e[2] : e[0], up = way >= 0 ? 1 : 0, UV = [[u0, v1, up], [u1, v1, up], [u1, v0, up], [u0, v0, up]];
+    for (const i of [0, 1, 2, 0, 2, 3]) this.raw(W[i], N, UV[i], -kind);
+}
   // tapered box: bottom w0 x d0 at y, top w1 x d1 at y+h
   frustum(cx, y, cz, w0, d0, w1, d1, h, col, top) { this._m(col, () => this._frustum(cx, y, cz, w0, d0, w1, d1, h, col, top)); }
   _frustum(cx, y, cz, w0, d0, w1, d1, h, col, top) {

@@ -2,7 +2,7 @@
 // through the air (js/wing.js). It is always winter there. (docs/adr/0031)
 import { MB, MATS, N, LAND, C, heightAt, vnoise } from './geo.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, TAU = Math.PI * 2, mix3 = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
-const FAR = -20;                                                          // the mark for what stands so far off that the haze is thinned for it (js/gfx.js)
+const FAR = -40;                                                          // the mark for what stands so far off that the haze is thinned for it (js/gfx.js)
 const ridge = (x, z) => { let a = 0.5, f = 1, s = 0, w = 1; for (let i = 0; i < 5; i++) { let r = 1 - Math.abs(2 * vnoise(x * f + 71 * i, z * f + 13 * i) - 1); r *= r; s += r * a * w; w = clamp(r * 1.9, 0, 1); a *= 0.5; f *= 2.07; } return s; };
 export function buildPeaks() {
   const mb = new MB(), c = N / 2, na = 430, nr = 46, R0 = 212, R1 = 520, P = [], V = [];

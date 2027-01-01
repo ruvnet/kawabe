@@ -6,7 +6,7 @@ import { TRADES } from './tradekit.js';
 import { solveFlow, findFalls, buildFalls, buildFallsRocks } from './water.js';
 import { buildFigure, FIG } from './people.js';
 import { createRenderer, AO_SIZE, AO_MIN, AO_SPAN } from './gfx.js';
-import { loadSurfaces } from './surfaces.js';
+import { loadSurfaces, loadArch } from './surfaces.js';
 import { gradeFor, createQuality } from './look.js';
 import { skySine, onClouds, opened as eyeOpen } from './sun.js';
 import { createFilm } from './film.js';
@@ -95,7 +95,7 @@ const beyond = createBeyond(LAND?.shared ? LAND.seed || 7 : LAND ? (worldSeed ^ 
 let terrain = R.mesh(buildTerrain(), 30); R.setGround(GROUND);
 // (a plot has been levelled within reach of the valley's own ground: it is made again)
 function reterrain() { const old = terrain; terrain = R.mesh(buildTerrain(), 30); old.destroy(); R.setGround(GROUND); } const peaks = R.mesh(buildPeaks()), objPeaks = R.object(); objPeaks.set(null, null, 1);
-const surfacesSoon = loadSurfaces(R.device, () => new Promise(r => setTimeout(r, 0)), LOW).then(v => { R.setSurfaces(v); if (v.bark) R.bark(v.bark); }).catch(e => console.warn('surfaces', e.message));      // the scans of turf, rock and timber follow while the rest is built; without them the colours are plain
+const surfacesSoon = loadSurfaces(R.device, () => new Promise(r => setTimeout(r, 0)), LOW).then(v => { R.setSurfaces(v); if (v.bark) R.bark(v.bark); return loadArch(R.device, () => new Promise(r => setTimeout(r, 0)), LOW || !(R.chip.desk || /nvidia|amd/.test(R.chip.vendor || ''))).then(a => { window.__arch = a.arch; R.setSurfaces({ ...v, ...a }); }); }).catch(e => console.warn('surfaces', e.message));      // the scans of turf, rock and timber follow while the rest is built; without them the colours are plain
 await loading.stage(0.45, 'Planting the woods…', 0.69, 1100);
 const scen = buildScenery();
 const scenery = R.mesh(scen.mesh, 15);
@@ -1254,7 +1254,7 @@ quest = createQuest({
   strikeSite: (x, z) => { let hit = false; for (const b of S.buildings) if (!b.done && !b.paused && Math.hypot(b.x - x, b.z - z) < (b.kind === 'bridge' ? b.fit.L / 2 + 3 : 5)) { b.t = Math.min(0.999, b.t + 0.07); hit = true; } return hit; },
   level: () => quality.level, cast,
   pace: (next) => { if (next) { paceAt = (paceAt + 1) % PACES.length; try { localStorage.setItem('kawabe-pace', String(PACES[paceAt])); } catch { /* for this visit only */ } } return PACES[paceAt] + ' min'; },
-  film: () => film?.offer(), cycleLight: () => $('#b-dusk').click(), gfx: (next) => next ? quality.cycle() : quality.label, measure: () => bench.run(), toggleEvolve: () => $('#b-evo').click(), setEvolve: (on) => { if (S.evolve !== on) $('#b-evo').click(); }, openLedger: () => toggleLedger(true), newGame: () => $('#b-new').click(),
+  setHour: (h) => { S.scene = h; if (h != null) S.hv = h; }, film: () => film?.offer(), cycleLight: () => $('#b-dusk').click(), gfx: (next) => next ? quality.cycle() : quality.label, measure: () => bench.run(), toggleEvolve: () => $('#b-evo').click(), setEvolve: (on) => { if (S.evolve !== on) $('#b-evo').click(); }, openLedger: () => toggleLedger(true), newGame: () => $('#b-new').click(),
   // each voice that wakes brings people back: the village raises something
   storyBuild: (kind) => { try { S.res.wood += 30; S.res.stone += 20; S.res.rice += 10; const s = suggest(kind, 5)[0]; if (s && startBuilding(kind, s.fit)) chronicle(kind === 'house' ? 'A family raised a house as the season turned' : 'A storehouse went up for the harvest'); renderRes(); } catch (e) { console.warn('story build failed', e); } },
 });
@@ -1343,7 +1343,8 @@ function step(now) {
   if (filming) film.sim(dt);
   else {
     const hr = S.min / 60, dMin = lapse ? 0 : dt * 1440 / daySecs() * (hr > 20.5 || hr < 5 ? 1.5 : 0.84); S.min += dMin;      // (the night goes by quicker than the day)
-  { const want = { auto: lapse ? 10.2 : S.min / 60, day: 12, dusk: 18.3, night: 23.5 }[S.light]; let dh = ((want - S.hv) % 24 + 36) % 24 - 12; S.hv = (S.hv + dh * Math.min(1, dt * (S.light === 'auto' ? 8 : 1.6)) + 24) % 24; }
+  { const want = S.scene ?? { auto: lapse ? 10.2 : S.min / 60, day: 12, dusk: 18.3, night: 23.5 }[S.light];      // (S.scene: the hour a scene is played at, js/scenes.js; the valley's own clock goes on behind it)
+    let dh = ((want - S.hv) % 24 + 36) % 24 - 12; S.hv = (S.hv + dh * Math.min(1, dt * (S.light === 'auto' ? 8 : 1.6)) + 24) % 24; }
   if (S.min >= 1440) { S.min -= 1440; S.day++; if (!S.evolve && S.year === 800) $('#day').textContent = `${LAND ? S.season || 'Spring' : 'Spring'} · Day ${S.day}`; }
   if (S.evolve) {
     S.yearT += dt * YEAR_LEN / (lapse ? LAPSE[S.speed] : daySecs() / 2); let guard = 0; const most = S.villagers.length > 80 ? 1 : 3; while (S.yearT >= YEAR_LEN && guard++ < most) { S.yearT -= YEAR_LEN; newYear(); } if (S.yearT > YEAR_LEN * 2) S.yearT = YEAR_LEN * 2;
@@ -1397,7 +1398,7 @@ function step(now) {
   // where the low ground lies about the wayfarer, and how far this is mountain country: fog settles to the one, and a sea of cloud gathers in the other (most at dawn, after rain and in fog)
   if ((fogWait -= dt) <= 0) {
     fogWait = 0.4; let lo = 1e9; for (let k = 0; k < 16; k++) { const a = k * 2.4, far = 4 + k * 3.4; lo = Math.min(lo, heightAt(cam.tx + Math.cos(a) * far, cam.tz + Math.sin(a) * far, false)); }
-    fogAim = Math.max(WATER_Y, lo); const when = 0.34 + 0.66 * Math.exp(-(((S.hv - 6.6) / 2.2) ** 2)) + 0.36 * Math.exp(-(((S.hv - 19) / 2.0) ** 2)) + 0.28 * (moon ? 1 : 0) + 0.7 * wx.fog + 0.3 * wx.wet;
+    fogAim = Math.max(WATER_Y, lo); const when = 0.34 + 0.66 * Math.exp(-(((S.hv - 6.6) / 2.2) ** 2)) + 0.20 * Math.exp(-(((S.hv - 19) / 2.0) ** 2)) + 0.28 * (moon ? 1 : 0) + 0.7 * wx.fog + 0.3 * wx.wet;
     peaksAim = quest?.room ? 0 : clamp(beyond.weight(cam.tx, cam.tz) * beyond.mount(cam.tx, cam.tz) * 1.5, 0, 1) * clamp(when, 0, 1);
   }
   { const k = fogSet ? Math.min(1, dt * 0.7) : 1; fogSet = true; fogBase += (fogAim - fogBase) * k; peaksNow += (peaksAim - peaksNow) * k; }
@@ -1406,7 +1407,7 @@ function step(now) {
   const G = {
     viewProj: VP, lightVP, sunDir: [...sun, 1 - amb], sunCol: [...(moon ? [0.30, 0.38, 0.58].map(v => v * nightL) : mixv(mixv([1.10, 0.98, 0.81], [1.2, 0.60, 0.34], warm), [1.30, 0.50, 0.24], 0.75 * (1 - sstep(0.0, 0.20, el))).map(v => v * dayL)), snow],
     sky: [...c3([0.115, 0.15, 0.27], [0.52, 0.58, 0.62], mixv([0.90, 0.74, 0.86], [0.44, 0.48, 0.82], after)), autumn], ground: [...mixv(c3([0.05, 0.06, 0.10], [0.36, 0.37, 0.28], [0.62, 0.48, 0.47]), c3([0.10, 0.12, 0.18], [0.54, 0.60, 0.68], [0.70, 0.60, 0.68]), snow * 0.85), bloom],      // (snow throws back far more than turf does, and it throws it back white)
-    fires: fallsMist && (qv.ice || 0) < 0.5 ? [...(quest?.fires.filter(f => !f.gone) || []), fallsMist] : quest?.fires.filter(f => !f.gone), camPos: [...eye, qv.ice], lamp: qv.lamp, lampCol: qv.lampCol, hero: qv.hero, fog: [...c3([0.04, 0.06, 0.12], [0.78, 0.86, 0.84], mixv([0.98, 0.70, 0.54], [0.34, 0.34, 0.54], after)), 0.0050], time: S.time, dt, hidden: cam.pitch < 0.75 ? behindHill : null, grassThick: grassQ, look0: target, night: S.nightF, dusk: d, fov: cam.fov, dist: cam.dist, quality: quality.level, scale: quality.scale, sunTrue: high, glow: [...onClouds(high[1]), el > -0.42 ? eyeOpen(high[1]) * sstep(-0.42, -0.24, el) : 0], cover: clamp(0.42 + 0.22 * Math.sin(S.time * 0.004 + S.day * 2.1) + 0.12 * autumn + 0.25 * snow, 0, 1),
+    fires: fallsMist && (qv.ice || 0) < 0.5 ? [...(quest?.fires.filter(f => !f.gone) || []), fallsMist] : quest?.fires.filter(f => !f.gone), camPos: [...eye, qv.ice], lamp: qv.lamp, lampCol: qv.lampCol, hero: qv.hero, fog: [...c3([0.04, 0.06, 0.12], [0.78, 0.86, 0.84], mixv([1.00, 0.74, 0.50], [0.34, 0.34, 0.54], after)), 0.0042], time: S.time, dt, hidden: cam.pitch < 0.75 ? behindHill : null, grassThick: grassQ, look0: target, night: S.nightF, dusk: d, fov: cam.fov, dist: cam.dist, quality: quality.level, scale: quality.scale, sunTrue: high, glow: [...onClouds(high[1]), el > -0.42 ? eyeOpen(high[1]) * sstep(-0.42, -0.24, el) : 0], cover: clamp(0.42 + 0.22 * Math.sin(S.time * 0.004 + S.day * 2.1) + 0.12 * autumn + 0.25 * snow, 0, 1),
     mist: clamp(0.16 + 0.95 * Math.exp(-(((S.hv - 6.4) / 1.7) ** 2)) + 0.16 * Math.exp(-(((S.hv - 20) / 1.8) ** 2)) + 0.18 * autumn + 0.10 * snow, 0, 1) * (reduceMotion.matches ? 0.6 : 1),
     base: fogBase, peaks: peaksNow, lies: wx.lie, under: camUnder && !quest?.room && !film?.on,
     blur: window.__hold ? window.__blur || 0 : reduceMotion.matches ? 0 : Math.min(1, 0.016 / Math.max(dt, 0.004)) * 0.55, look: gradeFor({ warm, amb, morning: S.hv < 12, low: 1 - sstep(-0.02, 0.20, el), autumn, snow, bloom }),
