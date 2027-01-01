@@ -16,7 +16,7 @@ import { createStory } from './story.js';
 import { createTalk } from './talk.js';
 import { createMissions } from './missions.js';
 import { createBlaze } from './blaze.js';
-import { createWardrobe } from './wardrobe.js';
+import { createWardrobe, MOODS } from './wardrobe.js';
 import { createLands } from './lands.js';
 import { createSites } from './sites.js';
 import { createFoes } from './foes.js';
@@ -85,7 +85,16 @@ export function createQuest(X) {
       const c = Math.cos(H.yaw), s = Math.sin(H.yaw), tx = clamp(-(wx * c - wz * s) * 0.011, -0.09, 0.09), ty = clamp(-wy * 0.008, -0.05, 0.07), tz = clamp(-(wx * s + wz * c) * 0.011, -0.09, 0.09);
       for (const [a, v, t] of [['x', 'vx', tx], ['y', 'vy', ty], ['z', 'vz', tz]]) { HS[v] += ((t - HS[a]) * 90 - HS[v] * 11) * h; HS[a] += HS[v] * h; }
       HS.px = px; HS.py = py; HS.pz = pz; }
-    H.obj.sway(HS.x, HS.y, HS.z); };
+    H.obj.sway(HS.x, HS.y, HS.z, lively(dt)); };
+  // and his face is never quite still: he blinks, his eyes go from one thing to another, and what he feels shows a little (docs/adr/0078)
+  const LF = { next: 2, shut: 0, t: 9, twice: false, gx: 0, gy: 0, tx: 0, ty: 0, look: 0, smile: 0, brow: 0, out: new Float32Array(12) };
+  const lively = (dt) => {
+    const f = look2.kit.face, o = LF.out; if (!f) return null; const h = Math.min(dt, 0.1), own = MOODS[look2.K?.mood | 0] || MOODS[0];
+    LF.next -= h; LF.t += h; if (LF.next <= 0) { LF.t = 0; LF.next = LF.twice ? 0.28 : 1.8 + Math.random() * 4.4; LF.twice = !LF.twice && Math.random() < 0.16; } const t = LF.t, shut = t < 0.07 ? t / 0.07 : t < 0.11 ? 1 : t < 0.26 ? 1 - (t - 0.11) / 0.15 : 0;
+    LF.look -= h; if (LF.look <= 0) { LF.look = 0.5 + Math.random() * 1.9; const wide = U.lookOpen ? 0.05 : 0.20; LF.tx = (Math.random() - 0.5) * 2 * wide; LF.ty = (Math.random() - 0.55) * wide * 0.7; if (!U.lookOpen && Math.random() < 0.3) LF.tx = LF.ty = 0; }
+    let ax = LF.tx, ay = LF.ty; if (U.lookOpen || Q.photo) { const p = pal0(), d = Math.atan2(Math.sin(cam.yaw - H.yaw - p), Math.cos(cam.yaw - H.yaw - p)); if (Math.abs(d) < 1.1) ax += clamp(d, -0.42, 0.42); } const k = Math.min(1, h * 26); LF.gx += (ax - LF.gx) * k; LF.gy += (ay - LF.gy) * k;
+    const fight = H.st === 'attack' || H.guard, hurt = H.st === 'hurt' || H.st === 'down', sm = hurt ? -0.9 : fight ? -0.5 : own[0], br = hurt ? -1 : fight ? -0.9 : own[1], e = Math.min(1, h * 7); LF.smile += (sm - LF.smile) * e; LF.brow += (br - LF.brow) * e;
+    o[0] = clamp(Math.max(shut, hurt ? 0.5 : fight ? 0.16 : own[2]) + Math.max(0, -LF.gy) * 0.5, 0, 1); o[1] = LF.smile; o[2] = LF.brow; o[3] = 0; o[4] = f[0]; o[5] = f[1]; o[6] = LF.gx; o[7] = LF.gy; o[8] = f[2]; o[9] = f[3]; o[10] = f[4]; o[11] = 0; if (window.__face) for (const q in window.__face) o[q] = window.__face[q]; return o; };
   const heroMesh = () => { const w = Q.air?.aloft || Q.swim?.on ? Q.pack.stats('fists') : arms(), own = H.hand ? H.hand.kind : w.made || (w.base === 'fists' ? 'fists' : null); if (own) return armed[own] || (armed[own] = X.cast.dress({ ...mesh.hero }, 'hero', { body: who, more: worn2, hold: PLAIN, outfit, made: own === 'fists' ? null : own, style: { idle: own === 'fists' ? 'stand' : 'stand' } }));
     const key = w.model ? `${w.model}/${w.len || 1}/${w.temper || ''}` : H.rings ? 'staff3' : 'staff'; return armed[key] || (armed[key] = X.cast.dress(w.model ? R.mesh(P.buildHero(false, w.model, { steel: w.steel, wlen: w.len })) : H.rings ? mesh.hero2 : mesh.hero, 'hero', { body: who, more: worn2, hold: w.model ? { weapon: w.model, steel: w.steel || undefined, wlen: w.len || 1, heroLantern: true, heroBell: true } : { staff: { rings: H.rings ? 3 : 1 }, heroLantern: true, heroBell: true }, outfit, style: { idle: 'stand' } })); };
   // what is in his hand, in a few plain words, and a figure for another traveller who holds that (js/company.js)
@@ -621,7 +630,7 @@ export function createQuest(X) {
   function mirror(dt) {
     const k = Math.min(1, dt * 7), tall = innerWidth < 720, zm = look2.zoom(), pal = zm && H.obj.player?.puppet?.pal, faces = pal ? Math.atan2(2 * (pal[40] * pal[42] + pal[43] * pal[41]), 1 - 2 * (pal[40] * pal[40] + pal[41] * pal[41])) : 0, yaw = H.yaw + (zm ? faces + 0.2 : 0.35) + (U.lookTurn || 0),      /* (faces: which way the head is turned just now, so that the face is what is seen) */ d = zm ? (tall ? 2.3 : 2.1) : tall ? 7.6 : 5.2,      /* (never nearer than two paces: the view cuts off whatever is within one, and would cut into the head) */ side = zm ? (tall ? 0 : -0.12) : tall ? 0 : -0.95, eyeUp = (look2.kit.eyeY - 0.035) * FIG * look2.tall - 0.19; /* (a photograph is taken from close by: the view cuts off whatever is within one pace of the eye, so nobody can stand in the way) */
     if (Q.photo) { cam.yaw = H.yaw + (pal0() || 0) + 0.2; cam.pitch = 0.04; cam.dist = 1.6; cam.tx = H.x; cam.tz = H.z; cam.ty = H.y + eyeUp; cam.rise = 0; cam.pull = 1; cam.fov = 26 * Math.PI / 180; return; }
-    cam.yaw += angDiff(yaw, cam.yaw) * k; cam.pitch += (0.12 - cam.pitch) * k; cam.dist += (d - cam.dist) * k; const rx = Math.cos(yaw), rz = -Math.sin(yaw); cam.tx += (H.x - rx * side - cam.tx) * k; cam.tz += (H.z - rz * side - cam.tz) * k; cam.ty += (H.y + (zm ? eyeUp - (tall ? 0.31 : 0.0) : tall ? -0.42 : 0.95) - cam.ty) * k; cam.rise = 0; cam.pull = 1; cam.fov += ((zm ? (tall ? 30 : 20) : tall ? 46 : 34) * Math.PI / 180 - cam.fov) * k;
+    cam.yaw += angDiff(yaw, cam.yaw) * k; cam.pitch += (0.12 - cam.pitch) * k; cam.dist += (d - cam.dist) * k; const rx = Math.cos(yaw), rz = -Math.sin(yaw); cam.tx += (H.x - rx * side - cam.tx) * k; cam.tz += (H.z - rz * side - cam.tz) * k; cam.ty += (H.y + (zm ? eyeUp - (tall ? 0.135 : 0.0) : tall ? -0.42 : 0.95) - cam.ty) * k; cam.rise = 0; cam.pull = 1; cam.fov += ((zm ? (tall ? 25 : 17) : tall ? 46 : 34) * Math.PI / 180 - cam.fov) * k;
   }
   function stepCamera(dt) {
     if (window.__camHold) return;                                       // test hook: the camera stays where a test put it

@@ -44,6 +44,7 @@ export function createHud({ sound, onPress, onMenu }) {
     sound.ensure();
     if (type === 'down') {
       if (U.dlg) { advance(); return; }
+      if (U.lookOpen) return U.lookAt?.touch('down', e);      // (on the builder's page a finger turns the figure, or does his hair: js/wardrobe.js)
       if (U.musicOpen) return;                                           // (a piece is not put down by a stray finger: it has its own way out)
       if (U.paused) { U.menu(false); U.journal(false); U.minds(false); U.help(false); U.shops(false); return; }
       const finger = e.pointerType !== 'mouse';
@@ -53,6 +54,7 @@ export function createHud({ sound, onPress, onMenu }) {
       }
       if (!finger && e.button === 2) U.held.g = true;                    // the right button guards (and still turns the view)
       looks.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button, moved: 0, finger }); pinchD = 0;
+    } else if (U.lookOpen) { U.lookAt?.touch(type, e);
     } else if (type === 'move') {
       if (e.pointerId === joy.id) {
         let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy; const d = Math.hypot(dx, dy);
@@ -105,7 +107,7 @@ export function createHud({ sound, onPress, onMenu }) {
   U.help = (on) => { U.helpOpen = on; $('#help').hidden = !on; if (on) { $('#help').scrollTop = 0; U.release(); } };
   // the page of businesses (js/trades.js): what stands in the valley, what is yours, and what could be put up. L: rows from Q.trade.view()
   // the wardrobe: rows of things to choose (js/wardrobe.js), with the wayfarer himself standing beside the page
-  U.lookPage = (on, W) => { U.lookOpen = on; U.lookTurn = 0; const el = $('#look'); el.hidden = !on; document.body.classList.toggle('looking', on); if (!on) return; U.release(); const draw = () => { const top = el.querySelector('.rows')?.scrollTop || 0; el.querySelector('.rows').innerHTML = W.rows(); el.querySelector('.rows').scrollTop = top; }; draw(); el.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; sound.sfx('ui'); if (b.dataset.m) { U.lookPage(false); W.shut(); } else if (b.dataset.turn) U.lookTurn += +b.dataset.turn; else if (b.dataset.any) { W.any(); draw(); } else if (b.dataset.k) { W.set(b.dataset.k, +b.dataset.v); draw(); } else if (b.dataset.kind) { W.kind(+b.dataset.kind).then(draw); draw(); } else if (b.dataset.tab) { W.tab = b.dataset.tab; draw(); el.querySelector('.rows').scrollTop = 0; } else if (b.dataset.q) { W.pick(b.dataset.q, +b.dataset.v); draw(); } else if (b.dataset.move) { W.move(b.dataset.move); draw(); } else if (b.dataset.reset) { W.reset(b.dataset.reset); draw(); } };
+  U.lookPage = (on, W) => { U.lookOpen = on; U.lookTurn = 0; U.lookAt = W; const el = $('#look'); el.hidden = !on; document.body.classList.toggle('looking', on); if (!on) return; U.release(); const draw = () => { const top = el.querySelector('.rows')?.scrollTop || 0; el.querySelector('.rows').innerHTML = W.rows(); el.querySelector('.rows').scrollTop = top; }; U.lookDraw = draw; draw(); el.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; sound.sfx('ui'); if (b.dataset.m) { U.lookPage(false); W.shut(); } else if (b.dataset.turn) U.lookTurn += +b.dataset.turn; else if (b.dataset.any) { W.any(); draw(); } else if (b.dataset.k) { W.set(b.dataset.k, +b.dataset.v); draw(); } else if (b.dataset.kind) { W.kind(+b.dataset.kind).then(draw); draw(); } else if (b.dataset.tab) { W.tab = b.dataset.tab; draw(); el.querySelector('.rows').scrollTop = 0; } else if (b.dataset.q) { W.pick(b.dataset.q, +b.dataset.v); draw(); } else if (b.dataset.tool !== undefined) { W.pickTool(b.dataset.tool); draw(); } else if (b.dataset.move) { W.move(b.dataset.move); draw(); } else if (b.dataset.reset) { W.reset(b.dataset.reset); draw(); } };
     el.oninput = (e) => { const s = e.target.dataset.s; if (s) W.slide(s, +e.target.value); }; el.onchange = (e) => { if (e.target.id === 'lookname') W.name(e.target.value); else if (e.target.dataset.s) W.settle(); }; };
   U.shops = (on, L, mon) => {
     U.shopsOpen = on; const el = $('#shops'); el.hidden = !on; if (!on) return; U.release(); const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), bar = (n, w) => `<span class="mb" role="img" aria-label="${w} ${n} of 100"><small>${w}</small><i><u style="width:${n}%"></u></i></span>`;

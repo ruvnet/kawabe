@@ -90,7 +90,7 @@ body.afloat :is(#bg, #bk) { display: none !important; }
 #breath.low::before { background: conic-gradient(from 20deg, #e2553a 0 var(--b), rgba(10, 34, 44, .42) var(--b) 100%); } #breath.low { animation: gasp .7s ease-in-out infinite alternate; } @keyframes gasp { to { scale: 1.12; } }
 @media (prefers-reduced-motion: reduce) { #breath.low { animation: none; } }
 body.talk #pad, body.talk #joy { display: none; }
-body.looking :is(#touch, #joy, #mini, .pb, #fan, #sky, #obj) { visibility: hidden; }
+body.looking :is(#touch, #joy, #mini, .pb, #fan, #sky, #obj, #goal, #arrow, #vit) { visibility: hidden; }
 
 /* ---- the fan: every blade is the same sliver of silk, turned about the rivet (js/fan.js sets the sizes and angles) */
 #fan { position: absolute; right: 196px; bottom: calc(112px + var(--lift, 0px)); width: 0; height: 0; pointer-events: none; }

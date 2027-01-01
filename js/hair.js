@@ -5,7 +5,10 @@
 // a painting of strands with gaps between them (js/kit.js paints it), so that what is seen at the edge of the hair is strands and not the edge of a shape. The shader (js/gfx.js)
 // lights all of it as fibres, leaves out what lies between the strands, and lets the ends swing.
 //
-// Nothing of the cards is kept in a file: they are grown again, in a few milliseconds, whenever the head, the way of wearing it or a slider changes. groom() is plain arithmetic
+// Some heads of hair are not grown by rule but laid (docs/adr/0077): their cards were drawn off a sculpture, strand by strand (tools/hair), and are kept in cast/hair-*.js. Each
+// is tied to a point of the skin, goes where that point goes, and then takes the same sliders, the same brushes and the same shoulders to rest on as the cards that grow.
+//
+// Nothing of the other cards is kept in a file: they are grown again, in a few milliseconds, whenever the head, the way of wearing it or a slider changes. groom() is plain arithmetic
 // on arrays and runs anywhere; the same numbers in give the same hair out.
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -13,7 +16,7 @@ const S16 = 32767 / 2, HEAD = 5, NECK = 4, SPINE = 3, L_ARM = 7, R_ARM = 11, SPI
 const lcg = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
 // the sliders of the hair page (each from -1 to 1, like every other slider of a look)
-export const HAIR_SLIDERS = [['hlen', 'Length'], ['hvol', 'Volume'], ['hwave', 'Wave'], ['hfringe', 'Fringe'], ['hpart', 'Parting'], ['hmess', 'Tidy or tousled']];
+export const HAIR_SLIDERS = [['hlen', 'Length'], ['hvol', 'Volume'], ['hwave', 'Wave'], ['hfringe', 'Fringe'], ['hpart', 'Parting'], ['hmess', 'Tidy or tousled'], ['blen', 'Beard length']];
 
 /* The ways of wearing it. flow: how it is combed ('out' on end, 'part' to either side of a parting and down, 'tie' drawn back to one place and tied there);
    len: how long at the brow, the sides, the back and the top (metres);  lift: how far it stands off the scalp where it leaves it (0 lies flat, 1 stands straight out);
@@ -24,8 +27,21 @@ export const GROOMS = {
   short: { flow: 'part', len: [0.056, 0.034, 0.030, 0.070], lift: 0.36, fall: 0.80, wide: 0.015, layers: 3, flex: 0.40, fringe: 0.55, wave: 0.08, share: 1 },
   topknot: { flow: 'tie', tie: [0, -0.004, -0.030], lift: 0, fall: 0, wide: 0.016, layers: 2, flex: 0, fringe: 0, share: 0.75, tuft: 9 },
   tail: { flow: 'tie', tie: [0, -0.050, -0.098], lift: 0, fall: 0, wide: 0.016, layers: 2, flex: 0, fringe: 0, share: 0.7, tail: 30 },
+  hime: { flow: 'laid', set: 'hime', zone: 'hair' }, high: { flow: 'laid', set: 'tail', zone: 'hair' }, mane: { flow: 'laid', set: 'mane', zone: 'hair' }, curls: { flow: 'laid', set: 'curly', zone: 'hair' }, tousled: { flow: 'laid', set: 'crop', zone: 'hair' }, sage: { flow: 'laid', set: 'elder', zone: 'hair' },
   long: { flow: 'part', len: [0.070, 0.30, 0.36, 0.33], lift: 0.20, fall: 1.0, wide: 0.022, layers: 3, flex: 1.0, fringe: 0, wave: 0.10, share: 1.22 },
 };
+
+/* What the brushes have done (js/wardrobe.js): a small net round the head, 24 ways about and 12 from under the chin to the crown, and at each knot four numbers from -1 to 1:
+   longer or shorter, fuller or flatter, combed to the side, combed up or down. It is kept with the look as 1152 letters, or as nothing where nothing was brushed. */
+export const BA = 24, BE = 12, netOf = (t) => { const g = new Float32Array(BA * BE * 4); if (typeof t === 'string' && t.length === g.length) for (let i = 0; i < g.length; i++) g[i] = clamp((t.charCodeAt(i) - 78) / 12, -1, 1); return g; };
+export const netText = (g) => { let any = false, t = ''; for (let i = 0; i < g.length; i++) { const v = Math.round(clamp(g[i], -1, 1) * 12); if (v) any = true; t += String.fromCharCode(78 + v); } return any ? t : ''; };
+export const netAt = (g, x, y, z, out) => { const l = Math.hypot(x, y, z) || 1, a = (Math.atan2(x, z) / 6.2832 + 0.5) * BA, e = (Math.asin(clamp(y / l, -1, 1)) / 3.1416 + 0.5) * (BE - 1), a0 = Math.floor(a), e0 = Math.min(BE - 2, Math.floor(e)), ta = a - a0, te = e - e0; for (let c = 0; c < 4; c++) { const q = (ee, aa) => g[(ee * BA + (aa + BA) % BA) * 4 + c]; out[c] = (q(e0, a0) * (1 - ta) + q(e0, a0 + 1) * ta) * (1 - te) + (q(e0 + 1, a0) * (1 - ta) + q(e0 + 1, a0 + 1) * ta) * te; } return out; };
+
+/* One laid head of hair, or beard, or moustache, out of its file: for a desk or for a phone. kind: 0 lies lowest, 2 on top; at: the point of the skin it is tied to; deep: how much hair lies over it */
+export function unroll(raw, h, small) {
+  const size = (n, m) => n * 4 + n * m * 10, [n, m] = small ? h.small : h.fine, at = small ? size(...h.fine) : 0, b = raw.slice(at, at + size(n, m)); let q = n * 4; const P = new Int16Array(b.slice(q, q += n * m * 6).buffer), N = new Int8Array(b.slice(q, q += n * m * 3).buffer), w = b.slice(q), kind = new Uint8Array(n), to = new Uint16Array(n), deep = new Float32Array(n);
+  for (let i = 0; i < n; i++) { kind[i] = b[i * 4]; to[i] = b[i * 4 + 1] | b[i * 4 + 2] << 8; deep[i] = b[i * 4 + 3] / 255; } return { n, m, P, N, w, kind, to, deep };
+}
 
 /* n places for roots, spread evenly over the scalp: each a triangle of the shell and two of its three shares, so that they hold whatever shape the head is given.
    sc: { P: points, V: how far inside the hairline each is (0 at its edge to 1), F: corners } */
@@ -44,11 +60,12 @@ export function sow(sc, n, seed = 7) {
 /* The cards of one head of hair.
    sc: the shell it lies on: { P, N: outward directions, V, F, C: the points' centres of turning }       G: one of GROOMS       roots: from sow()
    o: { J: the body's 26 joints as it now stands, s: the look's sliders, fine: 0 a phone, 1 a desk, hat: null or { y, drop, r, z } (a cone it must stay under),
-        maxV, maxI: room for points and corners, base: the number its first point will have in the mesh, seed }
-   Gives { rec: points of 32 bytes as the game's bodies have them, idx: corners, nv, ni, cast: how many of the corners, from the first, throw a shadow, cards } */
+        maxV, maxI: room for points and corners, base: the number its first point will have in the mesh, seed,
+        net: what was brushed, laid: [{ d: from unroll(), face: whether it grows on the face, tie, flex }], skin: { from, to, mid, pv, S }: the body's points as they were made and as they are, their centres of turning, a cord: [u, v] }
+   Gives { rec: points of 32 bytes as the game's bodies have them, idx: corners, nv, ni, spots: for each card its first point, how many steps it has and which way from the middle of the head it is rooted, cast: how many of the corners, from the first, throw a shadow, cards } */
 export function groom(sc, G, roots, o) {
-  const { P, N, V, F, C } = sc, J = o.J, s = o.s || {}, fine = o.fine ? 1 : 0, rnd = lcg(o.seed || 11), sl = (k) => clamp(+s[k] || 0, -1, 1);
-  const hlen = sl('hlen'), vol = sl('hvol'), wave = clamp((G.wave || 0) + Math.max(0, sl('hwave')) * 0.55 + Math.min(0, sl('hwave')) * (G.wave || 0), 0, 0.7), mess = clamp(0.22 + sl('hmess') * 0.5, 0, 1), fr = clamp(G.fringe + sl('hfringe') * 0.6, 0, 1), part = sl('hpart') * 0.034;
+  const { P, N, V, F, C } = sc, J = o.J, s = o.s || {}, fine = o.fine ? 1 : 0, small = !fine, rnd = lcg(o.seed || 11), sl = (k) => clamp(+s[k] || 0, -1, 1);
+  const hlen = sl('hlen'), vol = sl('hvol'), wave = clamp((G.wave || 0) + Math.max(0, sl('hwave')) * 0.55 + Math.min(0, sl('hwave')) * (G.wave || 0), 0, 0.7), mess = clamp(0.22 + sl('hmess') * 0.5, 0, 1), fr = clamp((G.fringe || 0) + sl('hfringe') * 0.6, 0, 1), part = sl('hpart') * 0.034;
   const longer = hlen >= 0 ? 1 + hlen * 0.55 : 1 + hlen * 0.5;
   // ---- the head, as an egg: where it is widest is its middle
   let x0 = 9, x1 = -9, z0 = 9, z1 = -9, top = -9; const np = P.length / 3; for (let i = 0; i < np; i++) { if (V[i] < 0.12) continue; const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; if (y > top) top = y; }
@@ -82,12 +99,12 @@ export function groom(sc, G, roots, o) {
     return near;
   };
   // ---- room for the points and corners
-  const maxV = o.maxV, maxI = o.maxI, buf = new ArrayBuffer(maxV * 32), rec = new Uint8Array(buf), i16 = new Int16Array(buf), i8 = new Int8Array(buf), u16 = new Uint16Array(buf), idx = new Uint16Array(maxI), base = o.base | 0; let nv = 0, ni = 0, cards = 0; const paths = []; let keepPath = false;      /* (paths: the cards above the lowest layer, kept so that a computer can grow strands along them) */
+  const maxV = o.maxV, maxI = o.maxI, buf = new ArrayBuffer(maxV * 32), rec = new Uint8Array(buf), i16 = new Int16Array(buf), i8 = new Int8Array(buf), u16 = new Uint16Array(buf), idx = new Uint16Array(maxI), base = o.base | 0; let nv = 0, ni = 0, cards = 0; const spots = [], paths = []; let keepPath = false;      /* (paths: the cards above the lowest layer, kept so that a computer can grow strands along them) */
   
-  const yH = j(HEAD, 1) + 0.015, yS = j(NECK, 1) - 0.07, nkx = (j(NECK, 0) + j(SPINE, 0)) / 2, nky = (j(NECK, 1) + j(SPINE, 1)) / 2, nkz = (j(NECK, 2) + j(SPINE, 2)) / 2;
+  let yH = j(HEAD, 1) + 0.015, yS = j(NECK, 1) - 0.07, deep = 0, far01 = 0; const yH0 = yH, yS0 = yS, nkx = (j(NECK, 0) + j(SPINE, 0)) / 2, nky = (j(NECK, 1) + j(SPINE, 1)) / 2, nkz = (j(NECK, 2) + j(SPINE, 2)) / 2;
   const put = (x, y, z, nx, ny, nz, u, v, tip, kx, ky, kz) => {
     const h = nv * 16, b = nv * 32, lo = sm(yH, yS, y), wH = Math.round((1 - lo) * 255), wN = Math.round(lo * 127.5);      // (below the skull the hair goes with neck and chest as much as with the head)
-    i16[h] = clamp(x * S16, -32767, 32767); i16[h + 1] = clamp(y * S16, -32767, 32767); i16[h + 2] = clamp(z * S16, -32767, 32767); i16[h + 3] = -32767;
+    i16[h] = clamp(x * S16, -32767, 32767); i16[h + 1] = clamp(y * S16, -32767, 32767); i16[h + 2] = clamp(z * S16, -32767, 32767); i16[h + 3] = -32767 + Math.round(clamp(deep, 0, 1) * 15) + 16 * Math.round(clamp(far01, 0, 1) * 15);      // (the mark of the kit; and in its last steps how deep in the hair this point lies and how far from the root, for the shader)
     const nl = Math.hypot(nx, ny, nz) || 1; i8[b + 8] = nx / nl * 127; i8[b + 9] = ny / nl * 127; i8[b + 10] = nz / nl * 127; i8[b + 11] = tip;
     u16[h + 6] = clamp(u, 0, 1) * 65535; u16[h + 7] = clamp(v, 0, 1) * 65535; rec[b + 16] = HEAD; rec[b + 17] = NECK; rec[b + 18] = SPINE; rec[b + 19] = 0; rec[b + 20] = wH; rec[b + 21] = wN; rec[b + 22] = 255 - wH - wN; rec[b + 23] = 0;
     i16[h + 12] = clamp(mix(kx, nkx, lo) * S16, -32767, 32767); i16[h + 13] = clamp(mix(ky, nky, lo) * S16, -32767, 32767); i16[h + 14] = clamp(mix(kz, nkz, lo) * S16, -32767, 32767); i16[h + 15] = 0; nv++;
@@ -113,17 +130,21 @@ export function groom(sc, G, roots, o) {
       if (c.to && Math.hypot(c.to[0] - q[0], c.to[1] - q[1], c.to[2] - q[2]) < st * 0.7) { c.used = k; break; }
       c.used = k;
     }
-    const used = c.used, first = nv, flip = rnd() < 0.5, u0 = c.u0, u1 = c.u1, path = o.strands && keepPath ? new Float32Array((used + 1) * 10) : null; if (path) paths.push({ p: path, k: [mix(kx, nkx, 0), ky, kz], cy: pts[1] });
+    return weave(c, kx, ky, kz);
+  };
+  // the ribbon along the points now in pts, facing as outs says
+  const weave = (c, kx, ky, kz) => {
+    const used = c.used, first = nv; spots.push(first, used, pts[0] - cx, pts[1] - cy, pts[2] - cz); deep = c.deep || 0; const flip = rnd() < 0.5, u0 = c.u0, u1 = c.u1, path = o.strands && keepPath ? new Float32Array((used + 1) * 10) : null; if (path) paths.push({ p: path, k: [mix(kx, nkx, 0), ky, kz], cy: pts[1], yH, yS, deep });
     for (let k = 0; k <= used; k++) {
       const a = k * 3, t = k / used, b = Math.min(used, k + 1) * 3, e = Math.max(0, k - 1) * 3; let tx = pts[b] - pts[e], ty = pts[b + 1] - pts[e + 1], tz = pts[b + 2] - pts[e + 2];
       const ox = outs[a], oy = outs[a + 1], oz = outs[a + 2]; let sx = ty * oz - tz * oy, sy = tz * ox - tx * oz, sz = tx * oy - ty * ox, l = Math.hypot(sx, sy, sz);
-      if (l > 1e-5) { side[0] = sx / l; side[1] = sy / l; side[2] = sz / l; }      // (across the card: square to the way it runs and to the way out; kept from the last point where those two run together)
-      const tw = c.twist * (0.3 + t), ca = Math.cos(tw), sa = Math.sin(tw), wx = side[0] * ca + ox * sa, wy = side[1] * ca + oy * sa, wz = side[2] * ca + oz * sa, w = c.wide * (1 - 0.42 * t * t) * 0.5;
+      if (l > 1e-5) { if (c.w && k) { sx = sx / l * 0.45 + side[0] * 0.55; sy = sy / l * 0.45 + side[1] * 0.55; sz = sz / l * 0.45 + side[2] * 0.55; l = Math.hypot(sx, sy, sz) || 1; } side[0] = sx / l; side[1] = sy / l; side[2] = sz / l; }      // (across the card: square to the way it runs and to the way out; kept from the last point where those two run together)
+      const tw = c.twist * (0.3 + t), ca = Math.cos(tw), sa = Math.sin(tw), wx = side[0] * ca + ox * sa, wy = side[1] * ca + oy * sa, wz = side[2] * ca + oz * sa, w = (c.w ? c.w[c.wi + k] / 6000 * c.wk * (1 - 0.12 * t * t) : c.wide * (1 - 0.42 * t * t)) * 0.5;
       let nx = ox * 0.72 + (ox * ca - side[0] * sa) * 0.28, ny = oy * 0.72 + (oy * ca - side[1] * sa) * 0.28 + 0.10, nz = oz * 0.72 + (oz * ca - side[2] * sa) * 0.28;      // (lit as a head of hair is, not as a hundred flat pieces: mostly by the way out of the head)
       // below the skull it is lit as a curtain round the head is, facing outward: lying on a shoulder it would otherwise face the sky and shine like a shelf
       const low = sm(cy + 0.02, cy - 0.07, pts[a + 1]), hx = pts[a] - cx, hz = pts[a + 2] - cz, hl = Math.hypot(hx, hz) || 1e-6;
       nx = mix(nx, hx / hl, low); ny = mix(ny, 0.12, low); nz = mix(nz, hz / hl, low);
-      const tip = clamp(Math.round(2 + 125 * c.flex * Math.pow(t, 1.3)), 2, 127), v = mix(c.v0, c.v1, t);
+      far01 = t; const tip = clamp(Math.round(2 + 125 * c.flex * Math.pow(t, 1.3)), 2, 127), v = mix(c.v0, c.v1, t);
       if (path) { const nl = Math.hypot(nx, ny, nz) || 1; path.set([pts[a], pts[a + 1], pts[a + 2], wx * w, wy * w, wz * w, nx / nl, ny / nl, nz / nl, tip], k * 10); }
       put(pts[a] - wx * w, pts[a + 1] - wy * w, pts[a + 2] - wz * w, nx, ny, nz, flip ? u1 : u0, v, tip, kx, ky, kz); put(pts[a] + wx * w, pts[a + 1] + wy * w, pts[a + 2] + wz * w, nx, ny, nz, flip ? u0 : u1, v, tip, kx, ky, kz);
     }
@@ -133,15 +154,58 @@ export function groom(sc, G, roots, o) {
   // where the columns of strands are on the sheet (js/kit.js paints them there): four kinds, from close-packed to a few loose strands
   const col = (k) => { const x = o.box[0] + (k + 0.07) * o.box[2] / 4; return [x, x + 0.86 * o.box[2] / 4]; }, vOf = (v) => o.box[1] + (0.006 + clamp(v, 0, 1) * 0.988) * o.box[3];
   const tieAt = G.tie ? [cx + G.tie[0], top + G.tie[1], topz + G.tie[2]] : null; if (tieAt) { q[0] = tieAt[0]; q[1] = tieAt[1]; q[2] = tieAt[2]; push(0.004); tieAt[0] = q[0]; tieAt[1] = q[1]; tieAt[2] = q[2]; }      /* (set on the head's own surface) */
-  const layers = G.layers, n0 = [0, 1, 0], dir = [0, 0, 0], rest = new Float32Array(16), nr = roots.length / 3, nrU = nr;
+  const net = o.net || null, br = [0, 0, 0, 0], layers = G.layers || 0, n0 = [0, 1, 0], dir = [0, 0, 0], rest = new Float32Array(16), nr = roots.length / 3, nrU = nr;
   // ---- what hangs or stands from where it is tied
   const loose = (count, len, aim, spread, o2) => { for (let i = 0; i < count; i++) { const lay = i % 3, kind = lay === 0 ? 0 : lay === 1 ? 1 : (rnd() < 0.5 ? 3 : 2), [u0, u1] = col(kind), a = rnd() * 6.283, r = Math.sqrt(rnd()) * spread; dir[0] = aim[0] + Math.cos(a) * r; dir[1] = aim[1] + Math.sin(a) * r * 0.6; dir[2] = aim[2] + Math.sin(a) * r * 0.5; const l = Math.hypot(dir[0], dir[1], dir[2]) || 1; dir[0] /= l; dir[1] /= l; dir[2] /= l; n0[0] = 0; n0[1] = 0.6; n0[2] = -0.8;
     const L = len * (0.82 + 0.3 * rnd()) * (lay === 0 ? 0.92 : 1), segs = clamp(Math.round(L / (fine ? 0.03 : 0.05)), 2, fine ? 9 : 6);
-    card(tieAt[0] + (rnd() - 0.5) * 0.012, tieAt[1] + (rnd() - 0.5) * 0.010, tieAt[2] + (rnd() - 0.5) * 0.006, n0, dir, tieAt[0], tieAt[1] - 0.04, tieAt[2] + 0.06, { segs, len: L, fall: o2.fall, wave: wave * (0.6 + 0.8 * rnd()), mess: mess * (kind > 1 ? 1.4 : 0.8), margin: 0.003 + lay * 0.004, to: null, rest, used: 0, wide: o2.wide * (lay === 0 ? 1.5 : 1) * (0.8 + 0.4 * rnd()), twist: (rnd() - 0.5) * 1.2, flex: o2.flex, u0, u1, v0: vOf(1 - clamp(L / 0.21, 0.30, 1)), v1: vOf(1) }); } };
-  let cast = 0;
+    card(tieAt[0] + (rnd() - 0.5) * 0.012, tieAt[1] + (rnd() - 0.5) * 0.010, tieAt[2] + (rnd() - 0.5) * 0.006, n0, dir, tieAt[0], tieAt[1] - 0.04, tieAt[2] + 0.06, { segs, len: L, fall: o2.fall, wave: wave * (0.6 + 0.8 * rnd()), mess: mess * (kind > 1 ? 1.4 : 0.8), margin: 0.003 + lay * 0.004, to: null, rest, used: 0, wide: o2.wide * (lay === 0 ? 1.5 : 1) * (0.8 + 0.4 * rnd()), twist: (rnd() - 0.5) * 1.2, flex: o2.flex, deep: lay === 0 ? 0.5 : 0.1, u0, u1, v0: vOf(1 - clamp(L / 0.21, 0.30, 1)), v1: vOf(1) }); } };
+  // ---- a head of hair, or a beard, that was drawn off a sculpture: every card goes with its own point of the skin, and then takes the sliders, the brushes and what it rests on
+  const skin = o.skin, lp = new Float32Array(14 * 3), ln = new Float32Array(14 * 3), lc = { rest: new Float32Array(16) };
+  // how far the skin itself is from the middle of the head, looking every way (a finer net than the shell's, and it has a face)
+  const SA = 48, SE = 25; let sr = null; if ((o.laid || []).length) { const sum = new Float32Array(SA * SE), top2 = new Float32Array(SA * SE), cnt = new Float32Array(SA * SE); for (const v of skin.head) { const x = skin.to[v * 3] - cx, y = skin.to[v * 3 + 1] - cy, z = skin.to[v * 3 + 2] - cz, r = Math.hypot(x, y, z) || 1e-6, k = Math.round((Math.asin(y / r) / 3.1416 + 0.5) * (SE - 1)) * SA + Math.min(SA - 1, Math.floor((Math.atan2(x, z) / 6.2832 + 0.5) * SA)); sum[k] += r; cnt[k]++; top2[k] = Math.max(top2[k], r); }
+    sr = new Float32Array(SA * SE); for (let k = 0; k < sr.length; k++) sr[k] = cnt[k] ? sum[k] / cnt[k] * 0.6 + top2[k] * 0.4 : 0; for (let go = 0; go < 8; go++) { const was = sr.slice(); for (let e = 0; e < SE; e++) for (let a = 0; a < SA; a++) { if (was[e * SA + a]) continue; let t = 0, n = 0; for (const [de, da] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const e2 = e + de; if (e2 < 0 || e2 >= SE) continue; const v = was[e2 * SA + (a + da + SA) % SA]; if (v) { t += v; n++; } } if (n) sr[e * SA + a] = t / n; } } }
+  const skinOut = (margin) => { const x = q[0] - cx, y = q[1] - cy, z = q[2] - cz, r = Math.hypot(x, y, z) || 1e-6; if (r > 0.17) return; const fa = (Math.atan2(x, z) / 6.2832 + 0.5) * SA - 0.5, fe = (Math.asin(clamp(y / r, -1, 1)) / 3.1416 + 0.5) * (SE - 1); if (fe < SE * 0.22) return; const a0 = Math.floor(fa), e0 = Math.min(SE - 2, Math.floor(fe)), ta = fa - a0, te = fe - e0, A0 = (a0 + SA) % SA, A1 = (a0 + 1 + SA) % SA, R = (sr[e0 * SA + A0] * (1 - ta) + sr[e0 * SA + A1] * ta) * (1 - te) + (sr[(e0 + 1) * SA + A0] * (1 - ta) + sr[(e0 + 1) * SA + A1] * ta) * te; if (r < R + margin) { const f = (R + margin) / r; q[0] = cx + x * f; q[1] = cy + y * f; q[2] = cz + z * f; } };
+  // and close by, as it is: a point is held off the nearest place of the skin, along the way out of it there
+  const bins = new Map(), BIN = 0.012, binOf = (x, y, z) => (Math.floor(x / BIN) + 64) * 65536 + (Math.floor(y / BIN) & 255) * 256 + (Math.floor(z / BIN) + 64); if (sr) for (const v of skin.head) { const k = binOf(skin.to[v * 3], skin.to[v * 3 + 1], skin.to[v * 3 + 2]), l = bins.get(k); if (l) l.push(v); else bins.set(k, [v]); }
+  const offSkin = (margin) => { for (let go = 0; go < 2; go++) { let best = 4e-4, at = -1; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) { const l = bins.get(binOf(q[0] + a * BIN, q[1] + b * BIN, q[2] + c * BIN)); if (l) for (const v of l) { const d = (skin.to[v * 3] - q[0]) ** 2 + (skin.to[v * 3 + 1] - q[1]) ** 2 + (skin.to[v * 3 + 2] - q[2]) ** 2; if (d < best) { best = d; at = v * 3; } } } if (at < 0) return; const h = (q[0] - skin.to[at]) * skin.nrm[at] + (q[1] - skin.to[at + 1]) * skin.nrm[at + 1] + (q[2] - skin.to[at + 2]) * skin.nrm[at + 2]; if (h >= margin) return; for (let c = 0; c < 3; c++) q[c] += skin.nrm[at + c] * (margin - h); } };
+  const was = [0, 0, 0];
+  const lay = (L, low) => {
+    const D = L.d, K = D.m, face = L.face, S = skin.S, over = (x, y, z, by) => hat && Math.hypot(x, z - hat.z) < hat.r * 1.04 && y > hatY(x, z) + by;
+    for (let i = 0; i < D.n; i++) {
+      if ((D.kind[i] === 0) !== low) continue; if (nv + K * 2 > maxV || ni + (K - 1) * 6 > maxI) return; const a = skin.pv[D.to[i]] * 3, c3 = D.to[i] * 3, A = (k) => skin.from[a + k], B = (k) => skin.to[a + k];
+      for (let k = 0; k < K; k++) for (let c = 0; c < 3; c++) { lp[k * 3 + c] = B(c) + (D.P[(i * K + k) * 3 + c] / S16 - A(c)) * S[c]; ln[k * 3 + c] = D.N[(i * K + k) * 3 + c] / 127; }
+      const rx0 = lp[0] - cx, ry0 = lp[1] - cy, rz0 = lp[2] - cz; if (!face && over(lp[0], lp[1], lp[2], 0.012)) continue; if (net) netAt(net, rx0, ry0, rz0, br); else br.fill(0);
+      let len = 0; for (let k = 1; k < K; k++) len += Math.hypot(lp[k * 3] - lp[k * 3 - 3], lp[k * 3 + 1] - lp[k * 3 - 2], lp[k * 3 + 2] - lp[k * 3 - 1]); let f = (face ? 1 + 0.6 * sl('blen') : longer) * (br[0] > 0 ? 1 + br[0] * 1.2 : 1 + br[0] * 0.94); if (len * f < 0.0035) continue;
+      // longer: it goes on the way it ends, sinking a little; shorter: it is cut
+      const E = (K - 1) * 3, ex = lp[E] - lp[E - 3], ey = lp[E + 1] - lp[E - 2], ez = lp[E + 2] - lp[E - 1], el = Math.hypot(ex, ey, ez) || 1e-6, full = vol * 0.012 + br[1] * 0.030, wv = Math.max(0, sl('hwave')) * 0.010 * (face ? 0.5 : 1), ms = (mess - 0.22) * 0.016, ph = rnd() * 6.283, m1 = (rnd() - 0.5) * ms * 2, m2 = (rnd() - 0.5) * ms * 2, m3 = (rnd() - 0.5) * ms * 2, hl = Math.hypot(rx0, rz0) || 1e-6, used = K - 1; len *= f; const size = Math.min(1, len / 0.06);
+      for (let k = 0; k < K; k++) {
+        const t = k / (K - 1), u = t * f, q3 = Math.min(1, u) * (K - 1), k0 = Math.min(K - 2, Math.floor(q3)), r = q3 - k0, A0 = k0 * 3, past = Math.max(0, u - 1) * len / f, sag = past * 0.5; let nx = ln[A0] + (ln[A0 + 3] - ln[A0]) * r, ny = ln[A0 + 1] + (ln[A0 + 4] - ln[A0 + 1]) * r, nz = ln[A0 + 2] + (ln[A0 + 5] - ln[A0 + 2]) * r; const g = Math.hypot(nx, ny, nz) || 1; nx /= g; ny /= g; nz /= g;
+        q[0] = lp[A0] + (lp[A0 + 3] - lp[A0]) * r + ex / el * past; q[1] = lp[A0 + 1] + (lp[A0 + 4] - lp[A0 + 1]) * r + ey / el * past - sag; q[2] = lp[A0 + 2] + (lp[A0 + 5] - lp[A0 + 2]) * r + ez / el * past;
+        const bow = Math.min(1, t * 2.2), s1 = wv * Math.sin(ph + t * len / 0.011) * bow, off = full * bow * size + s1 * 0.4, side = s1 + m1 * t, way = len * 0.75 * Math.pow(t, 1.25);      // (out from the head; to and fro; and wherever it was combed)
+        q[0] += nx * off + rz0 / hl * side + m2 * t; q[1] += ny * off + br[3] * way; q[2] += nz * off - rx0 / hl * side + m3 * t;
+        if (br[2]) { const zx = q[0] - cx, zz = q[2] - cz, zr = Math.hypot(zx, zz), an = Math.atan2(zx, zz) + clamp(br[2] * way / Math.max(0.085, zr), -2.2, 2.2); q[0] = cx + Math.sin(an) * zr; q[2] = cz + Math.cos(an) * zr; }      // (combed to the side it goes round the head, not off it)
+        if (face) { offSkin(k ? 0.0014 + D.kind[i] * 0.0010 + 0.0016 * t : 0.0004); if (q[1] < j(HEAD, 1) - 0.055) rest1(0.006, 3); }
+        else { const mar = k ? 0.0024 + D.kind[i] * 0.0016 : 0.0006, wx = q[0], wy = q[1], wz = q[2]; if (k) { const p = k * 3 - 3, sx = wx - was[0], sy = wy - was[1], sz = wz - was[2], sl2 = Math.hypot(sx, sy, sz), go = () => { lie = wz > cz + 0.035 ? 1 : -1; skinOut(-0.004); offSkin(mar); rest1(0.002, 0); if (hat) { const lid = hatY(q[0], q[2]) - 0.006; if (Math.hypot(q[0], q[2] - hat.z) < hat.r * 1.04 && q[1] > lid) q[1] = lid; } }; q[0] = pts[p] + sx; q[1] = pts[p + 1] + sy; q[2] = pts[p + 2] + sz; for (let c = 0; c < 3; c++) q[c] += ([wx, wy, wz][c] - q[c]) * 0.35; go(); const dx = q[0] - pts[p], dy = q[1] - pts[p + 1], dz = q[2] - pts[p + 2], dl = Math.hypot(dx, dy, dz) || 1e-6, f = Math.min(1.15, sl2 / dl); q[0] = pts[p] + dx * f; q[1] = pts[p + 1] + dy * f; q[2] = pts[p + 2] + dz * f; go(); } else { skinOut(-0.004); offSkin(mar); } was[0] = wx; was[1] = wy; was[2] = wz; }      // (laid step by step: where a shoulder is in the way, what comes after goes on from there)
+        pts[k * 3] = q[0]; pts[k * 3 + 1] = q[1]; pts[k * 3 + 2] = q[2]; outs[k * 3] = nx; outs[k * 3 + 1] = ny; outs[k * 3 + 2] = nz;
+      }
+      for (let k = 1; k < used; k++) { for (let c = 0; c < 3; c++) q[c] = pts[k * 3 + c] * 0.5 + (pts[k * 3 - 3 + c] + pts[k * 3 + 3 + c]) * 0.25; if (sr) offSkin(face ? 0.0014 : 0.0024 + D.kind[i] * 0.0016); pts[k * 3] = q[0]; pts[k * 3 + 1] = q[1]; pts[k * 3 + 2] = q[2]; }      // (and its bends are eased)
+      if (!face && over(pts[used * 3], pts[used * 3 + 1], pts[used * 3 + 2], -0.001) && lp[E + 1] > hatY(lp[E], lp[E + 2]) + 0.004) continue;      // (what stands up through a straw hat is under it)
+      if (face) { yH = lp[1] - 0.060; yS = lp[1] - 0.26; } keepPath = !low; const kd = D.kind[i], [u0, u1] = col(kd === 0 ? 0 : kd === 1 ? (rnd() < 0.45 ? 0 : 1) : rnd() < 0.3 ? 2 : 1);
+      lc.used = used; lc.wide = 0; lc.w = D.w; lc.wi = i * K; lc.wk = (small ? 1.12 : 1) * (face ? 1.25 : 1.4); lc.twist = (rnd() - 0.5) * 0.35; lc.flex = face ? clamp(len * 2.2 - 0.05, 0.02, 0.5) : clamp(len * 3.4, 0.04, 1); lc.deep = D.deep[i] * 0.8 + (kd === 0 ? 0.15 : 0); lc.u0 = u0; lc.u1 = u1; lc.v0 = vOf(0.03); lc.v1 = vOf(0.66);      // (whole strands: where they end is the shader's to say)
+     
+      weave(lc, skin.mid[c3], skin.mid[c3 + 1], skin.mid[c3 + 2]); yH = yH0; yS = yS0;
+    }
+    if (low && L.tie && !face) { const T = L.tie, a = skin.pv[T[8]] * 3, x = [0, 1, 2].map(c => skin.to[a + c] + (T[c] - skin.from[a + c]) * S[c]), ax = [T[3], T[4], T[5]], r = T[6] * S[0], hh = T[7] * 1.15; if (over(x[0], x[1], x[2], -0.01) || nv + 33 > maxV || ni + 120 > maxI) return;      // (the cord it is tied with)
+      let e1 = [1, 0, 0]; const d1 = ax[0]; e1 = [1 - ax[0] * d1, -ax[1] * d1, -ax[2] * d1]; const l1 = Math.hypot(...e1); e1 = e1.map(v => v / l1); const e2 = [ax[1] * e1[2] - ax[2] * e1[1], ax[2] * e1[0] - ax[0] * e1[2], ax[0] * e1[1] - ax[1] * e1[0]], first = nv; deep = far01 = 0;
+      for (let row = 0; row < 3; row++) for (let s = 0; s <= 10; s++) { const w = s / 10 * 6.2832, c = Math.cos(w), si = Math.sin(w), g = r * (row === 1 ? 1.07 : 0.93), up = (row - 1), n = [0, 1, 2].map(k => e1[k] * c + e2[k] * si + ax[k] * up * 0.5); put(...[0, 1, 2].map(k => x[k] + (e1[k] * c + e2[k] * si) * g + ax[k] * hh * up), ...n, o.cord[0], o.cord[1], 0, skin.mid[T[8] * 3], skin.mid[T[8] * 3 + 1], skin.mid[T[8] * 3 + 2]); }
+      for (let row = 0; row < 2; row++) for (let s = 0; s < 10; s++) { const b = base + first + row * 11 + s; idx.set([b, b + 1, b + 11, b + 1, b + 12, b + 11], ni); ni += 6; } }
+  };
+  let lie = -1; const rest1 = (margin, from) => { for (let i = from; i < caps.length; i++) { const c = caps[i], t = clamp(((q[0] - c[0]) * c[3] + (q[1] - c[1]) * c[4] + (q[2] - c[2]) * c[5]) / c[7], 0, 1), x = q[0] - c[0] - c[3] * t, y = q[1] - c[1] - c[4] * t, z = q[2] - c[2] - c[5] * t, d = Math.hypot(x, y, z) || 1e-6, r = c[6] + margin + 0.006; if (d < r) { if (from === 3 || i < 1) { const f = r / d - 1; q[0] += x * f; q[1] += y * f; q[2] += z * f; } else { const s = lie, nx = x / d * 0.25, ny = y / d * 0.35, nz = z / d * 0.6 + s * 0.8, l = Math.hypot(nx, ny, nz), m = (r - d) * 1.25; q[0] += nx / l * m; q[1] += ny / l * m; q[2] += nz / l * m; } } } };      // (a beard rests on the chest; long hair slips off a shoulder to the back or the front, whichever it is nearer)
+  for (const L of o.laid || []) lay(L, true);
+  let cast = ni;
   // ---- the cards, a layer at a time from the scalp out (the lowest are close-packed and throw the shadow; the uppermost are loose strands)
   for (let lay = 0; lay < layers; lay++) {
-    keepPath = lay > 0;
+    keepPath = lay > 0; open = false;
     for (let i = lay; i < nr; i += layers) {
       const f = roots[i * 3] * 3, b0 = roots[i * 3 + 1], b1 = roots[i * 3 + 2], b2 = 1 - b0 - b1, A = F[f], B = F[f + 1], Cc = F[f + 2], at = (X, k) => X[A * 3 + k] * b0 + X[B * 3 + k] * b1 + X[Cc * 3 + k] * b2;
       const px = at(P, 0), py = at(P, 1), pz = at(P, 2), v = V[A] * b0 + V[B] * b1 + V[Cc] * b2; n0[0] = at(N, 0); n0[1] = at(N, 1); n0[2] = at(N, 2); { const l = Math.hypot(n0[0], n0[1], n0[2]) || 1; n0[0] /= l; n0[1] /= l; n0[2] /= l; }
@@ -157,18 +221,19 @@ export function groom(sc, G, roots, o) {
         else { const sgn = Math.abs(ax - part) < 0.004 ? (rnd() < 0.5 ? -1 : 1) : Math.sign(ax - part), k = 1 - wB; dir[0] = sgn * (0.55 + 0.6 * wT) * k + ax * 2.2 * wB; dir[1] = -0.85; dir[2] = (az > 0 ? -0.35 : az * 2.0 * (1 - wT * 0.6)) - 0.25 * wB - 0.45 * wF; }      /* (what grows toward the front is combed back and to the side) */
         if (fringe > 0) { dir[0] = mix(dir[0], ax * 1.6, fringe); dir[1] = mix(dir[1], -0.9, fringe); dir[2] = mix(dir[2], 0.85, fringe); lift = mix(lift, Math.min(lift, 0.16), fringe); }
       }
+      if (net) { netAt(net, ax, py - cy, az, br); len *= br[0] > 0 ? 1 + br[0] * 1.2 : 1 + br[0] * 0.94; lift = clamp(lift + br[1] * 0.5, 0, 0.95); fall *= 1 - 0.5 * Math.max(0, br[1]); if (!to) { const l = Math.hypot(ax, az) || 1e-6, dl = Math.hypot(dir[0], dir[1], dir[2]) || 1, k = 2.4 * dl; dir[0] += az / l * br[2] * k; dir[2] -= ax / l * br[2] * k; dir[1] += br[3] * k; fall *= 1 - 0.6 * Math.max(0, br[3]); } if (len < 0.006) continue; }      // (what the brushes did here)
       // the first direction: combed along the scalp, and stood off it by the lift
       { const ol = dir[0] * n0[0] + dir[1] * n0[1] + dir[2] * n0[2]; dir[0] -= n0[0] * ol; dir[1] -= n0[1] * ol; dir[2] -= n0[2] * ol; let l = Math.hypot(dir[0], dir[1], dir[2]); if (l < 1e-4) { dir[0] = rnd() - 0.5; dir[1] = 0; dir[2] = rnd() - 0.5; l = Math.hypot(dir[0], dir[1], dir[2]) || 1; } dir[0] = dir[0] / l * (1 - lift) + n0[0] * lift; dir[1] = dir[1] / l * (1 - lift) + n0[1] * lift; dir[2] = dir[2] / l * (1 - lift) + n0[2] * lift; }
       const kind = lay === 0 ? 0 : lay === layers - 1 ? (rnd() < 0.3 + 0.4 * mess ? 3 : 2) : 1, [u0, u1] = col(kind), segs = G.segs || clamp(Math.round(len / (fine ? 0.028 : 0.045)), 2, fine ? 9 : 6);
       const kx = at(C, 0), ky = at(C, 1), kz = at(C, 2);
       card(px, py, pz, n0, dir, kx, ky, kz, { segs, len, fall, wave: to ? 0 : wave * (0.6 + 0.8 * rnd()), mess: to ? 0 : mess * (kind > 1 ? 1.5 : 1), margin: 0.0022 + lay * 0.0030 * (1 + 0.9 * Math.max(0, vol)) + (kind === 3 ? 0.003 : 0), to, rest, used: 0,
-        wide: G.wide * (lay === 0 ? 1.35 : kind === 3 ? 0.8 : 1) * (0.8 + 0.4 * rnd()), twist: (rnd() - 0.5) * (to ? 0.2 : 0.5 + mess), flex, u0, u1, v0: vOf(1 - clamp(len / 0.21, 0.30, 1)), v1: vOf(1) });
+        wide: G.wide * (lay === 0 ? 1.35 : kind === 3 ? 0.8 : 1) * (0.8 + 0.4 * rnd()), twist: (rnd() - 0.5) * (to ? 0.2 : 0.5 + mess), flex, deep: lay === 0 ? 0.62 : lay === 1 && layers > 2 ? 0.28 : 0.05, u0, u1, v0: vOf(1 - clamp(len / 0.21, 0.55, 1)), v1: vOf(1) });
     }
     if (lay === 0) { if (G.tail && tieAt) loose(Math.round(G.tail * (fine ? 1 : 0.6)), 0.30 * longer, [0, -0.45, -0.9], 0.30, { fall: 0.9, wide: 0.017, flex: 1 }); cast = ni; }      /* (the lowest layer, and a tail, throw the hair's shadow: the loose strands over them are too thin to) */
   }
-  open = false;
+  open = false; for (const L of o.laid || []) lay(L, false);
   if (G.tuft && tieAt && !hat) loose(Math.round(G.tuft * (fine ? 1 : 0.7)), 0.05 * longer, [0, 0.75, -0.65], 0.45, { fall: 0.25, wide: 0.012, flex: 0.25 });
-  return { rec: rec.subarray(0, nv * 32), idx: idx.subarray(0, ni), nv, ni, cast, cards, paths, put: { yH, yS, neck: [nkx, nky, nkz] } };
+  return { rec: rec.subarray(0, nv * 32), idx: idx.subarray(0, ni), nv, ni, cast, cards, paths, spots, put: { yH, yS, neck: [nkx, nky, nkz] } };
 }
 
 /* Strands, for a computer (docs/adr/0052, after the strand hair of Frostbite, SIGGRAPH 2019): along every card above the lowest layer, `per` thin ribbons, each a little
@@ -176,11 +241,11 @@ export function groom(sc, G, roots, o) {
    by the same shader; their paint is taken from the shell's solid part, darker where a strand lies deeper, which stands for the light that other strands have taken from it.
    g: what groom() gave with o.strands. rec, idx: room to write into. Gives how many points and corners were written. */
 export function strands(g, o, rec, idx, per = 30) {
-  const i16 = new Int16Array(rec.buffer), i8 = new Int8Array(rec.buffer), u16 = new Uint16Array(rec.buffer), b8 = new Uint8Array(rec.buffer), rnd = lcg(o.seed || 23), { yH, yS, neck } = g.put;
+  const i16 = new Int16Array(rec.buffer), i8 = new Int8Array(rec.buffer), u16 = new Uint16Array(rec.buffer), b8 = new Uint8Array(rec.buffer), rnd = lcg(o.seed || 23), { neck } = g.put;
   const maxV = rec.length / 32, maxI = idx.length, box = o.box; let nv = 0, ni = 0, count = 0;
   const each = Math.max(4, Math.min(per, Math.floor(maxV / Math.max(1, g.paths.length) / 18)));
   for (const card of g.paths) {
-    const P = card.p, n = P.length / 10; if (n < 2) continue; const locks = [rnd() * 1.6 - 0.8, rnd() * 1.6 - 0.8, rnd() * 1.6 - 0.8];
+    const P = card.p, n = P.length / 10, { yH, yS } = card; if (n < 2) continue; const locks = [rnd() * 1.6 - 0.8, rnd() * 1.6 - 0.8, rnd() * 1.6 - 0.8];
     for (let s = 0; s < each; s++) {
       const M = Math.min(n, 9); if (nv + M * 2 > maxV || ni + (M - 1) * 6 > maxI) return { nv, ni, strands: count };
       const a0 = (s + rnd()) / each * 2.3 - 1.15, lock = locks[(rnd() * 3) | 0], depth = rnd(), len = 0.70 + 0.30 * rnd(), ph = rnd() * 6.283, amp = 0.0006 + 0.0016 * rnd() * rnd(), u = box[0] - box[2] + box[2] * (0.04 + 0.88 * rnd()), stray = rnd() < 0.04 ? 3.5 : 1, first = nv;
@@ -192,7 +257,7 @@ export function strands(g, o, rec, idx, per = 30) {
         const lo = sm(yH, yS, y), wH = Math.round((1 - lo) * 255), wN = Math.round(lo * 127.5);
         for (let side = -1; side <= 1; side += 2) {
           const h = nv * 16, b = nv * 32;
-          i16[h] = clamp((x + sx * side) * S16, -32767, 32767); i16[h + 1] = clamp((y + sy * side) * S16, -32767, 32767); i16[h + 2] = clamp((z + sz * side) * S16, -32767, 32767); i16[h + 3] = -32767;
+          i16[h] = clamp((x + sx * side) * S16, -32767, 32767); i16[h + 1] = clamp((y + sy * side) * S16, -32767, 32767); i16[h + 2] = clamp((z + sz * side) * S16, -32767, 32767); i16[h + 3] = -32767 + Math.round(clamp(card.deep * 0.8 + (1 - depth) * 0.25, 0, 1) * 15) + 16 * Math.round(t * 15);
           i8[b + 8] = nx * 127; i8[b + 9] = ny * 127; i8[b + 10] = nz * 127; i8[b + 11] = tip;
           u16[h + 6] = clamp(u + side * 0.0016, 0, 1) * 65535; u16[h + 7] = v * 65535; b8[b + 16] = HEAD; b8[b + 17] = NECK; b8[b + 18] = SPINE; b8[b + 19] = 0; b8[b + 20] = wH; b8[b + 21] = wN; b8[b + 22] = 255 - wH - wN; b8[b + 23] = 0;
           i16[h + 12] = clamp(mix(card.k[0], neck[0], lo) * S16, -32767, 32767); i16[h + 13] = clamp(mix(card.k[1], neck[1], lo) * S16, -32767, 32767); i16[h + 14] = clamp(mix(card.k[2], neck[2], lo) * S16, -32767, 32767); i16[h + 15] = 0; nv++;

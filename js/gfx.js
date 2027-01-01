@@ -547,7 +547,7 @@ fn fibre(t: vec3f, v: vec3f, l: vec3f, alb: vec3f, jit: f32) -> vec3f {
   let cphi = clamp((dot(l, v) - sl * sv) / max(cl * cv, 0.001), -1.0, 1.0); let ch = sqrt(0.5 + 0.5 * cphi);      // the turn about the fibre from the light to the eye, and the cosine of half of it
   let cd = cos(0.5 * abs(asin(clamp(sv, -1.0, 1.0)) - asin(clamp(sl, -1.0, 1.0)))); let fr = 0.047 + 0.953 * pow(1.0 - cd * ch, 5.0); let x = sl + sv + jit;
   let r = exp(-(x + 0.11) * (x + 0.11) / 0.0265) * 3.47 * 0.11 * ch * fr;
-  let trt = exp(-(x - 0.19) * (x - 0.19) / 0.106) * 1.73 * exp(3.4 * (cphi - 1.0)) * (1.0 - fr) * (1.0 - fr) * 0.55 * pow(max(alb, vec3f(0.002)), vec3f(0.8 / max(cd, 0.3)));
+  let trt = exp(-(x - 0.19) * (x - 0.19) / 0.106) * 1.73 * exp(3.4 * (cphi - 1.0)) * (1.0 - fr) * (1.0 - fr) * 0.40 * pow(max(alb, vec3f(0.002)), vec3f(0.8 / max(cd, 0.3)));
   let tt = exp(-(x - 0.05) * (x - 0.05) / 0.0098) * 5.7 * exp(-3.6 * (cphi + 1.0)) * (1.0 - fr) * (1.0 - fr) * pow(max(alb, vec3f(0.002)), vec3f(0.45 / max(cd, 0.3)));
   return (vec3f(r) + trt + tt) / max(cd * cd, 0.12) * cl;
 }
@@ -777,13 +777,28 @@ const HERO = LIT + /* wgsl */`
 @group(3) @binding(1) var skinSmp: sampler;
 @group(3) @binding(2) var<uniform> bones: array<vec4f, 52>;
 ` + SKEL + /* wgsl */`
+/* A face that moves (docs/adr/0078). What it does just now is in the figure's own numbers: o.j[0] = how far the lids are shut, a smile (or its opposite), the brows; o.j[1] = where the eyeballs' middle is, up and forward,
+   and where they look; o.j[2] = how high the mouth is, how far forward, and how high the brows are. mark: for a point of a lid, how far it turns when the eye shuts (1 to 127 the upper, from 128 the lower) */
+fn faceOf(p0: vec3f, n0: vec3f, mark: f32) -> Fig2 {
+  var p = p0; var n = n0; let F = o.j[0]; let E = o.j[1]; let M = o.j[2]; if (E.x == 0.0 || p.z < E.y - 0.07) { return Fig2(p, n); }
+  if (mark > 0.5) { let a = select((mark / 127.0) * 0.95 * F.x, -((mark - 128.0) / 127.0) * 0.95 * clamp(F.x + max(F.y, 0.0) * 0.30, 0.0, 1.0), mark > 127.5); let s = sin(a); let c = cos(a); let y = p.y - E.x; let z = p.z - E.y; p.y = E.x + y * c - z * s; p.z = E.y + y * s + z * c; n = vec3f(n.x, n.y * c - n.z * s, n.y * s + n.z * c); }
+  let sx = select(-1.0, 1.0, p0.x > 0.0); let x = abs(p0.x); let r = vec3f(x - 0.0235, p0.y - M.x, p0.z - M.y + 0.010); let g1 = exp(-dot(r, r) / 0.00022); p += vec3f(sx * 0.0030, 0.0046, -0.0022) * g1 * F.y;      // the corners of the mouth, and the cheeks they lift
+  let r2 = vec3f(x - 0.038, p0.y - M.x - 0.030, p0.z - M.y + 0.026); p += vec3f(sx * 0.0010, 0.0022, 0.0016) * exp(-dot(r2, r2) / 0.00036) * max(F.y, 0.0);
+  let r3 = vec2f(x - 0.026, p0.y - M.z); p.y += 0.0042 * exp(-dot(r3, r3) / 0.00040) * F.z * step(0.5, 1.0 - step(0.5, mark)); let r4 = vec2f(x - 0.011, p0.y - M.z + 0.003); p += vec3f(-sx * 0.0016, -0.0030, 0.0) * exp(-dot(r4, r4) / 0.00014) * max(-F.z, 0.0);      // the brows, raised or drawn together
+  return Fig2(p, n);
+}
 struct HO { @builtin(position) pos: vec4f, @location(0) wpos: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) ink: vec3f };
+var<private> hairF: f32 = 1.0; var<private> eyeN: vec3f = vec3f(0.0, 0.0, 1.0);
+fn lidsAt(x: f32) -> vec2f { let a = (x + 0.0005) / 0.0140; let b = (x - 0.0010) / 0.0150; return vec2f(0.0042 * (1.0 - a * a) - 0.0004, -0.0044 * pow(max(1.0 - b * b, 0.0), 0.7) - 0.0006); }      // (how high the lids' edges stand over the middle of the eye, x toward the temple: the same rule as in js/kit.js)
+fn pore(q: vec2f, lip: f32) -> f32 { let c = floor(q); var d = 1.0; for (var y = -1; y <= 1; y++) { for (var x = -1; x <= 1; x++) { let o2 = vec2f(f32(x), f32(y)); let r = vec2f(hash(c + o2), hash(c + o2 + 37.0)); let v = o2 + r - (q - c); d = min(d, dot(v, v)); } } let w = vn(q * 0.45 + 9.0); return mix(smoothstep(0.02, 0.30, d) * 0.7 + w * 0.5, vn(q) * 0.8 + 0.3 * vn(q * vec2f(2.1, 1.0)), lip); }
+fn fine1(x: f32) -> f32 { let i = floor(x); let f = x - i; return mix(hash(vec2f(i, 5.0)), hash(vec2f(i + 1.0, 5.0)), f * f * (3.0 - 2.0 * f)); }
 struct FO { @location(0) col: vec4f, @builtin(sample_mask) mask: u32 };
 override MS: u32 = 4u;      // how many samples a pixel of this picture has
 @vertex fn vsHero(@location(0) p: vec4f, @location(1) n: vec4f, @location(2) uv: vec2f, @location(3) j: vec4u, @location(4) w: vec4f, @location(5) c: vec4f, @builtin(instance_index) away: u32) -> HO {
-  var f = skel(p, n, j, w, c); var v: HO; let kit = p.w < -0.99 && n.w >= 0.0 && c.w == 0.0;      // a point of the open character kit (js/kit.js); on its hair the fourth number of the direction says how free the point is to swing
+  let kit = p.w < -0.99 && n.w >= 0.0 && c.w == 0.0; var p1 = p; var n1 = n; if (kit) { let e = faceOf(p.xyz * 2.0, n.xyz, select(0.0, round((p.w + 1.0) * 32767.0), n.w < 0.004)); p1 = vec4f(e.p * 0.5, p.w); n1 = vec4f(e.n, n.w); } var f = skel(p1, n1, j, w, c); var v: HO;      // a point of the open character kit (js/kit.js); on its hair the fourth number of the direction says how free the point is to swing
   if (kit && n.w > 0.012) { let t = n.w * n.w; var s = o.j[5].xyz + vec3f(sin(g.misc.x * 2.3 + f.p.y * 9.0 + f.p.x * 5.0), 0.0, cos(g.misc.x * 1.9 + f.p.y * 7.0 + f.p.z * 5.0)) * (0.003 + 0.011 * g.misc.w); s -= f.n * min(dot(s, f.n), 0.0) * 0.85; f.p += s * t; }      // the free end of a card of hair lags behind the head (js/quest.js) and stirs in the wind, but not into the head
-  v.wpos = (o.model * vec4f(f.p, 1.0)).xyz; v.n = (o.model * vec4f(f.n, 0.0)).xyz; v.pos = g.viewProj * vec4f(v.wpos, 1.0); v.uv = uv; v.ink = vec3f(p.w, n.w, c.w); if (p.w < -0.002) { v.ink = select(vec3f(0.0), abs(v.ink), away > 0u); } if (kit) { v.ink = vec3f(-0.5, n.w, 0.5); } return v;      // a painted body also carries its colour point by point, for when it is far off and drawn with fewer corners
+  v.wpos = (o.model * vec4f(f.p, 1.0)).xyz; v.n = (o.model * vec4f(f.n, 0.0)).xyz; v.pos = g.viewProj * vec4f(v.wpos, 1.0); v.uv = uv; v.ink = vec3f(p.w, n.w, c.w); if (p.w < -0.002) { v.ink = select(vec3f(0.0), abs(v.ink), away > 0u); } if (kit) { let q = u32(round((p.w + 1.0) * 32767.0)); v.ink = select(vec3f(-0.5, n.w, select(0.5, 0.9, p.x > 0.0)), vec3f(-0.5 - f32(q & 15u) / 75.0, n.w, 0.5 + f32(q >> 4u) / 37.5), n.w > 0.004); } return v;      // (on hair: how deep in it the point lies, and how far from the root)
+           // a painted body also carries its colour point by point, for when it is far off and drawn with fewer corners
 }
 @fragment fn fsHero(h: HO) -> FO {
   if (under(h.wpos)) { discard; }
@@ -791,26 +806,43 @@ override MS: u32 = 4u;      // how many samples a pixel of this picture has
   let dpx = dpdx(h.wpos); let dpy = dpdy(h.wpos); let dux = dpdx(h.uv); let duy = dpdy(h.uv); let aw = fwidth(paint.a); let hair = kit && h.ink.y > 0.004; var mask = 0xFFFFFFFFu;
   if (hair) {                                                         // hair (js/hair.js): its paint says how much of the pixel its strands cover, and that share of the pixel's samples is drawn: no sorting, no blending
     let tiny = clamp(0.5 * log2(max(dot(dux, dux), dot(duy, duy)) * 1048576.0), 0.0, 1.0);      // 0 where the paint is seen larger than it is, 1 where half as large or less
-    let cov = mix(clamp((paint.a - 0.5) / max(aw, 0.02) + 0.5, 0.0, 1.0), clamp(paint.a * 1.15, 0.0, 1.0), tiny); let dice = hash(floor(h.pos.xy) + floor(h.pos.z * 16000.0) * vec2f(7.0, 11.0));      /* (a throw of its own for each card at a pixel, or all that lie over one another would fill the same samples and never add up) */
+    var cov = mix(clamp((paint.a - 0.5) / max(aw, 0.02) + 0.5, 0.0, 1.0), clamp(paint.a * 1.15, 0.0, 1.0), tiny) * select(1.0, smoothstep(0.0, 0.03, (h.ink.z - 0.5) * 2.5 - 0.11 * hash(vec2f(floor(h.uv.x * 420.0), 1.0))) * (1.0 - smoothstep(0.0, 0.16, (h.ink.z - 0.5) * 2.5 - 0.60 - 0.34 * hash(vec2f(floor(h.uv.x * 420.0), 2.0)))), h.ink.y > 0.012); let dice = hash(floor(h.pos.xy) + floor(h.pos.z * 16000.0) * vec2f(7.0, 11.0));      /* (a throw of its own for each card at a pixel, or all that lie over one another would fill the same samples and never add up; and a strand leaves the skin at a place of its own, not all along one line) */
+    if (h.ink.y > 0.012 && h.uv.x > 0.25) { let fr = fract((h.uv.x - 0.25) * 16.0); let edge = min(fr - 0.07, 0.93 - fr) / 0.86; let w = abs(dux.x) + abs(duy.x); let a1 = fine1(h.uv.x * 760.0) * (1.0 - smoothstep(0.35, 1.0, w * 760.0)); cov *= smoothstep(0.0, 0.10, edge - 0.10 * hash(vec2f(floor(h.uv.x * 420.0), floor(h.uv.y * 24.0)))) * clamp(1.0 - a1 * 1.5 * smoothstep(0.30, 1.0, (h.ink.z - 0.5) * 2.5), 0.0, 1.0); hairF = 1.0 - 0.55 * a1 - 0.50 * fine1(h.uv.x * 2300.0) * (1.0 - smoothstep(0.35, 1.0, w * 2300.0)); }      // (close by, hairs finer than the paint can hold: they part toward the ends, and a card's edge is strands too)
     let k = u32(clamp(cov * f32(MS) + dice * 0.999, 0.0, f32(MS))); if (k == 0u) { discard; }
     let turn = u32(dice * 7.0) % MS; let bits = (1u << k) - 1u; mask = ((bits << turn) | (bits >> (MS - turn))) & ((1u << MS) - 1u);
-    i.col = paint.rgb / max(paint.a, 0.08);                           // (kept multiplied by its cover, so that the edge of a strand does not go dark)
+    i.col = paint.rgb / max(paint.a, 0.08) * hairF; let far01 = clamp((h.ink.z - 0.5) * 2.5, 0.0, 1.0); let dip = textureSampleLevel(skinTex, skinSmp, vec2f(0.5117, 0.7383), 0.0); i.col = mix(i.col, dip.rgb * (0.7 + 0.5 * dot(i.col, vec3f(0.333)) / max(dot(dip.rgb, vec3f(0.333)), 0.05)), dip.a * smoothstep(0.42, 0.92, far01) * step(0.012, h.ink.y));      // (ends of another colour)
+    if (h.ink.y > 0.012) { i.col *= mix(0.74, 1.12, smoothstep(0.0, 0.34, far01)) * (1.0 - 0.45 * clamp((-h.ink.x - 0.5) * 5.0, 0.0, 1.0)); }      // (darker at the root, and the deeper it lies)
+                             // (kept multiplied by its cover, so that the edge of a strand does not go dark)
     var t = (dpy * dux.x - dpx * duy.x) * sign(duy.y * dux.x - dux.y * duy.x); if (h.ink.y < 0.012) { t = -t; }      // the way the strands run: along the paint, from root to end (on the shell the paint runs the other way)
     let hn = normalize(h.n); t = select(vec3f(0.0, -1.0, 0.0), normalize(t), dot(t, t) > 1e-16); t -= hn * dot(t, hn) * 0.9; hairT = normalize(t + vec3f(0.0, -0.02, 0.0));      /* (laid along the head's own curve: taken flat from each triangle the shine would jump from one to the next) */ hairS = (hash(vec2f(floor(h.uv.x * 512.0), 3.0)) - 0.5) * 0.34;
   }
+  let skinny = kit && !hair && paint.a > 0.40 && paint.a < 0.72; var wet = 0.0;
+  if (kit && !hair && paint.a > 0.25 && paint.a < 0.32) {             // an eye: a wet ball behind two lids
+    let a = vec2f(h.uv.x - 0.625, 0.625 - h.uv.y) * 8.907; let sd = select(-1.0, 1.0, h.ink.z > 0.7); let th = length(a); let q = a * select(1.0, sin(th) / max(th, 0.001), th > 0.001) * 0.01564; let X = q.x * sd; let lids = lidsAt(X); let shut = o.j[0].x; let mid = lids.y + 0.12 * (lids.x - lids.y); let yU = mix(lids.x, mid, shut); let yL = mix(lids.y, mid, clamp(shut + max(o.j[0].y, 0.0) * 0.30, 0.0, 1.0));
+    let g2 = a - o.j[1].zw; let ti = length(g2); let uv = vec2f(0.625) + vec2f(g2.x, -g2.y) / 8.907; var c = textureSampleGrad(skinTex, skinSmp, uv, dux, duy).rgb; let white = smoothstep(0.34, 0.40, ti);
+    c *= mix(vec3f(1.0), vec3f(0.84, 0.79, 0.76), white); let corner = smoothstep(0.0065, 0.0140, abs(X)); c = mix(c, c * vec3f(0.98, 0.66, 0.60), corner * 0.75 * white); c = mix(c, vec3f(0.42, 0.17, 0.14), smoothstep(-0.0100, -0.0122, X) * 0.85);      // (redder to the corners; and in the inner one the small pink flesh)
+    let dark = mix(0.34, 1.0, smoothstep(-0.0006, 0.0036, yU - q.y)) * mix(0.50, 1.0, smoothstep(-0.0003, 0.0020, q.y - yL)) * mix(0.55, 1.0, smoothstep(0.0150, 0.0100, abs(X))); i.col = c * dark * 1.12;      // (the lids, and the lashes, keep light from it)
+    let det = sign(dux.x * duy.y - duy.x * dux.y); let U = normalize((dpx * duy.y - dpy * dux.y) * det + vec3f(1e-9)); let V = -normalize((dpy * dux.x - dpx * duy.x) * det + vec3f(1e-9)); var N = normalize(h.n); N = normalize(N + (U * g2.x + V * g2.y) * 0.75 * smoothstep(0.50, 0.30, ti)); i.n = N; eyeN = N; wet = dark;      // (the clear front of it stands out like a watch glass, and catches the light there)
+  }
   if (kit && !hair && paint.a < 0.25) { discard; }                             // where its paint has nothing (the ends of strands of hair), nothing is drawn
-  if (kit && !hair && paint.a > 0.55 && paint.a < 0.90) { let t = dot(normalize(h.n), normalize(g.sunDir.xyz)); i.col *= vec3f(1.0) + vec3f(0.26, 0.05, 0.01) * exp(-(t - 0.04) * (t - 0.04) / 0.07); }      // skin: where light turns to shade it is warmer, as light that has gone a little way through flesh is
+  if (kit && !hair && paint.a > 0.49 && paint.a < 0.90) { let t = dot(normalize(h.n), normalize(g.sunDir.xyz)); i.col *= vec3f(1.0) + vec3f(0.26, 0.05, 0.01) * exp(-(t - 0.04) * (t - 0.04) / 0.07); }      // skin: where light turns to shade it is warmer, as light that has gone a little way through flesh is
   if (h.ink.y < -0.004) { return FO(vec4f(h.ink * h.ink * 4.0, distance(h.wpos, g.camPos.xyz)), mask); }      // an eye or an ember: it has a light of its own
   if (!kit && h.ink.x + h.ink.y + h.ink.z > 0.001) { i.col = h.ink * h.ink; }          // (a drawn figure brings its colour with its points)
   if (o.params.w != 0.0 && !hair) {                                 // the same clothes from another dyer: the colour of cloth is turned round the wheel; skin, straw and grey are left alone
     let c = i.col; let hi = max(c.r, max(c.g, c.b)); let lo = min(c.r, min(c.g, c.b)); let sat = (hi - lo) / max(hi, 0.02); let warm = select(0.0, 1.0 - smoothstep(0.14, 0.26, abs((c.g - c.b) / max(c.r - c.b, 0.02) - 0.46)), c.r > c.g && c.g > c.b); let rosy = smoothstep(0.22, 0.36, hi) * (1.0 - smoothstep(0.50, 0.66, sat)) * step(max(c.g, c.b), c.r + 0.004);      // skin in any light: it leans to red and is never vivid
     let k = cos(o.params.w); let q = sin(o.params.w); let a = vec3f(0.57735); let t = c * k + cross(a, c) * q + a * dot(a, c) * (1.0 - k); i.col = mix(c, max(t * dot(c, vec3f(0.3, 0.6, 0.1)) / max(dot(t, vec3f(0.3, 0.6, 0.1)), 0.02), vec3f(0.0)), smoothstep(0.10, 0.28, sat) * (1.0 - max(warm, rosy))); i.col = mix(vec3f(dot(i.col, vec3f(0.3, 0.6, 0.1))), i.col, 0.86);
   }
- i.a = 0.0; skinRough = select(0.80 * paint.a, 0.5, hair);      // (armour, js/suits.js: how smooth it is comes with its paint)
+ i.a = 0.0; skinRough = select(0.80 * paint.a, 0.5, hair); if (wet > 0.0) { skinRough = 0.09; }
+  if (skinny && g.atm.z > 0.5) {                                      // skin from close by: pores and fine lines, smaller than its paint can hold; and on the lips, creases that run up and down
+    let fw = max(length(dux), length(duy)); let lip = 1.0 - smoothstep(0.455, 0.475, paint.a); let f1 = mix(vec2f(1150.0), vec2f(1500.0, 260.0), lip); let k1 = 1.0 - smoothstep(0.25, 0.85, fw * max(f1.x, f1.y));
+    if (k1 > 0.01) { let q = h.uv * f1; let e = 0.35; let b0 = pore(q, lip); let b = vec2f(pore(q + vec2f(e, 0.0), lip) - b0, pore(q + vec2f(0.0, e), lip) - b0); let det = sign(dux.x * duy.y - duy.x * dux.y); let U = normalize((dpx * duy.y - dpy * dux.y) * det + vec3f(1e-9)); let V = normalize((dpy * dux.x - dpx * duy.x) * det + vec3f(1e-9)); i.n = normalize(normalize(i.n) - (U * b.x + V * b.y) * mix(0.42, 0.50, lip) * k1); i.col *= 1.0 - 0.16 * (1.0 - b0) * k1; skinRough *= mix(1.0, 0.86 + 0.3 * b0, k1); }
+    skinRough = mix(skinRough, 0.27, lip * 0.8);
+  }      // (armour, js/suits.js: how smooth it is comes with its paint)
   let near = distance(h.wpos, g.camPos.xyz); if (g.atm.z > 0.5 && near < 11.0 && paint.a > 0.96 && !hair) {                    // cloth has a weave, seen from close by; skin and straw have none
     let c = i.col; let hi = max(c.r, max(c.g, c.b)); let lo = min(c.r, min(c.g, c.b)); let warm = step(c.b, c.g + 0.012) * step(c.g, c.r) * smoothstep(0.10, 0.22, (hi - lo) / max(hi, 0.01)); let e = (1.0 - warm) * (1.0 - smoothstep(6.0, 11.0, near)) * step(0.02, hi);
     if (e > 0.02) { let q = grainOf(1, h.uv, near * 0.14, 0.055); let N = normalize(i.n); let T = normalize(cross(vec3f(0.0, 1.0, 0.02), N)); i.col *= mix(1.0, q.tone, e * 0.9); i.n = normalize(N + (T * q.h.x + cross(N, T) * q.h.y) * 0.55 * e); skinRough = mix(0.80, q.rough, e); }
-  } return FO(vec4f(shade(i).rgb, distance(h.wpos, g.camPos.xyz)), mask);
+  } var lit = shade(i).rgb; if (wet > 0.0) { let v = normalize(g.camPos.xyz - h.wpos); let side = normalize(cross(vec3f(0.0, 1.0, 0.0), v)); let hv = normalize(v + normalize(v * 0.9 + vec3f(0.0, 0.34, 0.0) - side * 0.42)); let s = smoothstep(0.9930, 0.9965, dot(eyeN, hv)); let hv2 = normalize(v + normalize(v * 0.9 - vec3f(0.0, 0.5, 0.0) + side * 0.6)); lit += vec3f(1.0, 0.98, 0.95) * (s * 1.5 + pow(max(dot(eyeN, hv2), 0.0), 260.0) * 0.10) * clamp(dot(g.sky.rgb + g.sunCol.rgb * 0.30, vec3f(0.333)), 0.03, 1.2) * smoothstep(0.12, 0.40, wet); }      // (the bright window every living eye has in it)
+  return FO(vec4f(lit, distance(h.wpos, g.camPos.xyz)), mask);
 }`;
 
 // Displacement: on the highest level the ground round the wayfarer is a fine net of its own, 19 cm to a mesh, raised by the height of what lies on it: ruts, stones, rock
@@ -1298,7 +1330,7 @@ export async function createRenderer(canvas, opts = {}) {
         if (joints) { o.player = joints.player || null; data.set(joints, 24); } things.touch(seat);
         return o;
       },
-      sway(x, y, z) { if (data[44] !== x || data[45] !== y || data[46] !== z || data[47] !== 0) { data[44] = x; data[45] = y; data[46] = z; data[47] = 0; things.touch(seat); } },      /* how far the free ends of its hair hang back just now, in its own frame (a body with bones has no use for the last four of the plain figure's numbers) */
+      sway(x, y, z, face) { if (face) { data.set(face, 24); things.touch(seat); } if (data[44] !== x || data[45] !== y || data[46] !== z || data[47] !== 0) { data[44] = x; data[45] = y; data[46] = z; data[47] = 0; things.touch(seat); } },      /* how far the free ends of its hair hang back just now, in its own frame (a body with bones has no use for the last four of the plain figure's numbers) */
       destroy() { if (o.gone) return; o.gone = true; things.drop(seat); if (o.bones) { poses.drop(o.bones.seat); for (const x of o.bones.held.values()) x.destroy(); } },
     };
     o.set(null, null, 1);
@@ -1399,7 +1431,7 @@ export async function createRenderer(canvas, opts = {}) {
     // the shadows of the ground, the trees and the houses are drawn once in a few frames and kept; only what moves is drawn over a copy of them every frame
     const every = window.__noKeep ? 1 : 4, L0 = keep.at, moved = !L0 || Math.hypot(globals.look0[0] - L0[0], globals.look0[2] - L0[2]) > 1.6 || Math.abs(globals.dist - keep.dist) > 0.5, fresh = moved || ++keep.age >= every || keep.n !== opaque.length || keep.in !== !!globals.indoor;
     if (fresh) { keep.in = !!globals.indoor; keep.age = 0; keep.at = globals.look0.slice(); keep.dist = globals.dist; keep.n = opaque.length; const m = globals.lightVP.slice(), t = SHADOW / 2; m[12] = Math.round(m[12] * t) / t; m[13] = Math.round(m[13] * t) / t; keep.vp = m; }
-    globals.lightVP = keep.vp; gData.set(globals.viewProj, 0); gData.set(globals.lightVP, 16); gData.set(globals.sunDir, 32); gData.set(globals.sunCol, 36);
+    globals.lightVP = keep.vp; api.seenBy = globals.viewProj; gData.set(globals.viewProj, 0); gData.set(globals.lightVP, 16); gData.set(globals.sunDir, 32); gData.set(globals.sunCol, 36);
     gData.set(globals.sky, 40); gData.set(globals.ground, 44); gData.set(globals.camPos, 48); gData.set(globals.fog, 52);
     gData.set([globals.time, globals.dusk, globals.shadowSoft, globals.sway], 56);
     gData.set(globals.lamp || [0, 0, 0, 0], 60); gData.set(globals.lampCol || [0, 0, 0, 0], 64); gData.set(globals.hero || [0, 0, 0, 0], 68);

@@ -51,6 +51,6 @@ Copy `kawabe.exe` and `WebView2Loader.dll` into `pack/` and run `makensis setup.
 ## Licences
 
 - The open character kit is MIT, with parts under Apache 2.0: see `LICENSE-kit.txt`, `cast/kit-LICENSE.txt` and `cast/kit-NOTICE.txt`.
-- Three corals were grown with Infinigen (BSD 3-Clause, `cast/sea-LICENSE.txt`) and nine trees with EZ-Tree (MIT, `cast/ez-LICENSE.txt`). Seven ground surfaces and the bark are Poly Haven scans (CC0).
+- Three corals were grown with Infinigen (BSD 3-Clause, `cast/sea-LICENSE.txt`) and nine trees with EZ-Tree (MIT, `cast/ez-LICENSE.txt`). Six heads of hair and the beards were drawn off sculptures of our own with mesh-2-hair (MIT, `cast/hair-LICENSE.txt`). Seven ground surfaces and the bark are Poly Haven scans (CC0).
 - Vendored libraries: see the licence file in each folder under `vendor/` that has one.
 - No licence has been chosen for the rest of the game yet.
