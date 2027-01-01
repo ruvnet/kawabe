@@ -106,14 +106,14 @@ export function createTowns(Q) {
   const indoors = (p, n, name, what, from, lines, body = ['gen', 'chiyo', 'suzu', 'isamu', 'elder'][(p.seed + n) % 5]) => { const b = ROAD[(p.seed + n * 5) % ROAD.length]; return { ...b, id: `tr-${p.key}-${n}`, name, what, from, lines, body }; };
   function doorway(p, it, n) {
     const b = { kind: it.kind, id: `${p.key}:${n}`, num: n, x: it.x, z: it.z, tier: it.tier || 0, done: true, away: true, fit: { y: p.y, ent: null } };
-    const [w, d] = sizeOf(it.kind), [x, z] = worldOf(it, 0, d / 2 + 1.1); b.fit.ent = { x, z };
+    const [w, d] = it.size || sizeOf(it.kind), [x, z] = worldOf(it, 0, d / 2 + 1.1); b.fit.ent = { x, z };
     if (TRADE_ROOM[it.kind]) { const k = KEEP[it.kind]; b.keeper = { ...k, id: `k-${it.kind}-${p.key}` }; }
     else { const who = nameOf(p, n + 3); b.people = [indoors(p, n, who, it.kind === 'hall' ? `the clerk of the hall at ${p.name}: careful, proud of the town` : `someone at home in ${p.name}, glad of a visitor`, it.kind === 'hall' ? `I keep the rolls of ${p.name}. Everyone who is born here, and most who only pass.` : `Born two streets over. I have never slept anywhere else but ${p.name}.`, it.kind === 'hall' ? ['Sign nothing you have not read.', 'The town grows by a roof a year.'] : ['Sit a moment. The road will not run off.', 'Mind the step, it has had better men than you.', 'We had snow on the well one spring. In spring!'])]; }
     return b;
   }
   const enter = (b) => { if (H.ride) Q.horse.down(true); Q.rooms.enter(b); if (Q.room && b.people) Q.room.uses = Q.room.uses.filter((u) => u.label !== 'Look in'); };
   function lordsHall(p, it) {
-    const [x, z] = worldOf(it, 0, 8.4), lord = indoors(p, 1, `Lord ${p.word}`, `the lord of ${p.name}: old, courteous, shrewd, tired of war and curious about anyone who has walked far`, `This keep was my grandfather\u2019s folly and my father\u2019s debt. Now it is simply home.`, ['You walked here. Nobody walks here without a reason.', 'A wall keeps out very little that matters.', 'From the top floor you can see four kinds of country.', 'The emperor\u2019s road starts further than you think.'], 'elder');
+    const [x, z] = worldOf(it, 0, it.front || 8.4), lord = indoors(p, 1, `Lord ${p.word}`, `the lord of ${p.name}: old, courteous, shrewd, tired of war and curious about anyone who has walked far`, `This keep was my grandfather\u2019s folly and my father\u2019s debt. Now it is simply home.`, ['You walked here. Nobody walks here without a reason.', 'A wall keeps out very little that matters.', 'From the top floor you can see four kinds of country.', 'The emperor\u2019s road starts further than you think.'], 'elder');
     const steward = indoors(p, 2, `Steward ${nameOf(p, 9)}`, `the steward of ${p.name}: exact, dry, loyal`, 'I count the rice and the arrows. There is more rice, I am pleased to say.', ['Speak plainly. He likes that.', 'Boots off beyond the second mat.'], 'isamu');
     return { kind: 'hall', id: `${p.key}:keep`, num: 1, x: it.x, z: it.z, tier: 0, done: true, away: true, fit: { y: p.y, ent: { x, z } }, people: [{ ...lord, knack: 'mon', saga: 1 }, steward] };
   }
@@ -183,7 +183,7 @@ export function createTowns(Q) {
     for (const E of live.values()) if (E.todo.length) { E.meshes.push(meshOf(E.L.p, E.todo.shift())); break; }
     if (Q.room || (t -= dt) > 0) return; t = 0.4;
     for (let j = Math.floor((H.z - RAISE) / GREAT); j <= Math.floor((H.z + RAISE) / GREAT); j++) for (let i = Math.floor((H.x - RAISE) / GREAT); i <= Math.floor((H.x + RAISE) / GREAT); i++) {
-      const p = beyond.greatAt(i, j); if (p && !live.has(p.key) && Math.hypot(p.x - H.x, p.z - H.z) < RAISE) { raise(p); return; }
+      const p = beyond.greatAt(i, j); if (p && p.kind !== 'city' && !live.has(p.key) && Math.hypot(p.x - H.x, p.z - H.z) < RAISE) { raise(p); return; }
     }
     for (let j = Math.floor((H.z - RAISE) / COMM); j <= Math.floor((H.z + RAISE) / COMM); j++) for (let i = Math.floor((H.x - RAISE) / COMM); i <= Math.floor((H.x + RAISE) / COMM); i++) {
       const p = beyond.commAt(i, j); if (p && !live.has(p.key) && Math.hypot(p.x - H.x, p.z - H.z) < RAISE - 25) { raise(p); return; }

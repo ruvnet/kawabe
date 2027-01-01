@@ -46,7 +46,7 @@ export function createHamlets(Q) {
   const blank = () => ({ found: [], done: [], tales: {}, cells: '' });
   const S = (() => { const d = read().w?.[beyond.seed]; return { ...blank(), ...(d && typeof d === 'object' ? d : {}) }; })(); Z.state = S;
   const found = new Set(S.found), done = new Set(S.done), seen = new Set(S.cells ? S.cells.split(';') : []);
-  let dirty = false, forgotten = false;
+  let dirty = false, forgotten = false; { const c = beyond.city?.(); if (c) found.add(c.key); }      // (everybody has heard of Kagari, and can say which way it lies)
   Z.forget = () => { forgotten = true; };      // (a new tale: nothing of this one is written back)
   function keep() {
     if (!dirty || forgotten) return; dirty = false; S.found = [...found].slice(-800); S.done = [...done].slice(-3000); S.cells = [...seen].slice(-9000).join(';');
@@ -100,11 +100,15 @@ export function createHamlets(Q) {
     const v = { k, name, x, z, hx: x, hz: z, yaw: o.yaw || 0, amp: 0, ph: 0, wait: 1, greet: 0, roam: o.roam || 0 }; L.folk.push(v);
     v.thing = thing(L, { x, z, r: 0.34, yaw: v.yaw, use: o.act && { label: 'Talk', icon: 'talk', r: 1.9, act: () => o.act(v) }, draw: (t, opaque) => {
       const dt = Q.dt || 0, dx = H.x - t.x, dz = H.z - t.z, d = Math.hypot(dx, dz); let amp = 0; if (d > 60) return;
-      if (v.roam && d > 4) { if ((v.wait -= dt) <= 0 && !v.to) { const a = Math.random() * 6.283, r = 2 + Math.random() * v.roam; v.to = { x: v.hx + Math.cos(a) * r, z: v.hz + Math.sin(a) * r }; }
+      if (v.route) {      // along a street and back again, stepping round whoever is in the way (js/city.js)
+        const q = v.route[v.leg], mx = q[0] - t.x, mz = q[1] - t.z, m = Math.hypot(mx, mz); if (m < 0.5) { v.leg += v.dir; if (v.leg < 0 || v.leg >= v.route.length) { v.dir = -v.dir; v.leg += v.dir * 2; } }
+        else if (d > 1.25 && !(U.dlg && Q.near === t)) { const sp = Math.min(m, v.pace * dt), side = d < 2.6 ? 0.7 : 0, yw = Math.atan2(mx, mz) + side; t.x += Math.sin(yw) * sp; t.z += Math.cos(yw) * sp; const g = Q.city?.street(t.x, t.z); t.y = g ?? heightAt(t.x, t.z); t.yaw += Q.angDiff(yw, t.yaw) * Math.min(1, dt * 5); v.ph += sp * 3.4; amp = 0.44; } else t.yaw += Q.angDiff(Math.atan2(dx, dz), t.yaw) * Math.min(1, dt * 4);
+      } else if (v.ring) { const r = v.ring; r.g += dt * 0.16; t.x = r.x + Math.cos(r.g) * r.r; t.z = r.z + Math.sin(r.g) * r.r; t.y = Q.city?.street(t.x, t.z) ?? t.y; t.yaw = -r.g + Math.sin(Q.t * 2.4 + r.g * 3) * 0.5; v.ph += dt * 2.0; amp = 0.22; }      // the round dance at the fair
+      else if (v.roam && d > 4) { if ((v.wait -= dt) <= 0 && !v.to) { const a = Math.random() * 6.283, r = 2 + Math.random() * v.roam; v.to = { x: v.hx + Math.cos(a) * r, z: v.hz + Math.sin(a) * r }; }
         if (v.to) { const mx = v.to.x - t.x, mz = v.to.z - t.z, m = Math.hypot(mx, mz); if (m < 0.3 || (v.walk = (v.walk || 0) + dt) > 9) { v.to = null; v.walk = 0; v.wait = 2 + Math.random() * 5; } else { const sp = Math.min(m, 0.95 * dt); t.x += mx / m * sp; t.z += mz / m * sp; t.y = heightAt(t.x, t.z); t.yaw += Q.angDiff(Math.atan2(mx, mz), t.yaw) * Math.min(1, dt * 6); v.ph += sp * 3.4; amp = 0.42; } } }
       else if (d < 8) t.yaw += Q.angDiff(Math.atan2(dx, dz), t.yaw) * Math.min(1, dt * 4);
       if (d < 5 && !v.waved) { v.greet = 1.4; v.waved = true; } if (d > 12) v.waved = false; v.greet = Math.max(0, v.greet - dt);
-      const act = U.dlg && Q.near === t ? 'talk' : !amp && v.greet > 0.1 ? 'wave' : null, j = anim.pose(dt, { amp, phase: v.ph, act, stoop: look.old ? 0.14 : 0, look: !amp && d < 8 ? clamp(Q.angDiff(Math.atan2(dx, dz), t.yaw), -1.1, 1.1) : null }), m = folkMesh(k);
+      const act = v.ring && (Math.floor(Q.t * 0.6 + v.ring.g) & 1) ? 'dance' : U.dlg && Q.near === t ? 'talk' : !amp && v.greet > 0.1 ? 'wave' : null, j = anim.pose(dt, { amp, phase: v.ph, act, stoop: look.old ? 0.14 : 0, look: !amp && d < 8 ? clamp(Q.angDiff(Math.atan2(dx, dz), t.yaw), -1.1, 1.1) : null }), m = folkMesh(k);
       t.obj.set(Q.scaled(M.trs(t.x, t.y, t.z, t.yaw), FIG, FIG, FIG), null, 0, 4, amp, 0, j); opaque.push({ mesh: m, obj: t.obj, count: m.count });
     } });
     return v;
@@ -290,7 +294,7 @@ export function createHamlets(Q) {
     // the roofs and walls of the great towns and castles
     for (let j = Math.floor(tz * TILE / 640); j <= Math.floor((tz + 1) * TILE / 640); j++) for (let i = Math.floor(tx * TILE / 640); i <= Math.floor((tx + 1) * TILE / 640); i++) {
       const g = beyond.greatAt(i, j); if (!g) continue;
-      for (const q of g.plots) { const a = (q.x - q.hx - tx * TILE) / step, b = (q.z - q.hz - tz * TILE) / step, w = Math.max(1.2, q.hx * 2 / step - 0.4), d = Math.max(1.2, q.hz * 2 / step - 0.4); c.fillStyle = g.kind === 'castle' ? 'rgb(84,82,92)' : 'rgb(128,88,66)'; c.fillRect(a, b, w, d); }
+      for (const q of g.plots) { const a = (q.x - q.hx - tx * TILE) / step, b = (q.z - q.hz - tz * TILE) / step, w = Math.max(1.2, q.hx * 2 / step - 0.4), d = Math.max(1.2, q.hz * 2 / step - 0.4); c.fillStyle = g.kind === 'city' ? ['rgb(104,70,54)', 'rgb(226,212,180)', 'rgb(92,140,158)', 'rgb(150,148,146)', 'rgb(70,70,84)'][q.c || 0] : g.kind === 'castle' ? 'rgb(84,82,92)' : 'rgb(128,88,66)'; c.fillRect(a, b, w, d); }
     }
     for (let j = Math.floor(tz * TILE / 330); j <= Math.floor((tz + 1) * TILE / 330); j++) for (let i = Math.floor(tx * TILE / 330); i <= Math.floor((tx + 1) * TILE / 330); i++) {
       const g = beyond.commAt(i, j); if (!g) continue; c.fillStyle = 'rgb(128,88,66)';

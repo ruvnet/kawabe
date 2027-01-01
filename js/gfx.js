@@ -251,6 +251,15 @@ struct VO { @builtin(position) pos: vec4f, @location(0) wpos: vec3f, @location(1
   v.pos = g.viewProj * vec4f(v.wpos, 1.0); v.col = c; v.a = a; return v;
 }
 // procedural surface detail so nothing reads as a flat colour
+// The front of a town house, drawn here and not in its mesh: thin upright bars before paper, a rail every so often, and behind the paper a room that is lit or is not (docs/adr/0074).
+// x: how much of this point is timber; y: how brightly the paper behind it glows
+fn koshi(w: vec3f, n: vec3f, d: f32) -> vec2f {
+  let u = select(w.x, w.z, abs(n.x) > abs(n.z)); let pane = floor(vec2f(u / 0.92, w.y / 1.9)); let far = smoothstep(16.0, 46.0, d); let e = 0.06 + d * 0.011;
+  let bu = abs(fract(u / 0.115) - 0.5) * 2.0; let ru = abs(fract(w.y / 0.62 + 0.25) - 0.5) * 2.0; let pu = abs(fract(u / 0.92) - 0.5) * 2.0;
+  let bars = mix(smoothstep(0.56 - e, 0.56 + e, bu), 0.40, far); let rail = smoothstep(0.90 - e * 0.4, 0.90 + e * 0.4, ru) * (1.0 - far * 0.5); let post = smoothstep(0.90 - e * 0.3, 0.90 + e * 0.3, pu);
+  let h = hash(pane + floor(vec2f(w.x + w.z, w.z - w.x) / 9.0) * 3.7); let room = select(0.10, 0.45 + 0.75 * hash(pane + 11.0), h > 0.26); let low = 0.72 + 0.42 * (1.0 - fract(w.y / 1.9));
+  return vec2f(max(max(bars, rail), post), room * low * (0.94 + 0.06 * sin(g.misc.x * (2.0 + h * 3.0) + h * 40.0)));
+}
 fn matDetail(col: vec3f, a: f32, w: vec3f, n: vec3f) -> vec3f {
   if (a > -1.5) { return col; }
   let m = i32(round(-a)); var c = col;
@@ -290,6 +299,14 @@ fn built(col: vec3f, a: f32, w: vec3f, n: vec3f, d: f32) -> Surf {              
   if (m == 2) { k = 5; tile = 1.7; bump = 1.1; } else if (m == 3) { k = 6; tile = 1.35; bump = 0.8; } else if (m == 5) { k = 7; tile = 2.4; bump = 0.7; } else if (m == 6) { k = 9; tile = 1.1; bump = 0.6; } else if (m == 7) { k = 2; tile = 2.1; bump = 1.0; }
   var uv = w.xz; var T = vec3f(1.0, 0.0, 0.0); var B = vec3f(0.0, 0.0, 1.0);
   if (an.y < select(0.72, 0.97, m == 2)) { B = vec3f(0.0, -1.0, 0.0); let y = -w.y * select(1.0, 1.35, m == 2); if (an.x > an.z) { uv = vec2f(w.z, y); T = vec3f(0.0, 0.0, 1.0); } else { uv = vec2f(w.x, y); } }
+  if (m == 16) { s.rough = 0.8; return s; }
+  if (m == 15) { let q = koshi(w, n, d); s.alb = mix(vec3f(0.62, 0.55, 0.40), col, q.x); s.rough = 0.7; s.ao = 0.72 + 0.28 * q.x; return s; }
+  if (m == 14) {      // a street of great flags, worn smooth and always a little wet: laid in courses, each stone its own shade, the joints dark between them
+    let course = floor(w.z / 0.52); let p = vec2f(w.x / 0.84 + hash(vec2f(course, 3.0)) * 0.9, w.z / 0.52); let id = floor(p); let f = abs(fract(p) - 0.5) * 2.0; let far = smoothstep(14.0, 60.0, d); let e = 0.02 + d * 0.006;
+    let gap = max(smoothstep(0.955 - e, 0.985, f.x), smoothstep(0.935 - e, 0.975, f.y)) * (1.0 - far); let own2 = hash(id + 5.0); let t = textureSampleLevel(surfColor, repSmp, w.xz / 1.9 + own2 * 3.0, 8, lodAt(d, 1.9));
+    let damp2 = smoothstep(0.34, 0.72, vn(w.xz * 0.33 + 4.0) * 0.62 + vn(w.xz * 1.3) * 0.38); let tilt = (vec2f(hash(id + 1.0), hash(id + 2.0)) - 0.5) * 0.045 * (1.0 - far); let grit2 = (vec2f(vn(w.xz * 9.0), vn(w.xz * 9.0 + 31.0)) - 0.5) * 0.10 * (1.0 - far) * (1.0 - damp2 * 0.6);
+    s.alb = col * (0.74 + 0.42 * own2) * mix(0.75, 1.25, t.a) * mix(1.0, 0.62, damp2) * (1.0 - 0.72 * gap); s.n = normalize(vec3f(tilt.x + grit2.x, 1.0, tilt.y + grit2.y)); s.rough = mix(0.44, 0.16, damp2) + 0.4 * gap; s.ao = 1.0 - 0.5 * gap; return s;
+  }
   if (m == 13) {      // ice: smooth, deep, with cracks and trapped air lying at several depths under the face
     let v = normalize(g.camPos.xyz - w); var deep = 0.0; for (var i = 0; i < 3; i++) { let p = w - v * (0.10 + 0.24 * f32(i)); let c = abs(vn(vec2f(p.x * 1.7 + p.y * 0.9, p.z * 1.7 - p.y * 1.1) + f32(i) * 7.0) - 0.5); deep += (1.0 - smoothstep(0.0, 0.045, c)) * (0.5 - 0.13 * f32(i)); } let air = vn(vec2f(w.x + w.z, w.y * 0.6) * 2.3) * 0.5 + vn(vec2f(w.x - w.z, w.y) * 6.1) * 0.25;
     s.alb = col * (0.74 + 0.22 * air) + vec3f(0.20, 0.24, 0.26) * deep; s.rough = 0.16 + 0.22 * air; return s;
@@ -474,6 +491,8 @@ fn shade(i: VO) -> vec4f {
   let n0 = normalize(i.n); let l = normalize(g.sunDir.xyz); let toEye = g.camPos.xyz - i.wpos; let away = length(toEye); farOff = away; let v = toEye / away; let rich = g.atm.z > 0.5;
   var sway = max(i.a, 0.0); var emis = 0.0; var glow = 0.0;
   if (i.a < 0.0 && i.a > -1.1) { emis = -i.a; } else if (i.a <= -1.1 && i.a > -1.5) { glow = 1.0; }
+  if (i.a <= -15.5 && i.a > -16.5 && kind() < 0.5) { let rib = 0.80 + 0.20 * smoothstep(0.10, 0.45, abs(fract(i.wpos.y * 17.0) - 0.5)); let nv = clamp(dot(n0, v), 0.0, 1.0); emis = mix(rib, 0.92, smoothstep(10.0, 26.0, away)) * (0.34 + 0.44 * nv) * (0.95 + 0.05 * sin(g.misc.x * 2.3 + i.wpos.x * 3.0 + i.wpos.z * 1.7)); }
+  if (i.a < -14.5 && i.a > -15.5 && kind() < 0.5) { let q = koshi(i.wpos, n0, away); emis = (1.0 - q.x) * q.y; }
   if (kind() > 3.5) { sway = 0.0; emis = 0.0; glow = step(0.3, i.a - floor(i.a + 0.2)); }   // a person: no wind; parts tagged .4 or .7 are self-lit
   if (kind() < 0.5 && g.hero.w > 0.0 && i.wpos.y > g.hero.y + 2.5) {                 // whatever stands between the camera and the hero is stippled away
     let toH = g.hero.xyz + vec3f(0.0, 0.9, 0.0) - g.camPos.xyz; let toF = i.wpos - g.camPos.xyz; let t = dot(toF, toH) / dot(toH, toH);
@@ -584,8 +603,8 @@ fn shade(i: VO) -> vec4f {
   if (kind() > 3.5) { col += (g.sunCol.rgb * 0.55 + g.sky.rgb * 0.45) * pow(1.0 - max(dot(n, v), 0.0), 2.4) * select(0.5, 0.26, skinRough >= 0.0) * (0.45 + 0.55 * lit) * select(1.0, 0.06, isHair); }   // people: a rim of light lifts them off the ground behind
   let lv = g.lamp.xyz - i.wpos; let la = clamp(1.0 - length(lv) / max(g.lamp.w, 0.01), 0.0, 1.0);
   col += alb * g.lampCol.rgb * la * la * (0.45 + 0.55 * clamp(dot(n, normalize(lv + vec3f(0.0, 0.0001, 0.0))), 0.0, 1.0));   // the lantern the hero carries
-  if (lamps.n.x > 0.5) { col += lampsOn(i.wpos, n, v, alb, sf.rough, vec3f(0.04)); }                                                                       // and those that hang about the valley
-  col = mix(col, vec3f(2.6, 1.8, 0.8), emis * g.misc.y);
+  if (lamps.n.x > 0.5) { let flag = kind() < 0.5 && i.a < -13.5 && i.a > -14.5; col += lampsOn(i.wpos, n, v, alb * select(1.0, 1.5, flag), sf.rough, vec3f(select(0.04, 0.16, flag))); }                                                                       // and those that hang about the valley
+  col = mix(col, vec3f(2.7, 1.16, 0.27), emis * g.misc.y);
   col = mix(col, i.col * 2.4, glow);
   col = grade(col);
   col = mix(col, o.tint.rgb, o.tint.a);
@@ -1119,8 +1138,8 @@ export async function createRenderer(canvas, opts = {}) {
   function gatherLamps(list, at, night, time, given) {
     if (given) { lampT = -9; return lampList = given; }
     if (night < 0.08) return lampList = [];
-    if (time - lampT > 0.4 || time < lampT) { lampT = time; const all = []; for (const d of list) if (d.mesh.lights) { const m = d.obj.data; for (const l of d.mesh.lights) { if (l[3] >= (d.first || 0) + d.count) continue; const x = m[0] * l[0] + m[4] * l[1] + m[8] * l[2] + m[12], y = m[1] * l[0] + m[5] * l[1] + m[9] * l[2] + m[13], z = m[2] * l[0] + m[6] * l[1] + m[10] * l[2] + m[14]; all.push([Math.hypot(x - at[0], z - at[2]), x, y, z, l[4] || 0]); } } all.sort((a, b) => a[0] - b[0]); lampList = all.filter(l => l[0] < 60).slice(0, LAMP_MAX).map((l, i) => ({ fire: l[4], at: [l[1], l[2], l[3], l[4] ? 9.5 : 7.5], col: [0, 0, 0, 0], k: Math.min(1, (60 - l[0]) / 12), s: l[1] * 3.1 + l[3] })); }
-    for (const l of lampList) { const f = night * l.k * flicker(time, l.s, l.fire ? 1.1 : 0.28) * (l.fire ? 0.50 * (1 - 0.88 * Fi.soakAt(l.at[0], l.at[2])) : 1); l.col[0] = 1.55 * f; l.col[1] = 0.86 * f; l.col[2] = 0.36 * f; } return lampList;
+    if (time - lampT > 0.4 || time < lampT) { lampT = time; const all = []; for (const d of list) if (d.mesh.lights) { const m = d.obj.data; for (const l of d.mesh.lights) { if (l[3] >= (d.first || 0) + d.count) continue; const x = m[0] * l[0] + m[4] * l[1] + m[8] * l[2] + m[12], y = m[1] * l[0] + m[5] * l[1] + m[9] * l[2] + m[13], z = m[2] * l[0] + m[6] * l[1] + m[10] * l[2] + m[14]; all.push([Math.hypot(x - at[0], z - at[2]), x, y, z, l[4] || 0, l[5] || 0, l[6] || 1]); } } all.sort((a, b) => a[0] - b[0]); lampList = all.filter(l => l[0] < 60).slice(0, LAMP_MAX).map((l, i) => ({ fire: l[4], at: [l[1], l[2], l[3], l[5] || (l[4] ? 9.5 : 7.5)], col: [0, 0, 0, 0], k: l[6] * Math.min(1, (60 - l[0]) / 12), s: l[1] * 3.1 + l[3] })); }
+    for (const l of lampList) { const f = night * l.k * flicker(time, l.s, l.fire ? 1.1 : 0.28) * (l.fire ? 0.50 * (1 - 0.88 * Fi.soakAt(l.at[0], l.at[2])) : 1); l.col[0] = 2.05 * f; l.col[1] = 0.93 * f; l.col[2] = 0.27 * f; } return lampList;
   }
   // a mesh as large as the valley is sorted into square tiles, so that a view draws only those it can see (docs/adr/0010)
   function tiled(m, size) {
@@ -1156,7 +1175,7 @@ export async function createRenderer(canvas, opts = {}) {
   function mesh(m, tile) { if (tile) m = tiled(m, tile);
     const buf = device.createBuffer({ size: Math.max(40, m.data.byteLength), usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buf, 0, m.data);
-    return { buf, ball: ballOf(m.data), tiles: m.tiles, lights: withFires(lightsOf(m.data), m.fires), fires: m.fires || null, count: m.count, cum: m.cum, stages: m.stages, destroy() { bin.push(buf); } };
+    return { buf, ball: ballOf(m.data), tiles: m.tiles, lights: m.lamps || withFires(lightsOf(m.data), m.fires), fires: m.fires || null, count: m.count, cum: m.cum, stages: m.stages, destroy() { bin.push(buf); } };
   }
   // the wayfarer's own body (js/cast.js): its pipelines are made when it arrives, not before
   let pHero = null, pHeroMirror = null, pHeroShadow = null, bglK = null, bglB = null;

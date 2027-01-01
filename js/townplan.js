@@ -1,7 +1,8 @@
 // What stands in a great town or a walled castle, as plain numbers (docs/adr/0061). The ground, the grass and the trees are kept from it
 // (js/beyond.js) and it is put up from it (js/towns.js). Everything here follows from the site alone, so it comes out the same every time.
 import { REACH as COMM, planComm, KINDS as COMMS } from './communities.js';
-export const REACH = { town: 46, castle: 56, comm: COMM };
+import { planCity, R0 as CITY } from './cityplan.js';
+export const REACH = { town: 46, castle: 56, city: CITY, comm: COMM };
 const SIZE = { house: [6, 5], store: [5, 6], tower: [3, 3], workshop: [5, 5], shop: [5, 5], market: [7, 5], hall: [7, 6], mill: [5, 5], inn: [7, 6], tea: [5, 5], ramen: [5, 5], bakery: [5, 5], sake: [5, 5], smithy: [5, 5], music: [5, 5] };
 const rnd = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const E = Math.PI / 2;
@@ -43,6 +44,7 @@ function local(p) {
 export function planOf(p) {
   const a = p.turn * E, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), odd = p.turn & 1;
   const at = (x, z) => [p.x + x * c + z * s, p.z - x * s + z * c];
+  if (p.kind === 'city') return { ...planCity(p, at, a), at, odd };
   const own = COMMS[p.kind] ? planComm(p.kind, SIZE) : null;      // (one of the smaller communities: js/communities.js)
   const items = (own ? own.items : local(p)).map((it) => { const [x, z] = at(it.x, it.z); return { ...it, x, z, yaw: it.yaw + a, ly: it.yaw }; });
   // the ground each thing covers, squared to the world

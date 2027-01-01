@@ -27,6 +27,8 @@ export const beyondBy = (x, z) => { const dx = x < EDGE_LO ? EDGE_LO - x : x > E
 export const WOODS = ['cherry', 'maple', 'birch', 'cedar', 'bamboo', 'pine'];
 const FLOOR = { cherry: [0.34, 0.38, 0.22], maple: [0.33, 0.30, 0.17], birch: [0.36, 0.42, 0.22], cedar: [0.19, 0.24, 0.16], bamboo: [0.35, 0.39, 0.19], pine: [0.26, 0.30, 0.18] };
 
+import { planOf, REACH } from './townplan.js';
+import { groundAt as cityGround, LEVEL as CITY_Y } from './cityplan.js';
 export const KINDS_OF_PLACE = {
   village: { name: 'village', r: 27, icon: 'house', c: '#efe2c6' },
   mvillage: { name: 'mountain village', r: 24, icon: 'house', c: '#d9e4ee' },
@@ -37,6 +39,7 @@ export const KINDS_OF_PLACE = {
   ruins: { name: 'ruins', r: 14, icon: 'stones', c: '#d8d0bc' },
   town: { name: 'town', r: 46, icon: 'house', c: '#ffd9c2' },
   castle: { name: 'castle', r: 56, icon: 'beacon', c: '#ffd45e' },
+  city: { name: 'city', r: REACH.city, icon: 'beacon', c: '#ffae52' },
   eyrie: { name: 'eagle summit', r: 9, icon: 'beacon', c: '#ffd9a0' },
   // the great places, where the old records are kept (js/landmarks.js)
   camphor: { name: 'great tree', r: 14, icon: 'tree', c: '#c9f0a0' },
@@ -68,7 +71,6 @@ function nameFor(kind, a, b, land = 0) {
   return { word, name, means };
 }
 
-import { planOf, REACH } from './townplan.js';
 const PLOT = 5, GREAT = 640, LAKE = 300, MARK = 420, COMM = 330;
 export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
   // plots the wayfarer has levelled to build on (js/holdings.js): { x, z, r, y }
@@ -128,9 +130,24 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
   const greats = new Map();
   const CASTLES = [['Shirasagi', 'the white heron'], ['Kurogane', 'black iron'], ['Aoba', 'green leaves'], ['Tsurugane', 'the hanging bell'], ['Kinka', 'golden flower'], ['Unkai', 'sea of clouds'], ['Takamine', 'the high peak'], ['Hoshizora', 'starry sky']];
   const TOWNS = [['Ichinomiya', 'first shrine'], ['Nakamachi', 'the middle town'], ['Minatoya', 'the harbour house'], ['Sakurabashi', 'cherry bridge'], ['Yanagimachi', 'willow town'], ['Komebashi', 'rice bridge'], ['Asahi', 'morning sun'], ['Tsukimino', 'moon-viewing field'], ['Hinode', 'daybreak'], ['Matsubara', 'pine plain']];
+  // Kagari, the city of lanterns: there is one, in the nearest great square (but those two) with enough low, level ground for it
+  let site; function citySite() {
+    if (site !== undefined) return site; site = null; const L = []; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (!(j === 0 && (i === 0 || i === -1))) L.push([i, j, Math.hypot((i + 0.5) * GREAT - 60, (j + 0.5) * GREAT - 60)]);
+    L.sort((a, b) => a[2] - b[2]); const R1 = REACH.city;
+    for (const strict of [2, 1, 0]) for (const [i, j, far] of L) if (strict < 2 || far < 1300) for (let t = 0; t < 30; t++) {
+      const x = (i + 0.25 + 0.5 * hash(i, j, S + 701 + t)) * GREAT, z = (j + 0.25 + 0.5 * hash(i, j, S + 751 + t)) * GREAT;
+      if (beyondBy(x, z) < R1 + 60 || mount(x, z) > 0.1 || riverDist(x, z) < R1 + 20) continue;
+      if (strict > 1 && ![0, 4, 7].includes(R.main(x, z))) continue;      // (rather in the green country, or among the blossom)
+      let sum = 0, n = 0, hi = -1e9; for (const [f, m] of [[0, 1], [0.5, 8], [1, 14], [1.35, 14]]) for (let q = 0; q < m; q++) { const a = q / m * 6.2832, h = land(x + Math.cos(a) * R1 * f, z + Math.sin(a) * R1 * f); sum += Math.max(h, -0.5); n++; hi = Math.max(hi, h); }
+      if (sum / n > (strict ? 5.5 : 9) || hi > (strict ? 11 : 19)) continue;
+      const c = { key: `t${i},${j}`, ci: i, cj: j, x, z, y: CITY_Y, kind: 'city', r: R1, country: R.main(x, z), turn: Math.floor(hash(i, j, S + 239) * 4), seed: (hash(i, j, S + 243) * 4294967295) >>> 0, word: 'Kagari', name: 'Kagari', means: 'watch fire' };
+      return site = Object.assign(c, planOf(c));
+    }
+    return site;
+  }
   function greatAt(ci, cj) {
     const k = num(ci, cj); let p = greats.get(k); if (p !== undefined) return p;
-    p = null;
+    p = null; { const c = citySite(); if (c && c.ci === ci && c.cj === cj) { greats.set(k, c); return c; } }
     const first = ci === 0 && cj === 0, second = ci === -1 && cj === 0;      // (a town and a castle are sure to be within a walk of the valley)
     if (first || second || hash(ci, cj, S + 231) < 0.7) {
       const want = second ? 'castle' : first ? 'town' : hash(ci, cj, S + 233) < 0.42 ? 'castle' : 'town', R0 = REACH[want];
@@ -315,6 +332,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
       const dx = x - g.x, dz = z - g.z; if (dx * dx + dz * dz < (g.r + 30) * (g.r + 30)) {
         const a = g.turn * Math.PI / 2, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), lx = dx * c - dz * s, lz = dx * s + dz * c;
         if (g.kind === 'town') { if (Math.abs(lz) < g.r + 24) d = Math.min(d, Math.hypot(lx, Math.max(0, Math.abs(lz) - g.r - 6)) - 0.8); if (Math.abs(lx) < g.r) d = Math.min(d, Math.hypot(lz, Math.max(0, Math.abs(lx) - g.r + 6)) - 0.8); }
+        else if (g.kind === 'city') { if (lz > 88 && lz < g.r + 26) d = Math.min(d, Math.abs(lx) - 2.2); }
         else if (lz > -2 && lz < g.r + 24) d = Math.min(d, Math.abs(lx) - 0.8);
       }
     }
@@ -378,7 +396,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
     // a great place has level ground about it, and the gate a pool
     const mk = markOf(x, z); if (mk) { const d = Math.hypot(x - mk.x, z - mk.z); if (d < 29) { h = lerp(h, mk.y, 1 - ss(17, 29, d)); if (mk.kind === 'gate' && d < 14) h = lerp(h, WATER_Y - 0.75, 1 - ss(9, 14, d)); } }
     // a town or a castle stands on ground made level for it
-    const g = greatOf(x, z); if (g) { const d = Math.hypot(x - g.x, z - g.z); if (d < g.r + 26) h = lerp(h, g.y, 1 - ss(g.r + 3, g.r + 26, d)); }
+    const g = greatOf(x, z); if (g) { const d = Math.hypot(x - g.x, z - g.z); if (g.kind === 'city') { if (d < g.r + 52) { h = lerp(h, g.y, 1 - ss(g.r + 2, g.r + 52, d)); if (d < g.r) { const a = g.turn * Math.PI / 2, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), dx = x - g.x, dz = z - g.z; h = cityGround(dx * c - dz * s, dx * s + dz * c, h); } } } else if (d < g.r + 26) h = lerp(h, g.y, 1 - ss(g.r + 3, g.r + 26, d)); }
     const cm = commOf(x, z); if (cm) { const d = Math.hypot(x - cm.x, z - cm.z); if (d < cm.r + 22) h = lerp(h, cm.y, 1 - ss(cm.r + 1, cm.r + 22, d)); }
     for (const q of holds) { const dx = x - q.x; if (dx > q.r + PLOT || dx < -q.r - PLOT) continue; const d = Math.hypot(dx, z - q.z); if (d < q.r + PLOT) h = lerp(h, q.y, 1 - ss(q.r, q.r + PLOT, d)); }
     return h;
@@ -437,5 +455,5 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
 
   // what kind of country a point is in: the number of the greatest part, and every part
   const country = R.main, parts = R.at;
-  return { country, parts, seed: S, height, wild, land, weight, color, kind, mount, woodland, wood, fields, path, placeAt, placesNear, allNear, secretAt, eyrieAt, greatAt, greatOf, commAt, commOf, snowy, trailAt, trailPoint, built, lakeAt, markAt, marksNear, clear, holds, held, natural, cellOf, noise, flowers, bloom, marsh, sulfur, gorge, terrace };
+  return { city: citySite, country, parts, seed: S, height, wild, land, weight, color, kind, mount, woodland, wood, fields, path, placeAt, placesNear, allNear, secretAt, eyrieAt, greatAt, greatOf, commAt, commOf, snowy, trailAt, trailPoint, built, lakeAt, markAt, marksNear, clear, holds, held, natural, cellOf, noise, flowers, bloom, marsh, sulfur, gorge, terrace };
 }

@@ -41,6 +41,7 @@ import { createHamlets } from './hamlets.js';
 import { createBeasts } from './beasts.js';
 import { createHoldings } from './holdings.js';
 import { createTowns } from './towns.js';
+import { createCity } from './city.js';
 import { createSaga } from './saga.js';
 import { createCombat } from './combat.js';
 import { createWheel } from './wheel.js';
@@ -112,7 +113,7 @@ export function createQuest(X) {
   const heroCell = (x, z) => { const i = Math.floor(x), j = Math.floor(z); return Q.air?.perch(x, z) || walkable(i, j) || (i < 1 || j < 1 || i > N - 2 || j > N - 2 ? !outer.has(sq(i, j)) : !X.solid(i, j)); };
   const heroStand = Q.heroStand = (x, z, r = 0.3) => Q.room ? Q.rooms.can(x, z, r) : heroCell(x, z) && heroCell(x + r, z) && heroCell(x - r, z) && heroCell(x, z + r) && heroCell(x, z - r);
   Q.decks = [];                                                         // floors that stand above the ground: { x, z, hw, hd, y }
-  const floorY = Q.floorY = (x, z) => { if (Q.room) return Q.room.y; let g = groundY(x, z); for (const d of Q.decks) if (Math.abs(x - d.x) < d.hw && Math.abs(z - d.z) < d.hd && d.y > g) g = d.y; const s = Q.air?.floor(x, z); if (s != null) return s; return Q.ice > 0.6 ? Math.max(g, WATER_Y + 0.03) : g; };
+  const floorY = Q.floorY = (x, z) => { if (Q.room) return Q.room.y; let g = groundY(x, z); for (const d of Q.decks) if (Math.abs(x - d.x) < d.hw && Math.abs(z - d.z) < d.hd && d.y > g) g = d.y; const s = Q.air?.floor(x, z); if (s != null) return s; const c = Q.city?.floor(x, z); if (c != null) return c; return Q.ice > 0.6 ? Math.max(g, WATER_Y + 0.03) : g; };
   // stones by the four-metre square, so that a step asks only about the ones beside it
   const quarry = new Map(), none = []; for (const c of X.rocks) for (let i = Math.floor((c.x - c.rr - 0.5) / 4); i <= Math.floor((c.x + c.rr + 0.5) / 4); i++) for (let j = Math.floor((c.z - c.rr - 0.5) / 4); j <= Math.floor((c.z + c.rr + 0.5) / 4); j++) { const k = sq(i, j), L = quarry.get(k); if (L) L.push(c); else quarry.set(k, [c]); }
   const beside = Q.stonesNear = (x, z) => quarry.get(sq(Math.floor(x / 4), Math.floor(z / 4))) || none;
@@ -131,7 +132,7 @@ export function createQuest(X) {
     if (b === H && Math.hypot(b.x - x0, b.z - z0) < 0.3 * Math.hypot(dx, dz)) {      // head on into a trunk or a rock: he shoulders round it, to whichever side gives way
       const s = Math.hypot(dx, dz), px = -dz / (s || 1), pz = dx / (s || 1); for (const k of [0.6, -0.6, 1.2, -1.2]) if (ok(b.x + dx / s * 0.35 + px * k, b.z + dz / s * 0.35 + pz * k, r)) { const nx = b.x + Math.sign(k) * px * s * 0.8, nz = b.z + Math.sign(k) * pz * s * 0.8; if (ok(nx, nz, r)) { b.x = nx; b.z = nz; break; } }
     }
-    if (Q.room && b === H) return; const up = b === H ? (H.ride ? H.ride.lv != null && H.ride.hop : H.hop ? H.high : 0) : 0;      // (how far off the ground: a leap goes over what is low)
+    if (Q.room && b === H) return; if (b === H && Q.city?.near(b.x, b.z, 8)) Q.city.push(b, r); const up = b === H ? (H.ride ? H.ride.lv != null && H.ride.hop : H.hop ? H.high : 0) : 0;      // (how far off the ground: a leap goes over what is low)
     for (const t of Q.things) if (t.r && !t.gone && !t.hide && t.own !== b && !(up > 0.45 && (t.fence || t.r < 0.75))) pushOut(b, t.x, t.z, t.r + r, r);
     const x1 = b.x, z1 = b.z; let k = null; for (const c of beside(b.x, b.z)) { if (up > 0.5 && c.rr < 1.5) continue; const m = c.rr + r * 0.6, d = Math.hypot(b.x - c.x, b.z - c.z); if (d >= m) continue; pushOut(b, c.x, c.z, m, r); if (Math.hypot(b.x - c.x, b.z - c.z) < Math.min(m - 0.02, Math.hypot(x0 - c.x, z0 - c.z))) k = c; }          // boulders, and the stones in the river, are round, whatever the grid says
     if (k && (x1 !== x0 || z1 !== z0)) { b.x = x0; b.z = z0; }                   // nowhere to be pushed to: then he is stopped
@@ -404,6 +405,7 @@ export function createQuest(X) {
     const k = H.st === 'free' || H.ride ? Math.min(1, dt * 16) : 1; H.vx += (tvx - H.vx) * k; H.vz += (tvz - H.vz) * k;
     if (H.st !== 'dead') moveBody(H, H.vx * dt, H.vz * dt);
     if (!Q.cage && !heroStand(H.x, H.z, 0.05)) { const w = X.nearestWalkable(H.x, H.z); if (w) { H.x = w.i + 0.5; H.z = w.j + 0.5; } }
+    if (!H.hop && !H.ride && !Q.room && Q.city?.near(H.x, H.z, 8) && H.y - floorY(H.x, H.z) > 0.75) { H.hop = true; H.hopT = 0.25; H.vy = 0; H.high = H.y - floorY(H.x, H.z); H.air = Math.sqrt(H.high / 10) + 0.5; }      // (off the edge of a roof he falls)
     if (H.hop && H.st !== 'dead' && !H.ride) soar(dt, floorY(H.x, H.z)); else { H.hop = false; H.high = 0; H.y += (floorY(H.x, H.z) - H.y) * Math.min(1, dt * 18); }
     const sp = Math.hypot(H.vx, H.vz); H.amp += clamp((H.st === 'free' && !H.ride ? Math.min(1.3, sp / 4) : 0) - H.amp, -dt * 7, dt * 7); if (sp > 0.3) H.phase += dt * (6 + sp * 1.9);
     if (H.st === 'free' && !H.ride && !H.hop && sp > 2 && (H.stepT -= dt) <= 0) { H.stepT = 0.3; sound.sfx('step'); if (Q.ice < 0.6) dust(1, 0.07); }
@@ -643,10 +645,12 @@ export function createQuest(X) {
     if (Q.room) { const side = Math.max(0, Q.room.w / 2 - 2.6); cam.tx = clamp(cam.tx, Q.room.cx - side, Q.room.cx + side); }
     cam.ty = (cam.ty ?? H.y + 1) + (H.y - (H.hop ? H.high * 0.6 : 0) + (aloft ? 2.1 : H.ride ? 1.75 : 1) - (cam.ty ?? H.y + 1)) * Math.min(1, dt * (aloft ? 9 : 5));
     const vista = Q.room || aloft || U.dlg ? 0 : Q.landmarks?.vista(H.x, H.z) || 0, wide0 = Math.min(view.dist * (1 + 0.6 * vista), Math.max(view.dist, 30)), close = Q.room || aloft || U.dlg ? 0 : fight.fin, far = (wide0 - Math.max(0, wide0 - 11) * 0.5 * fight.w) * (1 - close) + Math.min(wide0, 8.4) * close;      // near a great landmark the eye stands back and lowers, so the whole of it shows
-    cam.pitch += ((aloft ? view.air ?? 0.27 : U.dlg ? Math.min(view.pitch, 0.44) : view.pitch - (vista * 0.85 + close * 0.9) * Math.max(0, view.pitch - 0.36)) - cam.pitch) * Math.min(1, dt * (aloft ? 2.4 : U.dlg ? 3 : 8)); cam.dist += (far * (aloft ? 0.92 + 0.02 * Q.air.v : 1) * (U.dlg ? 0.66 : 1) * (H.ride ? 1.12 + 0.02 * H.ride.v : 1) * (Q.swim.under ? 0.62 : 1) - cam.dist) * Math.min(1, dt * 5);
+    cam.pitch += ((aloft ? view.air ?? 0.27 : U.dlg ? Math.min(view.pitch, 0.44) : view.pitch * (1 - 0.48 * inTown) - (vista * 0.85 + close * 0.9) * Math.max(0, view.pitch - 0.36)) - cam.pitch) * Math.min(1, dt * (aloft ? 2.4 : U.dlg ? 3 : 8)); cam.dist += (far * (aloft ? 0.92 + 0.02 * Q.air.v : 1) * (U.dlg ? 0.66 : 1) * (H.ride ? 1.12 + 0.02 * H.ride.v : 1) * (Q.swim.under ? 0.62 : 1) * (1 - (aloft ? 0 : 0.26) * inTown) - cam.dist) * Math.min(1, dt * 5);
     cam.fov = (innerWidth < innerHeight ? 46 : 34) * Math.PI / 180;
-    clearView(dt);
+    clearView(dt); townView(dt);
   }
+  // in the streets of Kagari the eye comes down behind him, as in the film, and keeps out of the houses
+  let inTown = 0; function townView(dt) { const C = Q.city, on = C && !Q.room && C.inside(); inTown = clamp(inTown + (on ? dt : -dt) * 1.2, 0, 1); Q.inTown = inTown; if (!on) return; const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sx = Math.sin(cam.yaw) * cp, sz = Math.cos(cam.yaw) * cp; let to = 1; for (let k = 3; k <= 16; k++) { const s = cam.dist * k / 16; if (cam.ty + 0.4 + sp * s < C.roof(cam.tx + sx * s, cam.tz + sz * s)) { to = Math.max(0.34, (k - 1) / 16); break; } } cam.pull += (to - cam.pull) * Math.min(1, dt * (to < cam.pull ? 10 : 2)); }
   // Is the line from him to the eye free of the ground, with a little to spare? If not, the eye climbs until it is; if even from above it is not, it comes nearer.
   const lie = (x, z) => Math.max(X.groundY(x, z), Q.air?.floor(x, z) ?? -99), clearAt = (pitch, dist) => { const cp = Math.cos(pitch), sp = Math.sin(pitch), sx = Math.sin(cam.yaw) * cp, sz = Math.cos(cam.yaw) * cp; for (let k = 1; k <= 12; k++) { const s = dist * k / 12; if (cam.ty + sp * s < lie(cam.tx + sx * s, cam.tz + sz * s) + 0.6 + 0.06 * s) return false; } return true; };
   let climb = 0, near = 1, seen = 0; cam.rise = 0; cam.pull = 1;
@@ -731,7 +735,7 @@ export function createQuest(X) {
     const up = Q.air.aloft || Q.air.high;                                // off the ground, nothing down there takes any notice of him, nor he of it
     Q.combat.step(dt); stepHero(dt); if (!frozen) { stepEnemies(dt); if (!up && !Q.swim.on && !Q.company.junior()) ambient(dt); stepLife(dt); minds?.hush.watch(dt, H, Q.E); }
     if (minds && !Q.toldHush && minds.hush.trust > 0.25 && !U.dlg && Q.cut <= 0) { Q.toldHush = true; toast('The still things have begun to guess your step. The pale ring shows where they expect you: change how you move.'); }
-    if (!Q.air.aloft) stepDrops(dt); Q.story.step(dt, frozen || up); if (!frozen) { if (!up) { Q.missions.step(dt); Q.sites.step(dt); Q.foes.step(dt); } Q.street.step(dt); Q.blaze.step(dt); Q.blaze.sky(dt); Q.wilds.step(dt); Q.beasts?.step(dt); Q.holdings?.step(dt); Q.landmarks?.step(dt); Q.mountain?.step(dt); Q.seabed.step(dt); Q.tracks.step(dt); Q.towns?.step(dt); Q.ginger.step(dt); Q.shura.step(dt); Q.folk.step(dt); if (!up) Q.duels.step(dt); Q.path.step(dt); } if (!frozen) Q.air.step(dt); if (!frozen) Q.hamlets?.step(dt); Q.trade.step(dt); Q.music.step(dt); Q.belfry.step(dt); if (!frozen) Q.stable.step(dt); Q.horse.step(dt); stepCamera(dt); findNear(); stepGuide(); stepMap(dt);
+    if (!Q.air.aloft) stepDrops(dt); Q.story.step(dt, frozen || up); if (!frozen) { if (!up) { Q.missions.step(dt); Q.sites.step(dt); Q.foes.step(dt); } Q.street.step(dt); Q.blaze.step(dt); Q.blaze.sky(dt); Q.wilds.step(dt); Q.beasts?.step(dt); Q.holdings?.step(dt); Q.landmarks?.step(dt); Q.mountain?.step(dt); Q.seabed.step(dt); Q.tracks.step(dt); Q.towns?.step(dt); Q.city?.step(dt); Q.scenes?.step(dt); Q.ginger.step(dt); Q.shura.step(dt); Q.folk.step(dt); if (!up) Q.duels.step(dt); Q.path.step(dt); } if (!frozen) Q.air.step(dt); if (!frozen) Q.hamlets?.step(dt); Q.trade.step(dt); Q.music.step(dt); Q.belfry.step(dt); if (!frozen) Q.stable.step(dt); Q.horse.step(dt); stepCamera(dt); findNear(); stepGuide(); stepMap(dt);
     U.hearts(H.hp, H.max); U.mon(H.mon); U.level(Q.path); U.items(H.lantern, H.bell, H.cdL / 2.6, H.cdN / 4); U.quick(Q.pack.quickState());
     const bb = Q.story.bossBar() || Q.foes.bossBar() || Q.duels.bar() || Q.shura.bar() || Q.horse.bar(); U.boss(bb ? bb[0] : null, bb ? bb[1] : 0);
     const threat = Q.E.some(e => !e.dead && Math.hypot(e.x - H.x, e.z - H.z) < 11);
@@ -743,7 +747,7 @@ export function createQuest(X) {
   let dark = false; const night = () => (dark = S.nightF > (dark ? 0.45 : 0.62));      // (it does not dither at dusk)
   Q.drawIn = (dt, opaque, blended) => { drawHero(dt, opaque); drawFx(U.paused ? 0 : dt, blended); };
   Q.draw = (dt, opaque, blended) => {
-    if (Q.slow > 0) dt *= 0.34; Q.dt = dt; Q.combat.hud(); Q.animals.draw(dt, opaque); Q.company.draw(dt, opaque); Q.seabed.draw(dt, opaque); drawThings(opaque, blended); Q.sites.draw(opaque, blended); Q.foes.draw(opaque); Q.hazards.draw(opaque); Q.wilds.draw(opaque); Q.beasts?.draw(U.paused ? 0 : dt, opaque); Q.towns?.draw(opaque); Q.landmarks?.draw(opaque); Q.mountain?.draw(opaque); Q.ginger.draw?.(opaque); Q.stable.draw(dt, opaque); Q.horse.draw(dt, opaque); Q.air.draw(U.paused ? 0 : dt, opaque, blended); if (Q.mode === 'adv' && !Q.air.aloft) mark(opaque, blended); drawEnemies(dt, opaque, blended); drawDrops(opaque); drawLife(opaque); if (Q.mode === 'adv') Q.street.draw(dt, opaque); if (Q.mode === 'adv' || H.st !== 'dead') drawHero(dt, opaque);
+    if (Q.slow > 0) dt *= 0.34; Q.dt = dt; Q.combat.hud(); Q.animals.draw(dt, opaque); Q.company.draw(dt, opaque); Q.seabed.draw(dt, opaque); drawThings(opaque, blended); Q.sites.draw(opaque, blended); Q.foes.draw(opaque); Q.hazards.draw(opaque); Q.wilds.draw(opaque); Q.beasts?.draw(U.paused ? 0 : dt, opaque); Q.towns?.draw(opaque); Q.city?.draw(opaque); Q.scenes?.draw(opaque, blended); Q.landmarks?.draw(opaque); Q.mountain?.draw(opaque); Q.ginger.draw?.(opaque); Q.stable.draw(dt, opaque); Q.horse.draw(dt, opaque); Q.air.draw(U.paused ? 0 : dt, opaque, blended); if (Q.mode === 'adv' && !Q.air.aloft) mark(opaque, blended); drawEnemies(dt, opaque, blended); drawDrops(opaque); drawLife(opaque); if (Q.mode === 'adv') Q.street.draw(dt, opaque); if (Q.mode === 'adv' || H.st !== 'dead') drawHero(dt, opaque);
     const g = Q.goal;
     const gd = g && g.x != null ? Math.hypot(g.x - H.x, g.z - H.z) : 0;
     if (Q.mode === 'adv' && gd > 12) {                                  // a thread of gold over where the tale goes next: fine up close, bolder from afar
@@ -810,7 +814,7 @@ export function createQuest(X) {
     others: () => { const L = Q.mode === 'adv' && !Q.room && H.st !== 'dead' && !Q.air.aloft ? [{ x: H.x, z: H.z, r: 0.34, vx: H.vx, vz: H.vz, steered: false }] : []; for (const e of Q.E) if (!e.dead && !e.fly) L.push({ x: e.x, z: e.z, r: e.rad || 0.4, vx: 0, vz: 0, steered: false }); for (const a of Q.animals.list) if (!a.gone && !a.fly) L.push({ x: a.x, z: a.z, r: a.kind === 'cow' ? 0.6 : a.kind === 'sheep' ? 0.42 : 0.24, vx: 0, vz: 0, steered: false }); if (Q.horse.st !== 'away') for (const o of [0.55, -0.55]) L.push({ x: Q.horse.x + Math.sin(Q.horse.yaw) * o, z: Q.horse.z + Math.cos(Q.horse.yaw) * o, r: 0.45, vx: Math.sin(Q.horse.yaw) * Q.horse.v, vz: Math.cos(Q.horse.yaw) * Q.horse.v, steered: false }); for (const a of Q.animals.list) if (!a.fly) L.push({ x: a.x, z: a.z, r: Q.animals.wide(a), ux: 0, uz: 0, steered: false }); return L; },
     things: () => Q.things.filter(t => !t.alive), stones: Q.stonesNear, walkable: X.walkable });
   Q.wilds = createWilds(Q);                                             // things to snatch up, and trees to fell
-  if (X.beyond) { Q.holdings = createHoldings(Q); Q.towns = createTowns(Q); Q.saga = createSaga(Q); Q.landmarks = createLandmarks(Q); Q.mountain = createMountain(Q); }                        // (after the trees: a plot built on has its own taken out)
+  if (X.beyond) { Q.holdings = createHoldings(Q); Q.towns = createTowns(Q); Q.city = createCity(Q); Q.saga = createSaga(Q); Q.landmarks = createLandmarks(Q); Q.mountain = createMountain(Q); }                        // (after the trees: a plot built on has its own taken out)
   Q.look = view; Q.rooms = createRooms(Q);                              // behind the doors
   Q.overRiver = () => H.x < riverX(H.z) - 5.5 && riverDist(H.x, H.z) > 5;
   // travel by the map: a dip to dark, and he stands there. Not in the middle of a fight or a trial
