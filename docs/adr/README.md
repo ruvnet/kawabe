@@ -72,3 +72,6 @@ Why the engine is built as it is. Newest numbers are measured on a machine witho
 - [0068](0068-shapes-from-distances.md) Shapes made of distances: stones, bridges of rock, caves, and ice
 - [0069](0069-deep-water.md) Deep water: swimming, diving, and what lives down there
 - [0070](0070-scans-and-boughs.md) Scanned ground and bark, and trees grown by EZ-Tree
+- [0071](0071-sky-and-peaks.md) Evening and morning light, the high clouds, and the great peaks
+- [0072](0072-together.md) Travelling together: other players, talk, and memory
+- [0073](0073-the-new-opening.md) The opening is the made film; the long flight stays in the menu
