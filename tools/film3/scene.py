@@ -21,8 +21,8 @@ def frame(V,i):
     if i<A:
         im=drawn(up(V[1][min(i+6,len(V[1])-1)]),PAINT); k=1-ss(0,26,i); return 1-(1-im)*(1-WHITE*k) if k>0 else im
     i-=A
-    if i<B: return drawn(up(V[2][min(i+len(V[2])-B,len(V[2])-1)]),PAINT)        # the village is painted lightly all through, because its last shot is a painting
-    i-=B; im=up(between(V[3],i if i<60 else 60+(i-60)*(len(V[3])-61)/(C-61))); return im if OPEN else im*(1-ss(C-30,C-3,i))
+    if i<B: return drawn(up(V[2][min(i+len(V[2])-B,len(V[2])-1)]),PAINT)        # no paint (paint.py: PAINT=0)
+    i-=B; im=up(V[3][min(i+len(V[3])-C,len(V[3])-1)]); return im if OPEN else im*(1-ss(C-20,C-2,i))
 if __name__=='__main__':
     only=[int(a) for a in sys.argv[1:]]; V={k:rd(f'e{k}.mp4') for k in (1,2,3)}; print({k:len(v) for k,v in V.items()}); rng=np.random.default_rng(6)
     if only:
