@@ -30,4 +30,4 @@ The height of each model's top over a grid of 40 by 40 is kept in `js/propdata.j
 
 Seen from high over the city on Ultra: 145 models, 149,000 faces. In the street on a phone's setting: about 76,000. Not measured on a real phone or computer.
 
-The models take 37.6 MB. The page may hold 256 MB in all, so the old long flight was encoded again from its first copies, at 1.2 instead of 1.9 megabits a second, which freed 44 MB. It is still 1280 by 720.
+The artifact host serves plain binary files to nobody who comes by a public link, so points and faces are written as text in scripts (`props/<name>-0.js`, and `props/far.js` for the two coarser versions of all), as the bodies in `cast/` are; the pictures are ordinary webp. Together 41 MB. The page may hold 256 MB in all, so the old long flight was encoded again from its first copies, at 1.2 instead of 1.9 megabits a second, which freed 44 MB. It is still 1280 by 720.
