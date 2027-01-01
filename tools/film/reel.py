@@ -41,22 +41,22 @@ def frame(i):
     if i<CITY:
         im=lay(fit('valley',i,V0,CITY),words(1),(i-V0)/F,.9,(CITY-V0)/F-.35); return im*min(1,(i-V0)/F/.8)
     if i<RUN: return fit('city',i,CITY,RUN)
-    if i<SURF: return fit('run',i,RUN,SURF)
+    if i<SURF: return fit('run',i,RUN,SURF,2)
     if i<DIVE:
         im=tail('surf',i,DIVE); k=ss(DIVE-9,DIVE+3,i); return screen(im,at('dive',0)*k) if k else im                      # spray turns to bubbles
     if i<PEARL:
         im=at('dive',(i-DIVE)*131/(PEARL-DIVE)); k=ss(DIVE+9,DIVE-3,i); return screen(im,at('surf',999)*k*.8) if k else im   # his fingers reach the pearl (131) on the bar
     if i<HOUSE+10:
-        g=ss(PEARL-2,PEARL+20,i); im=at('dive',131+(i-PEARL)*.45)*(1-g)+WHITE*g; k=ss(HOUSE-8,HOUSE+10,i); return im*(1-k)+at('house',6+i-HOUSE+8)*k if k else im
-    if i<FIGHT: return at('house',14+i-HOUSE)
-    if i<DANCE: return fit('fight',i,FIGHT,DANCE)
+        g=ss(PEARL-2,PEARL+20,i); im=at('dive',131+(i-PEARL)*.45)*(1-g)+WHITE*g; k=ss(HOUSE-8,HOUSE+10,i); return im*(1-k)+at('house',24+i-HOUSE)*k if k else im
+    if i<FIGHT: return at('house',24+i-HOUSE)                              # the beam knocks home on the third beat, the mallets on the fifth
+    if i<DANCE: return fit('fight',i,FIGHT,DANCE,6)               # begun here, all four blows fall on the beat
     if i<GINGER: return tail('dance',i,GINGER)
     if i<PASS: return tail('ginger',i,PASS)
     if i<LEAP: return lay(at('pass_',(i-PASS)*96/(LEAP-PASS)),words(2),(i-PASS)/F*1.35+.1,0,5.3)
     if i<CASTLE:                                     # the flight keeps its own speed while he falls, and lengthens as he glides
         n=CASTLE-LEAP; u=i-LEAP; K=100; L=n-K; m=168-K; v=2*m/L-1; return at('leap',u if u<K else K+(u-K)+(v-1)*(u-K)**2/(2*L))
     if i<STREET: return fit('castle',i,CASTLE,STREET,6)
-    if i<LAST: return fit('street',i,STREET,LAST)
+    if i<LAST: return tail('street',i,LAST)                          # out of the gate on the sixth beat, up the castle at the end
     im=fit('last',i,LAST,FIN); a,s=title(); k=ss(LAST+50,LAST+85,i); im=im*(1-s*k*.35)[...,None]; im=im*(1-(a*k)[...,None])+np.array([1,.95,.87],'f4')*(a*k)[...,None]; return im*(1-ss(FIN-34,FIN-4,i))
 PARTS=dict(valley=(V0,CITY),city=(CITY,RUN),run=(RUN,SURF),sea=(SURF,FIGHT),fight=(FIGHT,DANCE),dance=(DANCE,GINGER),ginger=(GINGER,PASS),leap=(PASS,CASTLE),castle=(CASTLE,STREET),street=(STREET,LAST),last=(LAST,FIN))
 if __name__=='__main__':

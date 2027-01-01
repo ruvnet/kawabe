@@ -21,10 +21,10 @@ under=soft(env((0,0),(DIVE-.1,0),(DIVE+.45,1),(PEARL-.5,1),(PEARL+.25,0),(T+1,0)
 mix+=bed(70,360)*.022*lvl[:,None]+(bed(360,1600)*.011+bed(1600,6000)*.003)*(lvl*(1-.85*under))[:,None]
 air=soft(env((0,0),(CITY-.2,0),(CITY+.3,.55),(RUN-.3,.55),(RUN,.15),(HIT-.1,.1),(HIT+.4,1),(HIT+4,.6),(CASTLE,.6),(LAST-.3,.7),(LAST+1.5,.15),(T,0)),.18); mix+=bed(500,3000)*.014*air[:,None]
 # the places
-for f,at,ss_,hp,g,fi,fo in (('film1/c1',S+1.2,1.0,180,.9,.4,1.2),('film4/f1',CITY,0,200,.55,.4,.5),('film4/f2',RUN,0,120,.7,.2,.4),('film2/d2',SURF-.1,.04,90,.6,.25,.45),('film2/d3',DIVE,0,60,.5,.35,1.0),('film4/f3',FIGHT,0,150,.75,.2,.5),
-    ('film3/e2',DANCE-.1,.5,700,.35,.25,.5),('film3/e3',GINGER-.05,.55,200,.75,.2,.9),('film1/c3',PASS+.3,.3,300,.38,.5,.5),('film1/c4',LEAP,0,90,.6,.01,1.4),('film2/d1',CASTLE-.1,.2,250,.42,.5,.5),('film4/f4',STREET-.1,0,200,.6,.3,.6),('film4/f5',LAST,0,200,.6,.4,2.0)):
+for f,at,ss_,hp,g,fi,fo in (('film1/c1',S+1.2,1.0,180,.9,.4,1.2),('film4/f1',CITY,0,200,.55,.4,.5),('film4/f2',RUN,0,120,.7,.2,.4),('film2/d2',SURF-.1,.04,90,.6,.25,.45),('film2/d3',DIVE,0,60,.5,.35,1.0),('film4/f3',FIGHT,.25,150,.75,.2,.5),
+    ('film3/e2',DANCE-.1,.5,700,.35,.25,.5),('film3/e3',GINGER-.05,.55,200,.75,.2,.9),('film1/c3',PASS+.3,.3,300,.38,.5,.5),('film1/c4',LEAP,0,90,.6,.01,1.4),('film2/d1',CASTLE-.1,.2,250,.42,.5,.5),('film4/f4',STREET-.1,.48,200,.6,.3,.6),('film4/f5',LAST,0,200,.6,.4,2.0)):
     if os.path.exists(f'{W}/{f}.mp4'): x=load(f+'.mp4',ss_); put(fl(x,'high',hp),at,g,fi,min(fo,len(x)/SR/2),.2)
-e=load('film3/e1.mp4',.5,3.4); e*=np.interp(np.arange(len(e))/SR,[1.8,2.1],[.2,1])[:,None]; put(fl(e,'high',120),HOUSE-.1,.7,.5,.4,.2)
+e=load('film3/e1.mp4',.9,3.2); e*=np.interp(np.arange(len(e))/SR,[1.4,1.65],[.2,1])[:,None]; put(fl(e,'high',120),HOUSE-.1,.7,.5,.4,.2)
 t=np.arange(int(SR*3))/SR; th=np.sin(2*np.pi*(42*t+1.2*(1-np.exp(-t/.06))))*np.exp(-t/.45); th=np.stack([th,th],1); put(th,HIT,.26,.003,1,.2); put(th,PEARL,.16,.02,1,.3)
 t=np.arange(int(SR*6))/SR; gl=np.zeros((len(t),2))
 for k,(f,d) in enumerate(((466.2,0),(698.5,.07),(932.3,.15),(1396.9,.24),(1864.7,.34))):
