@@ -58,7 +58,7 @@ const USE = ['rice', 'bun', 'tea', 'fish', 'mushroom', 'ginger', 'cake', 'flask'
 export function createPack(Q) {
   const { H, sound } = Q, { S, toast } = Q.X;
   const P = { ITEMS, ARMS, TEMPERS, GRADES, bag: { rice: 1 }, quick: 'rice', news: new Set(), flask: 0, grades: {}, found: [] };
-  P.max = (id) => (id === 'tea' && P.flask ? 8 : ITEMS[id].max || 99);      // the potter's flask carries more
+  P.max = (id) => { const n = id === 'tea' && P.flask ? 8 : ITEMS[id].max || 99; return Q.riding?.bags && n > 1 && n < 99 ? Math.ceil(n * 1.5) : n; };      // the potter's flask carries more
   P.count = (id) => (id === 'staff' || id === 'fists' ? 1 : id === 'rings' ? +!!H.rings : id === 'lantern' ? +!!H.lantern : id === 'bell' ? +!!H.bell : id === 'pearl' ? Q.story.T.pearls.length : P.bag[id] | 0);
   // put n of something in the pack; returns how many fitted
   P.add = (id, n = 1, quiet) => {
