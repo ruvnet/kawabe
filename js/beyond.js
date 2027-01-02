@@ -49,6 +49,7 @@ export const KINDS_OF_PLACE = {
   cave: { name: 'a cave', r: 14, icon: 'stones', c: '#c9b79a' },
   ring: { name: 'standing stones', r: 14, icon: 'stones', c: '#f0e0b0' },
   arch: { name: 'stone bridge', r: 14, icon: 'stones', c: '#e0d0c0' },
+  monastery: { name: 'mountain monastery', r: 46, icon: 'shrine', c: '#ffcf8a' },      // (one, high up: js/monastery.js)
   hollow: { name: 'hidden hollow', r: 17, icon: 'curio', c: '#f6b7d2', secret: true },
   isle: { name: 'hidden isle', r: 8, icon: 'curio', c: '#9fd8ee', secret: true },
   stones: { name: 'old stones', r: 9, icon: 'curio', c: '#cfc9e8', secret: true },
@@ -115,7 +116,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
     if (hash(ci, cj, S + 61) < 0.86) {
       for (let t = 0; t < 4 && !p; t++) {
         const x = (ci + 0.26 + 0.48 * hash(ci, cj, S + 67 + t)) * CELL, z = (cj + 0.26 + 0.48 * hash(ci, cj, S + 71 + t)) * CELL;
-        if (beyondBy(x, z) < 70 || byGreat(x, z, 56)) continue;
+        if (beyondBy(x, z) < 70 || byMonk(x, z, 40) || byGreat(x, z, 56)) continue;
         const y = land(x, z); if (y < 0.5 || y > 46 || riverDist(x, z) < 34 || onBrink(x, z, KINDS_OF_PLACE.mvillage.r)) continue;
         const m = mount(x, z), u = hash(ci, cj, S + 79), kind = m > 0.35 ? (u < 0.44 ? 'mvillage' : u < 0.82 ? 'onsen' : 'shrine')
           : u < 0.44 ? 'village' : u < 0.57 ? 'teahouse' : u < 0.69 ? 'onsen' : u < 0.81 ? 'shrine' : u < 0.91 ? 'tree' : 'ruins';
@@ -136,7 +137,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
     L.sort((a, b) => a[2] - b[2]); const R1 = REACH.city;
     for (const strict of [2, 1, 0]) for (const [i, j, far] of L) if (strict < 2 || far < 1300) for (let t = 0; t < 30; t++) {
       const x = (i + 0.25 + 0.5 * hash(i, j, S + 701 + t)) * GREAT, z = (j + 0.25 + 0.5 * hash(i, j, S + 751 + t)) * GREAT;
-      if (beyondBy(x, z) < R1 + 60 || mount(x, z) > 0.1 || riverDist(x, z) < R1 + 20) continue;
+      if (byMonk(x, z, R1) || beyondBy(x, z) < R1 + 60 || mount(x, z) > 0.1 || riverDist(x, z) < R1 + 20) continue;
       if (strict > 1 && ![0, 4, 7].includes(R.main(x, z))) continue;      // (rather in the green country, or among the blossom)
       let sum = 0, n = 0, hi = -1e9; for (const [f, m] of [[0, 1], [0.5, 8], [1, 14], [1.35, 14]]) for (let q = 0; q < m; q++) { const a = q / m * 6.2832, h = land(x + Math.cos(a) * R1 * f, z + Math.sin(a) * R1 * f); sum += Math.max(h, -0.5); n++; hi = Math.max(hi, h); }
       if (sum / n > (strict ? 5.5 : 9) || hi > (strict ? 11 : 19)) continue;
@@ -144,6 +145,27 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
       return site = Object.assign(c, planOf(c));
     }
     return site;
+  }
+  // Kumoi-ji, the monastery: one high, level place among the mountains, walled round by its own rim, with one way in (docs/adr/0089). It is found before anything else, and everything else keeps clear of it
+  const MON = { r: 42, out: 96, far: 152 }; let monk; function monastery() {
+    if (monk !== undefined) return monk; monk = null; let b = null, best = -1e9;
+    for (let t = 0; t < 1400; t++) {
+      const a = hash(t, 1, S + 801) * 6.2832, d = 360 + 1150 * hash(t, 2, S + 801), x = 60 + Math.cos(a) * d, z = 60 + Math.sin(a) * d; if (mount(x, z) < 0.6 || beyondBy(x, z) < MON.out + 90 || riverDist(x, z) < MON.out + 20) continue; const y = land(x, z); if (y < 20 || y > 52) continue;
+      let inn = 0, ring = 0; for (let q = 0; q < 8; q++) { const c = Math.cos(q * 0.7854), s = Math.sin(q * 0.7854); inn += land(x + c * 30, z + s * 30) / 8; ring += land(x + c * 84, z + s * 84) / 8; } const at = (y + inn) / 2, score = at * 0.5 + Math.min(14, ring - at) * 0.7 - Math.abs(d - 620) * 0.022 - (R.main(x, z) === EMBER ? 30 : 0); if (score > best) { best = score; b = { x, z, y: at - 2 }; }
+    }
+    if (!b) return null; let turn = 0, least = 1e9; for (let q = 0; q < 24; q++) { const a = q / 24 * 6.2832, sx = Math.sin(a), sz = Math.cos(a), lo = land(b.x + sx * MON.far, b.z + sz * MON.far); let rough = Math.abs(lo - b.y) * 1.2 + (lo < 1 ? 60 : 0); for (const r of [60, 90, 120]) rough += Math.abs(land(b.x + sx * r, b.z + sz * r) - (b.y + (lo - b.y) * ss(42, MON.far, r))) * 0.5; if (rough < least) { least = rough; turn = a; } }
+    const c = Math.cos(turn), s = Math.sin(turn), low = land(b.x + s * MON.far, b.z + c * MON.far); return (monk = { key: 'm', kind: 'monastery', r: KINDS_OF_PLACE.monastery.r, ...b, low, turn: 0, yaw: turn, c, s, seed: (hash(3, 5, S + 811) * 4294967295) >>> 0, country: R.main(b.x, b.z), word: 'Kumoi-ji', name: 'Kumoi-ji', means: 'the temple where the clouds live', at: (lx, lz) => [b.x + lx * c + lz * s, b.z - lx * s + lz * c] });
+  }
+  const byMonk = (x, z, m) => { const k = monk === undefined ? monastery() : monk; if (!k) return false; const dx = x - k.x, dz = z - k.z, d2 = dx * dx + dz * dz; if (d2 > (MON.far + m) ** 2) return false; if (d2 < (MON.out - 20 + m) ** 2) return true; const lx = dx * k.c - dz * k.s, lz = dx * k.s + dz * k.c; return lz > 0 && Math.abs(lx) < 14 + m; };
+  const inMonk = (x, z) => { const k = monk === undefined ? monastery() : monk; if (!k) return null; const dx = x - k.x, dz = z - k.z; if (dx > MON.far + 8 || dx < -MON.far - 8 || dz > MON.far + 8 || dz < -MON.far - 8) return null; return { k, lx: dx * k.c - dz * k.s, lz: dx * k.s + dz * k.c, d: Math.hypot(dx, dz) }; };
+  // 1 on its green ground, 0 on the mountain outside
+  const lushAt = (x, z) => { const q = inMonk(x, z); return q ? 1 - ss(47, 70, q.d) : 0; };
+  function bowl(x, z, h) {
+    const q = inMonk(x, z); if (!q) return h; const { k, lx, lz, d } = q;
+    if (d < MON.out) { const way = lz > 0 ? 1 - ss(8, 19, Math.abs(lx)) : 0, lift = ss(44, 74, d) * (1 - ss(78, MON.out, d)) * (1 - way); h = lerp(h, Math.max(h, k.y + 1.5) + lift * (6 + 9 * noise(x / 15, z / 15, 821) + 3 * noise(x / 5, z / 5, 823)), 1 - ss(74, MON.out, d)); }
+    if (d < 82) { const stair = 1 - ss(3.2, 4.0, Math.abs(lx)), floor = k.y + 2.4 * lerp(1 - ss(-16.6, -10.4, lz), Math.max(0, Math.min(1, (-9.9 - lz) / 7)), stair) - 0.12 * stair * (1 - ss(-10.5, -10, lz)) * ss(-17.2, -16.6, lz) + 0.22 * (noise(x / 9, z / 9, 825) - 0.5) * ss(12, 26, d) + 0.5 * (1 - ss(6.0, 6.7, Math.abs(lx))) * (1 - ss(3.7, 4.7, Math.abs(lz - 33))); h = lerp(h, floor, 1 - ss(MON.r, 80, d)); }
+    if (lz > 34) { const on = (1 - ss(3.4, 11, Math.abs(lx))) * (1 - ss(MON.far - 16, MON.far, lz)); if (on > 0) h = lerp(h, lerp(k.y + 0.5 * (1 - ss(36.7, 37.7, lz)), k.low, ss(40, MON.far, lz)), on); }
+    return h;
   }
   function greatAt(ci, cj) {
     const k = num(ci, cj); let p = greats.get(k); if (p !== undefined) return p;
@@ -153,7 +175,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
       const want = second ? 'castle' : first ? 'town' : hash(ci, cj, S + 233) < 0.42 ? 'castle' : 'town', R0 = REACH[want];
       for (let t = 0; t < 24 && !p; t++) {
         const x = (ci + 0.2 + 0.6 * hash(ci, cj, S + 241 + t)) * GREAT, z = (cj + 0.2 + 0.6 * hash(ci, cj, S + 271 + t)) * GREAT;
-        if (beyondBy(x, z) < R0 + 60 || mount(x, z) > 0.28 || riverDist(x, z) < R0 + 14) continue;
+        if (byMonk(x, z, R0) || beyondBy(x, z) < R0 + 60 || mount(x, z) > 0.28 || riverDist(x, z) < R0 + 14) continue;
         let sum = 0, n = 0, wet = 0, lo = 1e9, hi = -1e9;
         for (const [f, m] of [[0, 1], [0.55, 8], [1, 12]]) for (let i = 0; i < m; i++) { const a = i / m * 6.2832, h = land(x + Math.cos(a) * R0 * f, z + Math.sin(a) * R0 * f); if (h < 0.15) wet++; else { sum += h; n++; } lo = Math.min(lo, h); hi = Math.max(hi, h); }
         if (wet > (t < 12 ? 1 : 4) || !n) continue;
@@ -176,7 +198,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
   function eyrieAt(ci, cj) {
     const k = num(ci, cj); let p = tops.get(k); if (p !== undefined) return p;
     p = null; let bx = 0, bz = 0, by = 17;
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const x = (ci + 0.14 + 0.24 * i + 0.1 * hash(ci * 4 + i, cj * 4 + j, S + 171)) * EYRIE, z = (cj + 0.14 + 0.24 * j + 0.1 * hash(ci * 4 + i, cj * 4 + j, S + 173)) * EYRIE; if (beyondBy(x, z) < 90 || mount(x, z) < 0.55) continue; const y = land(x, z); if (y > by && riverDist(x, z) > 30 && !onBrink(x, z, 14) && !byPlace(x, z, 14)) { by = y; bx = x; bz = z; } }
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const x = (ci + 0.14 + 0.24 * i + 0.1 * hash(ci * 4 + i, cj * 4 + j, S + 171)) * EYRIE, z = (cj + 0.14 + 0.24 * j + 0.1 * hash(ci * 4 + i, cj * 4 + j, S + 173)) * EYRIE; if (beyondBy(x, z) < 90 || mount(x, z) < 0.55 || byMonk(x, z, 20)) continue; const y = land(x, z); if (y > by && riverDist(x, z) > 30 && !onBrink(x, z, 14) && !byPlace(x, z, 14)) { by = y; bx = x; bz = z; } }
     if (by > 17) { const n = nameFor('mvillage', hash(ci, cj, S + 179), hash(ci, cj, S + 181)); p = made('eyrie', `e${ci},${cj}`, bx, bz, by, n.word, n.means, { seed: (hash(ci, cj, S + 191) * 4294967295) >>> 0, turn: Math.floor(hash(ci, cj, S + 193) * 8) }); }
     tops.set(k, p); if (tops.size > 3000) tops.clear();
     return p;
@@ -189,7 +211,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
     p = null;
     if (hash(ci, cj, S + 201) < 0.8) for (let t = 0; t < 4 && !p; t++) {
       const x = (ci + 0.2 + 0.6 * hash(ci, cj, S + 203 + t)) * SECRET, z = (cj + 0.2 + 0.6 * hash(ci, cj, S + 207 + t)) * SECRET;
-      if (beyondBy(x, z) < 110 || riverDist(x, z) < 40 || byPlace(x, z, 44) || byGreat(x, z, 50)) continue;
+      if (beyondBy(x, z) < 110 || byMonk(x, z, 40) || riverDist(x, z) < 40 || byPlace(x, z, 44) || byGreat(x, z, 50)) continue;
       const y = land(x, z); if (y < 0.5 || y > 34) continue;
       const u = hash(ci, cj, S + 211), kind = u < 0.45 && y < 16 ? 'hollow' : u < 0.7 && y < 5 && mount(x, z) < 0.2 ? 'isle' : 'stones';
       if (kind !== 'stones' && beyondBy(x, z) < BLEND * 0.9) continue;      // a walled hollow or a pool wants the country's own ground all round
@@ -201,14 +223,15 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
   }
   const around = (at, size, x, z, r, out) => { for (let j = Math.floor((z - r) / size); j <= Math.floor((z + r) / size); j++) for (let i = Math.floor((x - r) / size); i <= Math.floor((x + r) / size); i++) { const p = at(i, j); if (p && Math.hypot(p.x - x, p.z - z) < r) out.push(p); } return out; };
   // everything of note about a point: the places everybody knows of, the summits and the secrets
-  const allNear = (x, z, r) => around(secretAt, SECRET, x, z, r, around(eyrieAt, EYRIE, x, z, r, placesNear(x, z, r)));
+  const allNear = (x, z, r) => { const L = others(x, z, r), k = monastery(); if (k && Math.hypot(k.x - x, k.z - z) < r) L.push(k); return L; }, others = (x, z, r) => around(secretAt, SECRET, x, z, r, around(eyrieAt, EYRIE, x, z, r, placesNear(x, z, r)));
   // is this ground kept clear of trees and boulders? (and what the wayfarer has built on: js/holdings.js)
   // under a town's roofs and walls nothing grows
-  function built(x, z, m = 0) { for (const g of [greatOf(x, z), commOf(x, z)]) { if (!g || Math.abs(x - g.x) > g.r + 8 || Math.abs(z - g.z) > g.r + 8) continue; for (const q of g.plots) if (Math.abs(x - q.x) < q.hx + m && Math.abs(z - q.z) < q.hz + m) return true; } return false; }
+  const FLOORS = [[0, -26.5, 10.6, 9], [20.5, -22, 5, 5], [-20, -22, 5.2, 5.2], [-26.5, 7, 5.4, 8], [0, 33, 7, 4.6], [21, 6, 7.8, 5.5], [0, -13.2, 3.9, 4.2]];      // (what stands in the monastery: no grass grows through it)
+  function built(x, z, m = 0) { { const q = inMonk(x, z); if (q && q.d < 46) for (const [a, b, c, d] of FLOORS) if (Math.abs(q.lx - a) < c + m && Math.abs(q.lz - b) < d + m) return true; } for (const g of [greatOf(x, z), commOf(x, z)]) { if (!g || Math.abs(x - g.x) > g.r + 8 || Math.abs(z - g.z) > g.r + 8) continue; for (const q of g.plots) if (Math.abs(x - q.x) < q.hx + m && Math.abs(z - q.z) < q.hz + m) return true; } return false; }
   function held(x, z, m = 0) { for (const h of holds) if (Math.abs(x - h.x) < h.r + m && Math.hypot(x - h.x, z - h.z) < h.r + m) return true; return false; }
   function clear(x, z, m = 1) {
     if (holds.length && held(x, z, m + 2.2)) return true;      // (the crowns of trees reach further than their trunks)
-    if (byGreat(x, z, m + 4) || byComm(x, z, m + 3)) return true;
+    if (byGreat(x, z, m + 4) || byComm(x, z, m + 3)) return true; { const q = inMonk(x, z); if (q && (q.d < 41 + m || (q.lz > 0 && q.lz < MON.far && Math.abs(q.lx) < 4 + m))) return true; }
     const mk = markOf(x, z); if (mk && Math.hypot(x - mk.x, z - mk.z) < mk.r + m) return true;
     const p = placeAt(Math.floor(x / CELL), Math.floor(z / CELL)); if (p && Math.hypot(x - p.x, z - p.z) < p.r + (p.kind === 'shrine' || p.kind === 'tree' ? m : m + 2)) return true;
     const e = eyrieAt(Math.floor(x / EYRIE), Math.floor(z / EYRIE)); if (e && Math.hypot(x - e.x, z - e.z) < e.r + m) return true;
@@ -219,7 +242,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
   // is a round of ground of this size untouched by any place, town or secret?
   function free(x, z, m) {
     const a = Math.floor(x / CELL), b = Math.floor(z / CELL); for (let j = b - 1; j <= b + 1; j++) for (let i = a - 1; i <= a + 1; i++) { const p = placeAt(i, j); if (p && Math.hypot(p.x - x, p.z - z) < p.r * 1.8 + m) return false; }
-    if (byGreat(x, z, m + 20)) return false;
+    if (byGreat(x, z, m + 20) || byMonk(x, z, m + 10)) return false;
     const c = Math.floor(x / SECRET), d = Math.floor(z / SECRET); for (let j = d - 1; j <= d + 1; j++) for (let i = c - 1; i <= c + 1; i++) { const q = secretAt(i, j); if (q && Math.hypot(q.x - x, q.z - z) < 40 + m) return false; }
     const e = eyrieAt(Math.floor(x / EYRIE), Math.floor(z / EYRIE)); return !(e && Math.hypot(e.x - x, e.z - z) < e.r + m + 12);
   }
@@ -336,6 +359,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
         else if (lz > -2 && lz < g.r + 24) d = Math.min(d, Math.abs(lx) - 0.8);
       }
     }
+    { const q = inMonk(x, z); if (q && q.lz > -10 && q.lz < MON.far) { d = Math.min(d, Math.abs(q.lx) - 1.1); if (q.d < 44) d = Math.min(d, Math.abs(Math.hypot(q.lx, q.lz - 4) - 8.6) - 0.3, Math.abs(q.lx) < 20 && Math.abs(q.lz - 4) < 3 && Math.abs(q.lx) > 8 ? Math.abs(q.lz - 4) - 0.3 : 99); } }
     const q = commOf(x, z);      // the lane into a smaller community, and its yard
     if (q) { const dx = x - q.x, dz = z - q.z; if (dx * dx + dz * dz < (q.r + 22) * (q.r + 22)) { const a = q.turn * Math.PI / 2, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), lx = dx * c - dz * s, lz = dx * s + dz * c; if (lz > -3) d = Math.min(d, Math.abs(lx) - 0.6 + Math.max(0, lz - q.r - 12)); d = Math.min(d, Math.hypot(lx, lz - 5) - 3.4); } }
     return d;
@@ -355,7 +379,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
   const turned = (x, z, p) => Math.abs(Math.atan2(Math.sin(Math.atan2(z - p.z, x - p.x) - p.gap), Math.cos(Math.atan2(z - p.z, x - p.x) - p.gap)));
   // how much snow lies here the whole year round: in the snow country everywhere, elsewhere on the heights
   const snowLine = (y, w, n3) => ss(44 - 37 * w[SNOW], 70 - 54 * w[SNOW], y + n3 * 16) * (1 - w[EMBER]);
-  const snowy = (x, z, y) => { const w = R.at(x, z, W2), k = weight(x, z); return k <= 0 ? 0 : Math.min(1, w[SNOW] + snowLine(y, w, noise(x * 0.05 + 12, z * 0.05 + 44, 131))) * k; };
+  const snowy = (x, z, y) => { const green = lushAt(x, z); return green >= 1 ? 0 : snowy0(x, z, y) * (1 - green); }, snowy0 = (x, z, y) => { const w = R.at(x, z, W2), k = weight(x, z); return k <= 0 ? 0 : Math.min(1, w[SNOW] + snowLine(y, w, noise(x * 0.05 + 12, z * 0.05 + 44, 131))) * k; };
   // crags: on the high ground the smooth hills break into ribs, steps and gullies
   function crags(x, z, h) {
     const m = mount(x, z); if (m < 0.3 || h < 9) return 0; const k = ss(0.3, 0.7, m) * ss(9, 26, h), a = noise(x / 44, z / 44, 601) * 9, r1 = 1 - Math.abs(2 * noise((x + a) / 27, (z - a) / 27, 603) - 1), r2 = 1 - Math.abs(2 * noise(x / 10.5, z / 10.5, 605) - 1);
@@ -386,6 +410,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
     }
     const e = eyrieAt(Math.floor(x / EYRIE), Math.floor(z / EYRIE));
     if (e) { const d = Math.hypot(x - e.x, z - e.z); if (d < 13) h = lerp(h, e.y, 1 - ss(7, 13, d)); }
+    h = bowl(x, z, h);
     if (h < WATER_Y + 0.02) { const d = path(x, z); if (d < 3.4 && h > WATER_Y - 2.6) h = lerp(h, WATER_Y - 0.1, (1 - ss(1.6, 3.4, d)) * ss(-2.6, -1.7, h - WATER_Y)); }      // (no causeway over the deeps: they are swum)
     return h;
   }
@@ -416,7 +441,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
 
   // ---------------------------------------------------------------- what grows and what lies where
   // how thickly the trees stand: the old forest is nearly all wood, the moor and the sand hardly any
-  const woodland = (x, z) => { const w = R.at(x, z, W2), f = ss(0.46, 0.60, fbm(x / 145, z / 145, 103)); return clamp(f * (1 - w[DUNES] - w[MOOR] * 0.95 - w[EMBER] * 0.7 - w[COAST] * 0.6 - w[SNOW] * 0.3) + w[FOREST] * 0.9, 0, 1); };
+  const woodland = (x, z) => { const q = inMonk(x, z); if (q && q.d < 74) return q.d < 42 || (q.lz > 0 && Math.abs(q.lx) < 9) ? 0 : 0.55 * (1 - ss(62, 74, q.d)) + (q.d > 62 ? woodland0(x, z) * ss(62, 74, q.d) : 0); return woodland0(x, z); }, woodland0 = (x, z) => { const w = R.at(x, z, W2), f = ss(0.46, 0.60, fbm(x / 145, z / 145, 103)); return clamp(f * (1 - w[DUNES] - w[MOOR] * 0.95 - w[EMBER] * 0.7 - w[COAST] * 0.6 - w[SNOW] * 0.3) + w[FOREST] * 0.9, 0, 1); };
   const wood = (x, z) => WOODS[Math.min(WOODS.length - 1, Math.floor(clamp((noise(x / 265, z / 265, 107) - 0.18) / 0.64, 0, 0.999) * WOODS.length))];
   // patches of grain in the open low country, in long strips
   const fields = (x, z) => ss(0.70, 0.76, noise(x / 74 + 5, z / 74, 109)) * (1 - woodland(x, z)) * (1 - ss(0.04, 0.3, mount(x, z))) * (1 - bare(x, z)) * (1 - R.at(x, z, W2)[KARST]);
@@ -442,6 +467,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
     const rock = mix3(mix3([0.43, 0.43, 0.45], [0.61, 0.58, 0.53], n1 * 0.6 + n2 * 0.4), [0.20, 0.16, 0.15], w[EMBER]);
     c = mix3(rock, c, Math.max(ss(0.52, 0.68, ny), 1 - ss(17, 30, y + n3 * 8)));
     c = mix3(c, [0.80, 0.86, 0.95], Math.max(snowLine(y, w, n3) * Math.max(w[SNOW], ss(0.56, 0.86, ny + (n1 - 0.5) * 0.35)), ss(0.45, 0.85, w[SNOW])) * (d < 2.2 ? 0.45 : 1) * (1 - den(x, z)));
+    { const g = lushAt(x, z); if (g > 0) { const moss = mix3(mix3([0.245, 0.335, 0.135], [0.37, 0.43, 0.185], n1), [0.18, 0.27, 0.11], n2 * 0.6), way = 1 - ss(0.4, 1.4, d); c = mix3(c, mix3(moss, mix3([0.60, 0.55, 0.45], [0.52, 0.47, 0.38], n2), way), g * ss(0.50, 0.72, ny)); } }
     const lair = den(x, z); if (lair > 0) c = mix3(c, mix3([0.40, 0.34, 0.26], [0.33, 0.28, 0.22], n2), lair);
     return c;
   }
@@ -450,10 +476,11 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
     const n2 = noise(x * 0.9, z * 0.9 + 9, 127), n3 = noise(x * 0.05 + 12, z * 0.05 + 44, 131), sea = R.at(x, z, W)[COAST] * ss(-0.9, -1.8, y), bed = (1 - ss(WATER_Y - 0.05, WATER_Y + 0.35, y)) * (1 - 0.9 * sea), road = 1 - ss(1.0, 2.2, path(x, z)), bank = 1 - ss(WATER_Y + 0.3, WATER_Y + 0.85, y);
     const w = R.at(x, z, W), soft = Math.min(1, w[DUNES] + w[COAST] * (1 - ss(1.2, 2.2, y)));
     const earth = Math.max(road, bank * 0.7, (1 - ss(0.62, 0.8, ny)) * 0.9, fields(x, z) * 0.45, sulfur(x, z) * 0.95, soft * 0.9, w[SNOW] * 0.55, w[FOREST] * 0.35, w[EMBER] * 0.7, den(x, z)), rock = 1 - Math.max(ss(0.52, 0.68, ny), 1 - ss(17, 30, y + n3 * 6)) * (1 - ss(32, 44, y + n3 * 8));
+    const green = lushAt(x, z); if (green > 0) return [Math.max(road, earth * (1 - green)), rock * (1 - green * ss(0.5, 0.7, ny)), 0, Math.max(0, green * 0.35 * n2)];
     return [earth * (1 - bed), rock * (1 - bed), Math.max(bed, bank * ss(0.45, 0.75, n2) * 0.8), woodland(x, z) * 0.9 * (1 - rock) * (1 - road) * (1 - w[SNOW])];
   }
 
   // what kind of country a point is in: the number of the greatest part, and every part
   const country = R.main, parts = R.at;
-  return { city: citySite, country, parts, seed: S, height, wild, land, weight, color, kind, mount, woodland, wood, fields, path, placeAt, placesNear, allNear, secretAt, eyrieAt, greatAt, greatOf, commAt, commOf, snowy, trailAt, trailPoint, built, lakeAt, markAt, marksNear, clear, holds, held, natural, cellOf, noise, flowers, bloom, marsh, sulfur, gorge, terrace };
+  return { monastery, lushAt, city: citySite, country, parts, seed: S, height, wild, land, weight, color, kind, mount, woodland, wood, fields, path, placeAt, placesNear, allNear, secretAt, eyrieAt, greatAt, greatOf, commAt, commOf, snowy, trailAt, trailPoint, built, lakeAt, markAt, marksNear, clear, holds, held, natural, cellOf, noise, flowers, bloom, marsh, sulfur, gorge, terrace };
 }

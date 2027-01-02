@@ -24,6 +24,10 @@ const LOOKS = [
   { robe: [0.36, 0.28, 0.44], trim: [0.88, 0.82, 0.70], sash: [0.70, 0.55, 0.28], long: true, skin: SKIN[1], hair: GREY, hairStyle: 'bun', old: true },
   { robe: [0.62, 0.30, 0.20], trim: [0.92, 0.86, 0.72], sash: [0.18, 0.24, 0.42], long: true, skin: SKIN[0], hair: DARK, hairStyle: 'bun' },
   { robe: [0.13, 0.17, 0.32], trim: [0.82, 0.80, 0.74], sash: [0.60, 0.20, 0.15], vest: [0.46, 0.12, 0.10], skin: SKIN[2], hair: DARK, hairStyle: 'top', hat: 'band', band: [0.62, 0.20, 0.15], body: 'isamu', staff: { long: true, col: [0.36, 0.26, 0.18] } },      // a guard
+  // the monks of Kumoi-ji (js/monastery.js): ochre, slate, and the abbot's faded plum
+  { robe: [0.72, 0.43, 0.14], trim: [0.50, 0.25, 0.10], sash: [0.40, 0.18, 0.10], long: true, skin: SKIN[2], hair: DARK, hairStyle: 'bald', body: 'monk', dye: 0 },
+  { robe: [0.24, 0.28, 0.36], trim: [0.72, 0.70, 0.62], sash: [0.62, 0.46, 0.20], long: true, skin: SKIN[1], hair: DARK, hairStyle: 'bald', body: 'monk', dye: 2.1 },
+  { robe: [0.42, 0.24, 0.36], trim: [0.86, 0.72, 0.40], sash: [0.80, 0.60, 0.24], long: true, skin: SKIN[1], hair: GREY, hairStyle: 'bald', beard: GREY, body: 'monk', dye: 4.0, old: true },
 ];
 const NAMES = [['Sayo', 'Tome', 'Osen', 'Ine', 'Fuyu', 'Chiyo', 'Rin', 'Naka'], ['Genta', 'Kichi', 'Jinbei', 'Sosuke', 'Tokuzo', 'Matsuji', 'Heiji', 'Yasuke']];
 const WOMAN = [true, false, false, false, true, true, false];
@@ -66,7 +70,7 @@ export function createHamlets(Q) {
   const featherMesh = () => mesh('feather', made((mb) => { mb.limb([-0.45, 0.05, 0], [0.45, 0.11, 0], 0.012, 0.008, [0.9, 0.86, 0.74], 4); for (let i = 0; i < 9; i++) { const x = -0.3 + i * 0.085, w = 0.16 - Math.abs(i - 4) * 0.022; for (const s of [-1, 1]) mb.limb([x, 0.08, 0], [x + 0.09, 0.075, s * w], 0.022, 0.006, i > 6 ? [0.12, 0.1, 0.09] : [0.34, 0.24, 0.16], 3); } }));
   const shineMesh = () => mesh('coin', buildCoin);
   const houseMesh = (tier) => mesh('house' + tier, () => buildStructure('house', tier, { pd: 0.35, drop: 0.15, steps: 1 }));
-  const folkMesh = (k) => cache['folk' + k] || (cache['folk' + k] = X.cast.dress(R.mesh(buildPerson({ legs: LOOKS[k].robe.map((v) => v * 0.5), iris: [0.16, 0.14, 0.12], ...LOOKS[k] })), LOOKS[k].body || (LOOKS[k].old ? 'elder' : 'suzu'), { dye: k * 0.7 }));
+  const folkMesh = (k) => cache['folk' + k] || (cache['folk' + k] = X.cast.dress(R.mesh(buildPerson({ legs: LOOKS[k].robe.map((v) => v * 0.5), iris: [0.16, 0.14, 0.12], ...LOOKS[k] })), LOOKS[k].body || (LOOKS[k].old ? 'elder' : 'suzu'), { dye: LOOKS[k].dye ?? k * 0.7 })); Z.looks = LOOKS; Z.figureOf = folkMesh;
 
   // ---------------------------------------------------------------- errands
   const all = (x, z, r) => beyond.allNear(x, z, r).map((p) => (p.key[0] === 's' ? { ...p, secretKind: p.kind } : p));
@@ -215,6 +219,7 @@ export function createHamlets(Q) {
       const t = local(p, -2.4, 1.2); prop(L, t.x, t.z, mesh('toro', buildToro), { r: 0.4 }); fire(L, t.x, t.z, heightAt(t.x, t.z) + 0.78, 'lamp', 0.3);
       L.petals = { x: p.x, z: p.z, y: p.y + 2.5, r: 6, col: [0.9, 1.5, 1.7] };
     },
+    monastery: (L) => Q.monastery?.raise(L),
     stones: (L, p) => {
       for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + 0.2, x = p.x + Math.cos(a) * 6.5, z = p.z + Math.sin(a) * 6.5; prop(L, x, z, menhirs(i % 3), { yaw: -a }); block(L, x, z, 0.55); }
       chest(L, p, p.x, p.z, 3, (p.seed % 6) * 1.04);
@@ -333,7 +338,7 @@ export function createHamlets(Q) {
   };
   const found3 = new Map();
   function byKey(key) {
-    let p = found3.get(key); if (p !== undefined) return p;
+    let p = found3.get(key); if (p !== undefined) return p; if (key === 'm') { p = beyond.monastery(); found3.set(key, p); return p; }
     const [i, j] = key.replace(/^[es]/, '').split(',').map(Number); p = (key[0] === 'c' ? beyond.commAt(...key.slice(1).split(',').map(Number)) : key[0] === 'k' ? beyond.markAt(...key.slice(1).split(',').map(Number)) : key[0] === 't' ? beyond.greatAt(...key.slice(1).split(',').map(Number)) : key[0] === 'e' ? beyond.eyrieAt(i, j) : key[0] === 's' ? beyond.secretAt(i, j) : beyond.placeAt(i, j)) || null; found3.set(key, p); return p;
   }
 
@@ -380,6 +385,7 @@ export function createHamlets(Q) {
     if (beyond.weight(x, z) <= 0) return 0; const g = heightAt(x, z); if (y - g > 30) return 0;
     let up = beyond.mount(x, z) > 0.45 ? 1.7 : 0; const e = beyond.eyrieAt(Math.floor(x / 280), Math.floor(z / 280)); if (e && Math.hypot(e.x - x, e.z - z) < 22) up = 4.2; return up;
   };
+  Z.knows = (key) => found.has(key);
   Z.debug = { raise, fall, taleFor, teller, byKey };
   // for what the wayfarer puts up out here (js/holdings.js): the same small things and people, taken away again in the same manner
   Z.done = { has: (k) => done.has(k), add: (k) => { note(done, k); keep(); } }; Z.kit = { thing, prop, block, fire, folk }; Z.drop = fall;

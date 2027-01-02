@@ -45,6 +45,17 @@ def _roof(bm, s, o):      # s: along the ridge, height, across; lift: how far th
         for r, q in zip(G, G[1:]):
             for i in range(2 * nx): f = [r[i], q[i], q[i + 1], r[i + 1]]; bm.faces.new(f[::-1] if flip else f)
     rim = lambda A, B: [bm.faces.new((A[i], A[i + 1], B[i + 1], B[i])) for i in range(len(A) - 1)]; rim(top[0], low[0]); rim(low[-1], top[-1]); rim([r[0] for r in low], [r[0] for r in top]); rim([r[-1] for r in top], [r[-1] for r in low])
+def _hipped(bm, s, o):      # four slopes. s: width and depth at the eaves, height between; ridge: how long and how wide it is at the top (a width leaves room for a wall or a second roof); lift: how far the corners sweep up
+    n, m, lift, th = 12, 9, o['lift'], o['thick']; W, H, D = s[0] / 2, s[1], s[2] / 2; rx, rz = (v / 2 for v in o['ridge']); rx, rz = max(rx, .02), max(rz, .02); rings = []
+    for under in (0, 1):
+        for j in range(m + 1):
+            t = j / m; x, z = W + (rx - W) * t, D + (rz - D) * t; y = H * (t ** 1.4 if o['sweep'] else t); row = []
+            for a, b, c, d in ((-1, 1, 1, 1), (1, 1, 1, -1), (1, -1, -1, -1), (-1, -1, -1, 1)):
+                for i in range(n): u = i / n; k = abs(2 * u - 1); row.append(bm.verts.new(((a + (c - a) * u) * x, y + lift * k ** 3.2 * (1 - t) ** 2 - under * th, (b + (d - b) * u) * z)))
+            rings.append(row)
+    N = 4 * n; skin = lambda A, B, flip: [bm.faces.new([A[i], A[(i + 1) % N], B[(i + 1) % N], B[i]][::-1 if flip else 1]) for i in range(N)]
+    for j in range(m): skin(rings[j], rings[j + 1], False); skin(rings[m + 1 + j], rings[m + 2 + j], True)
+    skin(rings[m + 1], rings[0], False); bm.faces.new(rings[m]); bm.faces.new(rings[-1][::-1])
 def _rock(bm, s, o):
     bmesh.ops.create_icosphere(bm, subdivisions=4, radius=.5); k = Vector((o['seed'] * 7.3, o['seed'] * 3.1, 0)); cut = random.Random(o['seed']); planes = [(Vector((cut.gauss(0, 1), cut.gauss(0, 1), cut.gauss(0, 1))).normalized(), .30 + .14 * cut.random()) for _ in range(9)]
     for v in bm.verts:
@@ -52,8 +63,8 @@ def _rock(bm, s, o):
         for n, d in planes: h = p.dot(n) - d; p -= n * max(0, h) * .85
         v.co = p * (1 + .22 * noise.fractal(p * 2.2 + k, .9, 2, 4)) + p.normalized() * .018 * noise.noise(p * 14 + k)
     _scale(bm, s)
-SHAPES = {'box': _box, 'cylinder': _cone, 'cone': _cone, 'ball': _ball, 'ring': _torus, 'lathe': _lathe, 'slab': _slab, 'tube': _tube, 'roof': _roof, 'rock': _rock}
-DEFAULT = dict(rings=1, sides=24, top=1.0, smooth=6, seed=1, lift=.25, hip=.0, thick=.12, sweep=True)
+SHAPES = {'box': _box, 'cylinder': _cone, 'cone': _cone, 'ball': _ball, 'ring': _torus, 'lathe': _lathe, 'slab': _slab, 'tube': _tube, 'roof': _roof, 'hip-roof': _hipped, 'rock': _rock}
+DEFAULT = dict(ridge=(1, 0), rings=1, sides=24, top=1.0, smooth=6, seed=1, lift=.25, hip=.0, thick=.12, sweep=True)
 
 def place(q):
     r = Euler([math.radians(a) for a in q.get('turn', (0, 0, 0))], 'XYZ').to_matrix().to_4x4(); return Matrix.Translation(Vector(q.get('at', (0, 0, 0)))) @ r
@@ -61,7 +72,7 @@ def place(q):
 def build(q, paints, name):
     sh = q['shape']
     if sh not in SHAPES: raise ValueError(f'no such shape: {sh}. There are: ' + ', '.join(SHAPES))
-    o = {**DEFAULT, **{k: v for k, v in q.items() if k in ('rings', 'sides', 'top', 'smooth', 'seed', 'lift', 'hip', 'thick', 'sweep', 'profile', 'outline', 'path')}}; o['sides'] = max(3, min(96, int(o['sides'])))
+    o = {**DEFAULT, **{k: v for k, v in q.items() if k in ('rings', 'sides', 'top', 'smooth', 'seed', 'lift', 'hip', 'ridge', 'thick', 'sweep', 'profile', 'outline', 'path')}}; o['sides'] = max(3, min(96, int(o['sides'])))
     if sh == 'cone' and 'top' not in q: o['top'] = 0.0
     need = {'lathe': 'profile', 'slab': 'outline', 'tube': 'path'}.get(sh)
     if need and not o.get(need): raise ValueError(f'a {sh} needs "{need}"')

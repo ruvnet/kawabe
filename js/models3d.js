@@ -32,6 +32,7 @@ fn placed(p: vec3f, at: vec4f, size: vec3f) -> vec3f { let c = cos(at.w); let s 
   i.n = normalize(N + (T * m.x + B * m.y) * inverseSqrt(max(big, 1e-20)));
   var alb = pow(c.rgb, vec3f(1.6)) * 1.04 * h.look.x * (1.0 + 0.9 * c.a); skinRough = mix(0.45, 1.0, q.b);
   i.col = alb; propOpen = q.a * (1.12 + 0.50 * (1.0 - abs(N.y)));      /* (light thrown back from the street and the house across it) */ propGlow = c.a * h.look.y; propShine = c.rgb * c.rgb * vec3f(2.7, 1.9, 1.15) + c.rgb * 0.10;
+  if (SLIM) { given = vec4f(skinRough, propGlow, propOpen, 0.0); givenShine = propShine; return vec4f(shadeSlim(i).rgb, away); }
   return vec4f(shade(i).rgb, away);
 }`;
 
@@ -49,12 +50,20 @@ export function createProps({ device, LIT, bglG, bglS, HDR, SAMPLES, named }) {
   }
   // a model is fetched once, when something first asks for it: what is seen from a distance at once, and the finest when somebody first comes close. On phones its pictures are taken at half their size, and on the lowest setting the middle one is the finest there is
   const pic = async (u) => { const r = await fetchAgain(u); if (!r.ok) throw new Error(u); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }, plain = (t) => { const b = atob(t), u = new Uint8Array(b.length); for (let i = 0; i < u.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }, rest = () => new Promise(r => setTimeout(r, 0));
+  // a packed model (tools/props/pack.py): points and faces sorted into planes, as differences, deflated; its three pictures side by side in one
+  async function unpack(text, L) {
+    const u = new Uint8Array(await new Response(new Blob([plain(text)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), n = L.points, cut = n * PROP_STRIDE, f = L.faces / 3, out = new ArrayBuffer(Math.ceil((cut + L.faces * (L.wide ? 4 : 2)) / 4) * 4), h = new Uint16Array(out, 0, cut / 2), b = new Uint8Array(out), ix = L.wide ? new Uint32Array(out, cut, L.faces) : new Uint16Array(out, cut, L.faces); let p = 0;
+    for (let c = 0; c < 6; c++, p += 2 * n) { const at = c < 4 ? c : c + 2; for (let i = 0, v = 0; i < n; i++) { const z = u[p + i] | (u[p + n + i] << 8); v += (z >>> 1) ^ -(z & 1); h[i * 8 + at] = v; } }
+    for (let c = 8; c < 12; c++, p += n) for (let i = 0, v = 0; i < n; i++) { v += u[p + i]; b[i * 16 + c] = v; }
+    for (let c = 0; c < 3; c++, p += 4 * f) for (let i = 0, v = 0; i < f; i++) { const z = (u[p + i] | (u[p + f + i] << 8) | (u[p + 2 * f + i] << 16) | (u[p + 3 * f + i] << 24)) >>> 0; v += (z >>> 1) ^ -(z & 1); ix[i * 3 + c] = v; }
+    return out;
+  }
   async function level(name, D, k) {
-    const L = D.levels[k], u = `./props/${name}-${k}`, [text, col, lie, lit] = await Promise.all([k ? import('../props/far.js').then(m => m.default[`${name}-${k}`]) : import(`../props/${name}-0.js`).then(m => m.default), pic(u + 'c.webp'), pic(u + 'n.webp'), pic(u + 'g.webp')]), raw = plain(text), cut = L.points * PROP_STRIDE, ix = new Uint8Array(raw, cut), pad = new Uint8Array(Math.ceil(ix.length / 4) * 4); pad.set(ix);
+    const L = D.levels[k], u = `./props/${name}-${k}`, K = D.packed, [text, col, lie0, lit0] = await Promise.all([K ? (k ? import(`../props/${name}-f.js`).then(m => m.default[k]) : import(`../props/${name}-0.js`).then(m => m.default)) : k ? import('../props/far.js').then(m => m.default[`${name}-${k}`]) : import(`../props/${name}-0.js`).then(m => m.default), ...(K ? [pic(u + '.webp')] : ['c', 'n', 'g'].map(e => pic(`${u}${e}.webp`)))]), lie = K ? 1 : lie0, lit = K ? 2 : lit0, side = col.height, raw = K ? await unpack(text, L) : plain(text), cut = L.points * PROP_STRIDE, ix = new Uint8Array(raw, cut), pad = new Uint8Array(Math.ceil(ix.length / 4) * 4); pad.set(ix);
     const vb = device.createBuffer({ size: cut, usage: VB }), ib = device.createBuffer({ size: pad.length, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST }); device.queue.writeBuffer(vb, 0, raw, 0, cut); device.queue.writeBuffer(ib, 0, pad);
-    const N = P.half && !k ? col.width / 2 : col.width, levels = Math.log2(N) - 1, tex = device.createTexture({ size: [N, N, 2], mipLevelCount: levels, format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST }), cv = document.createElement('canvas'), x = cv.getContext('2d', { willReadFrequently: true });
-    const read = (im, n) => { cv.width = cv.height = n; x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, n, n); return x.getImageData(0, 0, n, n).data; };
-    for (let m = 0; m < levels; m++) { const n = N >> m, a = read(col, n), b = read(lit, n), c = read(lie, n); for (let i = 3; i < a.length; i += 4) { a[i] = b[i - 3]; c[i] = b[i - 2]; } device.queue.writeTexture({ texture: tex, mipLevel: m, origin: [0, 0, 0] }, a, { bytesPerRow: n * 4 }, [n, n]); device.queue.writeTexture({ texture: tex, mipLevel: m, origin: [0, 0, 1] }, c, { bytesPerRow: n * 4 }, [n, n]); if (m < 2) await rest(); }
+    const N = P.half && !k ? side / 2 : side, levels = Math.log2(N) - 1, tex = device.createTexture({ size: [N, N, 2], mipLevelCount: levels, format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST }), cv = document.createElement('canvas'), x = cv.getContext('2d', { willReadFrequently: true });
+    const read = (im, n) => { cv.width = cv.height = n; x.imageSmoothingQuality = 'high'; if (K) x.drawImage(col, im * side, 0, side, side, 0, 0, n, n); else x.drawImage(im, 0, 0, n, n); return x.getImageData(0, 0, n, n).data; };
+    for (let m = 0; m < levels; m++) { const n = N >> m, a = read(K ? 0 : col, n), b = read(lit, n), c = read(lie, n); for (let i = 3; i < a.length; i += 4) { a[i] = b[i - 3]; c[i] = b[i - 2]; } device.queue.writeTexture({ texture: tex, mipLevel: m, origin: [0, 0, 0] }, a, { bytesPerRow: n * 4 }, [n, n]); device.queue.writeTexture({ texture: tex, mipLevel: m, origin: [0, 0, 1] }, c, { bytesPerRow: n * 4 }, [n, n]); if (m < 2) await rest(); }
     return { vb, ib, tex, count: L.faces, wide: L.wide, bind: device.createBindGroup({ layout: bgl, entries: [{ binding: 0, resource: tex.createView({ dimension: '2d-array' }) }, { binding: 1, resource: smp }] }) };
   }
   const junk = (v, bin) => { for (const q of v) if (q) bin.push(q.vb, q.ib, q.tex); };

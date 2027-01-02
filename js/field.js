@@ -29,11 +29,11 @@ export function lift(f, [x0, y0, z0, x1, y1, z1], step, reach = 0.5) {
     id[at(i, j, k)] = P.length / 3; P.push(x0 + (i + sx / s) * step, y0 + (j + sy / s) * step, z0 + (k + sz / s) * step);
   }
   const I = [], face = (a, b, d, e, flip) => { if (a < 0 || b < 0 || d < 0 || e < 0) return; if (flip) I.push(a, d, b, a, e, d); else I.push(a, b, d, a, d, e); };
-  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {      // (from the very first row: a stone that reaches into it had a hole there)
     const v = V[at(i, j, k)] < 0;
-    if (v !== V[at(i + 1, j, k)] < 0) face(id[at(i, j - 1, k - 1)], id[at(i, j, k - 1)], id[at(i, j, k)], id[at(i, j - 1, k)], !v);
-    if (v !== V[at(i, j + 1, k)] < 0) face(id[at(i - 1, j, k - 1)], id[at(i - 1, j, k)], id[at(i, j, k)], id[at(i, j, k - 1)], !v);
-    if (v !== V[at(i, j, k + 1)] < 0) face(id[at(i - 1, j - 1, k)], id[at(i, j - 1, k)], id[at(i, j, k)], id[at(i - 1, j, k)], !v);
+    if (j && k && v !== V[at(i + 1, j, k)] < 0) face(id[at(i, j - 1, k - 1)], id[at(i, j, k - 1)], id[at(i, j, k)], id[at(i, j - 1, k)], !v);
+    if (i && k && v !== V[at(i, j + 1, k)] < 0) face(id[at(i - 1, j, k - 1)], id[at(i - 1, j, k)], id[at(i, j, k)], id[at(i, j, k - 1)], !v);
+    if (i && j && v !== V[at(i, j, k + 1)] < 0) face(id[at(i - 1, j - 1, k)], id[at(i, j - 1, k)], id[at(i, j, k)], id[at(i - 1, j, k)], !v);
   }
   const n = P.length / 3, N = new Float32Array(n * 3), A = new Float32Array(n), e = step * 0.35;
   for (let q = 0; q < n; q++) {

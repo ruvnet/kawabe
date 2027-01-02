@@ -66,7 +66,7 @@ A model is a list of parts. This is a whole one:
   { "shape": "cylinder", "size": [0.05, 0.42, 0.05], "at": [0.13, 0.21, 0.13], "turn": [-6, 0, 6], "mirror": "xz", "paint": "dark-wood" } ] }
 ```
 
-Shapes: box, cylinder, cone, ball, ring, lathe, slab, tube, roof, rock. Parts can be repeated, put in a ring, mirrored, bent, tapered, rounded and have holes cut in them. Paints are worked out by noise, so they carry no licence; `blender_info` lists them.
+Shapes: box, cylinder, cone, ball, ring, lathe, slab, tube, roof, hip-roof, rock. Parts can be repeated, put in a ring, mirrored, bent, tapered, rounded and have holes cut in them. Paints are worked out by noise, so they carry no licence; `blender_info` lists them.
 
 ## Settings
 
@@ -83,7 +83,7 @@ Shapes: box, cylinder, cone, ball, ring, lathe, slab, tube, roof, rock. Parts ca
 
 ## What it may touch
 
-It reads only the project, its own work folder and folders you name. It writes only to `mcp/work/` and `tests/out/`, except `model_install`, which changes `props/`, `js/propdata.js` and `props/far.js`. Its web server answers only on this machine. Scripts inside `.blend` files are never run.
+It reads only the project, its own work folder and folders you name. It writes only to `mcp/work/` and `tests/out/`, except `model_install`, which changes `props/` and `js/propdata.js`. Its web server answers only on this machine. Scripts inside `.blend` files are never run.
 
 ## What it cannot do yet
 

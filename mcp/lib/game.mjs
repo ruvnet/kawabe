@@ -1,6 +1,6 @@
 // The game itself, running in a browser without a window, on a small server of its own. Models still being worked on are laid over the game's files there, so they can be stood in the world before anything of the game is changed.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { chromium } from 'playwright-core';
-import { ROOT, WORK, inside, room } from './paths.mjs'; import { pieces } from './blender.mjs';
+import { ROOT, WORK, inside, room } from './paths.mjs'; import { packed, piece } from './blender.mjs';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.aac': 'audio/aac', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 // the rule the published page lives under: pictures, sound and fonts only from data: and blob: addresses
 const CSP = "img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com";
@@ -8,9 +8,8 @@ const drafts = new Map(); export const draft = (name) => drafts.set(name, path.j
 export async function serve() {
   if (server) return port; server = http.createServer((q, a) => { try {
     const u = decodeURIComponent(new URL(q.url, 'http://x').pathname); let f = path.join(ROOT, u === '/' ? 'index.html' : u), body = null; if (!inside(f, ROOT) || inside(f, WORK) || u.split('/').some(s => s.startsWith('.'))) { a.writeHead(404).end(); return; }
-    const m = /^\/props\/([a-z][a-z0-9]*)-(0\.js|\d[cng]\.webp)$/.exec(u); if (m && drafts.has(m[1])) { if (m[2] === '0.js') body = pieces(drafts.get(m[1]), m[1]).near; else f = path.join(drafts.get(m[1]), `${m[1]}-${m[2]}`); }
-    if (drafts.size && u === '/js/propdata.js') body = fs.readFileSync(f, 'utf8') + [...drafts].map(([n, d]) => `\nPROPDATA[${JSON.stringify(n)}] = ${pieces(d, n).data};`).join('');
-    if (drafts.size && u === '/props/far.js') body = fs.readFileSync(f, 'utf8').replace(/^export default /, 'const far = ') + [...drafts].map(([n, d]) => `\nObject.assign(far, ${JSON.stringify(pieces(d, n).far)});`).join('') + '\nexport default far;';
+    const m = /^\/props\/([a-z][a-z0-9]*)-((?:0|f)\.js|[012]\.webp)$/.exec(u); if (m && drafts.has(m[1])) f = path.join(packed(drafts.get(m[1]), m[1]), `${m[1]}-${m[2]}`);
+    if (drafts.size && u === '/js/propdata.js') body = fs.readFileSync(f, 'utf8') + [...drafts].map(([n, d]) => `\nPROPDATA[${JSON.stringify(n)}] = ${piece(d, n)};`).join('');
     if (body === null && !(fs.existsSync(f) && fs.statSync(f).isFile())) { a.writeHead(404).end(); return; } a.writeHead(200, { 'content-type': TYPES[path.extname(u)] || 'application/octet-stream', 'content-security-policy': CSP, 'cache-control': 'no-store' }); if (q.method === 'HEAD') a.end(); else if (body !== null) a.end(body); else fs.createReadStream(f).pipe(a); } catch (e) { a.writeHead(500).end(); } });
   await new Promise((ok, no) => { server.once('error', no); server.listen(0, '127.0.0.1', ok); }); server.unref(); return port = server.address().port;
 }

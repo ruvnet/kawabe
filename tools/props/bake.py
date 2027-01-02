@@ -37,11 +37,46 @@ def sheet(im): return np.asarray(im.resize((S0, S0), Image.LANCZOS) if im.size[0
 C, O, M = (sheet(i)[oi[:, 0], oi[:, 1]] for i in (col, orm, nrm)); E = sheet(shining(glb))[oi[:, 0], oi[:, 1]].max(-1) if opt['emit'] else np.zeros(len(C), np.float32); tu, tv = grads(P[F], UV[F].astype(np.float64)); tu, tv = unit(tu).astype(np.float32)[oi[:, 2]], unit(tv).astype(np.float32)[oi[:, 2]]; m = M*2-1; on = unit(on*np.maximum(m[:, 2:], .15)+tu*m[:, :1]-tv*m[:, 1:2]); geo = unit(np.cross(P[F][:, 1]-P[F][:, 0], P[F][:, 2]-P[F][:, 0])).astype(np.float32)[oi[:, 2]]
 keep = P[F][oi[:, 2]][:, :, 1].max(1) > P[:, 1].min()+(0 if opt['floor'] else opt['bottom']); op, on, geo, C, O, E = (a[keep] for a in (op, on, geo, C, O, E)); print('   ', len(op), 'old texels', round(time.time()-t0), 's', flush=True)
 NK = .03; tree = cKDTree(np.concatenate([op, geo*NK], 1).astype(np.float32), leafsize=24, balanced_tree=False, compact_nodes=False)
+def parted(V, T, want):
+    """Fewer faces for a model put together out of many closed parts (emit=1): each part is made simpler by itself and keeps its area, so that a thin roof is never folded away to nothing;
+    what is smallest to the eye is left out when that is not enough."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    n = len(V); _, lab = connected_components(coo_matrix((np.ones(len(T)*2), (np.r_[T[:, 0], T[:, 1]], np.r_[T[:, 1], T[:, 2]])), (n, n)), directed=False); lab = lab[T[:, 0]]; order = np.argsort(lab, kind='stable'); T = T[order]; lab = lab[order]; cuts = np.r_[0, np.nonzero(np.diff(lab))[0]+1, len(T)]
+    def area(v, t): return np.linalg.norm(np.cross(v[t[:, 1]]-v[t[:, 0]], v[t[:, 2]]-v[t[:, 0]]), axis=1).sum()/2
+    parts = []
+    for a, b in zip(cuts, cuts[1:]): used, t = np.unique(T[a:b], return_inverse=True); t = t.reshape(-1, 3); v = V[used]; parts.append([v, t, area(v, t), np.ptp(v, 0).max()])
+    def less(v, t, full, to):
+        if len(t) <= 16 or to >= len(t): return v, t
+        for k in range(7):
+            m = int(min(len(t), max(8, to)*1.45**k))
+            if m >= len(t)*.93: return v, t
+            v2, t2 = fast_simplification.simplify(v.astype(np.float32), t.astype(np.int32), target_count=m, agg=3)
+            if len(t2) and abs(area(np.asarray(v2, np.float64), t2)/full-1) < .09 and (np.abs(v2.max(0)-v.max(0)).max()+np.abs(v2.min(0)-v.min(0)).max()) < .04*np.ptp(v, 0).max(): return np.asarray(v2, np.float64), np.asarray(t2, np.int64)
+        return v, t
+    total = sum(len(p[1]) for p in parts); ratio = want/total; best = parts
+    for turn in range(6):
+        if total <= want: break
+        best = [[*less(v, t, ar, len(t)*min(1, ratio*(ar/max(1e-9, len(t))*total/sum(q[2] for q in parts))**.25)), ar, sz] for v, t, ar, sz in parts]; got = sum(len(p[1]) for p in best)
+        if got <= want*1.06 or ratio < .02: break
+        ratio *= max(.5, want/got)
+    got = sum(len(p[1]) for p in best)
+    if got > want*1.06:      # the least of them, for their faces, go first
+        rank = np.argsort([p[2]/len(p[1])*p[3] for p in best]); drop = set()
+        for i in rank:
+            if got <= want: break
+            got -= len(best[i][1]); drop.add(int(i))
+        best = [p for i, p in enumerate(best) if i not in drop]; print(len(drop), 'small parts left out of', len(parts), flush=True)
+    at, VV, TT = 0, [], []
+    for v, t, *_ in best: VV.append(v); TT.append(t+at); at += len(v)
+    return np.concatenate(VV), np.concatenate(TT)
 def bake(lv, want, size):
     V, T = W, G
     V, T = W.astype(np.float32), G.astype(np.int32)
-    for agg in (2, 3, 4, 5, 7, 9):      # gently first, and harder only as far as it takes
-        if len(T) > want*1.04: V, T = fast_simplification.simplify(np.asarray(V, np.float32), np.asarray(T, np.int32), target_count=want, agg=agg)
+    if opt['emit']: V, T = parted(W, G, want)
+    else:
+     for agg in (2, 3, 4, 5, 7, 9):      # gently first, and harder only as far as it takes
+         if len(T) > want*1.04: V, T = fast_simplification.simplify(np.asarray(V, np.float32), np.asarray(T, np.int32), target_count=want, agg=agg)
     V = np.asarray(V, np.float64); T = np.asarray(T, np.int64)
     e1, e2 = V[T[:, 1]]-V[T[:, 0]], V[T[:, 2]]-V[T[:, 0]]; area = np.cross(e1, e2); ok = np.linalg.norm(area, axis=1) > 1e-10; T, area = T[ok], area[ok]; fn = unit(area)
     # a direction for every corner: that of the faces round it which do not turn away from its own by more than the crease

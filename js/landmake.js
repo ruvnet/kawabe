@@ -127,7 +127,9 @@ export function createLand({ beyond, low, plain }) {
       const m = beyond.mount(x, z), y = heightAt(x, z), bank = y < WATER_Y + 0.5 && y > WATER_Y - 0.6, P = beyond.parts(x, z, new Float32Array(NR));
       if (u > (bank ? 0.6 : Math.max(0.01, 0.08 + m * 0.55 + P[KARST] * 0.3 + P[EMBER] * 0.3 - P[DUNES] * 0.07))) continue; if (beyond.path(x, z) < 2.6) continue;
       if (beyond.clear(x, z, 0.5)) continue;
-      const s = 0.3 + size * size * (0.8 + m * 1.6); list.push({ x, y, z, s, seed });
+      const s = 0.3 + size * size * (0.8 + m * 1.6), gx = (heightAt(x + 1.2, z) - heightAt(x - 1.2, z)) / 2.4, gz = (heightAt(x, z + 1.2) - heightAt(x, z - 1.2)) / 2.4, steep = Math.hypot(gx, gz);
+      if (steep > 1.05) continue;      // (a boulder does not hang on a cliff)
+      list.push({ x, y: y - s * 0.55 * steep, z, s, seed });      // (on a slope it is sunk into the hill)
     }
     return list;
   }
@@ -202,8 +204,8 @@ export function createLand({ beyond, low, plain }) {
         const x = ox + (i + 0.5) * s, z = oz + (j + 0.5) * s; if (homeBlocked(x, z) || (beyond.holds.length && beyond.held(x, z)) || beyond.built(x, z)) continue;
         const slope = Math.hypot(lerp(H[k + 1] - H[k], H[k + W + 1] - H[k + W], b), lerp(H[k + W] - H[k], H[k + W + 1] - H[k + 1], a)) / STEP * 1.0, q = k * 4;
         const earth = kinds[q] / 255, rock = kinds[q + 1] / 255, peb = kinds[q + 2] / 255, floor = kinds[q + 3] / 255, patch = beyond.noise(x * 0.13 + 70, z * 0.13 + 33, 307), dry = ss(0.5, 0.8, beyond.noise(x * 0.07 + 90, z * 0.07 + 20, 311)), bank = 1 - ss(WATER_Y + 0.4, WATER_Y + 1.4, y);
-        beyond.parts(x, z, P); const bare = Math.min(1, P[SNOW] + P[DUNES] + P[EMBER] + P[COAST] * (1 - ss(1.1, 2.2, y)) + P[FOREST] * 0.5);
-        const grow = (1 - bare) * (0.42 + 0.52 * patch + bank * 0.4 + P[MOOR] * 0.3) * (1 - ss(0.25, 0.7, earth)) * (1 - ss(0.3, 0.75, rock)) * (1 - peb) * (1 - 0.6 * floor) * (1 - ss(0.75, 1.35, slope)) * ss(WATER_Y + 0.08, WATER_Y + 0.32, y) * (1 - ss(30, 40, y));
+        beyond.parts(x, z, P); const lush = beyond.lushAt(x, z), bare = Math.min(1, P[SNOW] + P[DUNES] + P[EMBER] + P[COAST] * (1 - ss(1.1, 2.2, y)) + P[FOREST] * 0.5) * (1 - lush);
+        const grow = (1 - bare) * (0.42 + 0.52 * patch + bank * 0.4 + P[MOOR] * 0.3) * (1 - lush * 0.35) * (1 - ss(0.25, 0.7, earth)) * (1 - ss(0.3, 0.75, rock)) * (1 - peb) * (1 - 0.6 * floor) * (1 - ss(0.75, 1.35, slope)) * ss(WATER_Y + 0.08, WATER_Y + 0.32, y) * Math.max(lush, 1 - ss(30, 40, y));
         const o = (j * MAP + i) * 4; md[o] = 255 * clamp(grow, 0, 1); md[o + 1] = 255 * clamp(dry + P[MOOR] * 0.8 - P[FOREST] - P[BLOSSOM], 0, 1); md[o + 2] = 255 * bank; md[o + 3] = 255;
       }
       if (j % 12 === 11) yield;

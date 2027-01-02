@@ -86,3 +86,8 @@ Why the engine is built as it is. Newest numbers are measured on a machine witho
 - [0082](0082-courting-and-a-line-of-your-own.md) Courting, and a line of your own
 - [0083](0083-the-sea.md) The sea: a port of NVIDIA WaveWorks
 - [0084](0084-a-server-for-assistants.md) A server for assistants: MCP tools, resources and Blender without a window
+- [0085](0085-fast-again-on-a-phone.md) Fast again on a phone
+- [0086](0086-mountains-far-away.md) Mountains far away
+- [0087](0087-lighter-air.md) Lighter air
+- [0088](0088-a-map-worth-opening.md) A map worth opening
+- [0089](0089-a-monastery-in-the-clouds.md) A monastery in the clouds
