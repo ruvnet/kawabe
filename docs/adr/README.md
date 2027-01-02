@@ -102,3 +102,4 @@ Why the engine is built as it is. Newest numbers are measured on a machine witho
 - [0098](0098-a-start-screen.md) A start screen
 - [0099](0099-orders-promises-and-a-storyteller.md) Orders in plain words, promises, and a storyteller
 - [0100](0100-horse-and-rider.md) Horse and rider
+- [0101](0101-blows-armour-and-habits.md) Blows that bend a body, armour that breaks, weapons that learn

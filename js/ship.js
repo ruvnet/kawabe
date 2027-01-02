@@ -55,9 +55,11 @@ export function createShips(Q) {
     for (const b of bodies()) { if (b.aboard === h) { const c0 = Math.cos(yaw0), s0 = Math.sin(yaw0), dx = b.x - x0, dz = b.z - z0, lx = (dx * c0 - dz * s0) / k, lz = (dx * s0 + dz * c0) / k; [b.x, b.z] = h.at(lx, lz); b.yaw += h.yaw - yaw0; } }
     if (h.v > 0.8 && Math.hypot(h.x - X.cam.tx, h.z - X.cam.tz) < 90 && (h.wakeT = (h.wakeT || 0) - dt) <= 0) { h.wakeT = 0.09; const s = Math.sin(h.yaw), c = Math.cos(h.yaw), q = Math.min(1.4, h.v / 6); R.disturb?.(h.x + s * 5.8 * k, h.z + c * 5.8 * k, 1.5 * k, 0.30 * q); R.disturb?.(h.x - s * 5.5 * k, h.z - c * 5.5 * k, 1.8 * k, -0.24 * q); if (h.v > 3 && X.level() > 0) for (const a of [-1, 1]) if (Math.random() < 0.6) R.emit({ x: h.x + (s * 5.3 + c * a * 0.8) * k, y: WATER_Y + 0.2 + h.h * 0.5, z: h.z + (c * 5.3 - s * a * 0.8) * k, n: 3, speed: 1.0 + h.v * 0.14, col: [0.86, 0.97, 1.04] }); }
   }
+  // a ship that somebody else sails (js/company.js): she is put where they say she is, and those who stand on her go along
+  S.shift = (h, x, z, yaw, set, roll) => { const x0 = h.x, z0 = h.z, c0 = Math.cos(h.yaw), s0 = Math.sin(h.yaw), k = h.size, on = [...bodies()].filter((b) => b.aboard === h).map((b) => { const dx = b.x - x0, dz = b.z - z0; return [b, (dx * c0 - dz * s0) / k, (dx * s0 + dz * c0) / k]; }), was = h.yaw; h.x = x; h.z = z; h.yaw = yaw; h.set = set; h.roll = roll; h.belly = 0.75; h.h = Math.sin(Q.t * 1.05) * 0.06; for (const [b, lx, lz] of on) { [b.x, b.z] = h.at(lx, lz); b.yaw += yaw - was; } };
   // hurt: by a rock, a ram, an arrow with fire on it
   S.harm = (h, n, why) => {
-    if (h.sinking || h.moored === 'safe') return; const was = h.hull; h.hull = Math.max(0, h.hull - n); h.hurtT = 0.5; if (h === S.mine) { hudT = 0; if (was >= h.K.hull * 0.35 && h.hull < h.K.hull * 0.35 && h.hull > 0) { toast('She is taking in water. Put in somewhere, or have somebody see to her.'); sound.sfx('warn'); } } if (h.hull > 0) return;
+    if (h.sinking || h.guest || h.moored === 'safe') return; const was = h.hull; h.hull = Math.max(0, h.hull - n); h.hurtT = 0.5; if (h === S.mine) { hudT = 0; if (was >= h.K.hull * 0.35 && h.hull < h.K.hull * 0.35 && h.hull > 0) { toast('She is taking in water. Put in somewhere, or have somebody see to her.'); sound.sfx('warn'); } } if (h.hull > 0) return;
     h.sinking = 0.01; sound.sfx('fall'); sound.sfx('splash'); if (h === S.mine) { S.leave(); toast('She is going down. Swim!'); S.lost = { kind: h.kind, t: 9 }; } h.sunk?.(why);
   };
   // a hand at the tiller that is not his: towards a place, round whatever is in the way, and zigzag when it lies to windward
@@ -111,7 +113,7 @@ export function createShips(Q) {
       if (H.aboard === h && h.v > 1) { if ((lap -= dt) <= 0) { lap = 1.2 + Math.random(); sound.sfx('lap'); } if (h.set > 0.5 && h.fill < 0.03 && (flap -= dt) <= 0) { flap = 0.8; sound.sfx('swing', 0); } }
       const p = h.at(...HELM); if (T) { T.helm.x = p[0]; T.helm.z = p[1]; T.up.x = h.x; T.up.z = h.z; T.off.x = H.x + 0.01; T.off.z = H.z; }
     }
-    for (const q of S.list) { q.think?.(q, dt); if (Math.hypot(q.x - H.x, q.z - H.z) < 420) go(q, dt); }
+    for (const q of S.list) { if (q.guest) continue; q.think?.(q, dt); if (Math.hypot(q.x - H.x, q.z - H.z) < 420) go(q, dt); }
     for (const q of S.list.slice()) if (q.sinking > 9) S.drop(q); if (S.lost && (S.lost.t -= dt) <= 0) { const k = S.lost.kind; S.lost = null; S.raised?.(k); }
     // what a hook can catch on
     for (const b of hooks) { const i = Q.hooks.indexOf(b); if (i >= 0) Q.hooks.splice(i, 1); } hooks = []; for (const q of S.list) if (!q.sinking && H.aboard !== q && Math.hypot(q.x - H.x, q.z - H.z) < 32) { const [lx] = q.to(H.x, H.z), p = q.at(Math.sign(lx) * 0.6, -1.2); hooks.push({ x: p[0], y: q.yAt(...p) + 2.6, z: p[1] }); } Q.hooks.push(...hooks);

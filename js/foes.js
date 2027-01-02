@@ -218,7 +218,7 @@ export function createFoes(Q) {
     e.reelT = e.flash > 0.1 ? 0.26 : Math.max(0, (e.reelT || 0) - dt);
     const pose = e.lie != null ? { act: 'down', u: e.lie } : e.say ? { act: 'talk' } : e.poseU != null ? { act: A, u: e.poseU } : e.stun > 0 ? { act: 'still_stun' } : e.block > 0 ? { act: 'mf_guard', fade: 0.04 } : e.reelT > 0 && e.st !== 'wind' && e.st !== 'strike' ? { act: 'hurt', fade: 0.04 } : e.st === 'toss' ? { act: 'swing1', u: Math.min(1, t / 0.8), fade: 0.08 } : e.st === 'wind' ? { act: A, u: C[0] * (1 - (1 - Math.min(1, t / (wT * 0.6))) ** 2), fade: 0.1 }
       : e.st === 'strike' ? { act: A, u: t < C[2] ? mix(C[0], C[1], t / C[2]) : mix(C[1], C[3], (t - C[2]) / (T - C[2])), fade: 0.02 } : e.st === 'rest' && t < 0.3 ? { act: A, u: mix(C[3], 1, t / 0.3), fade: 0.05 } : { amp: e.amp, phase: e.ph, stoop: e.st === 'rest' ? 0.22 : 0 };
-    const j = e.anim.pose(dt, pose), fury = e.traits.includes('enraged') && e.hp < e.maxHp * 0.4;
+    if (e.bumping) pose.bump = e.bump; const j = e.anim.pose(dt, pose), fury = e.traits.includes('enraged') && e.hp < e.maxHp * 0.4;
     const tint = e.flash > 0 ? [1.7, 1.7, 1.7, 0.7] : e.stun > 0 ? [0.55, 0.62, 0.95, 0.35 + 0.15 * Math.sin(Q.t * 20)] : e.st === 'wind' && !e.ally ? [1, 0.25, 0.25, 0.25 + 0.2 * Math.sin(Q.t * 30)] : e.burn > 0 ? [1.9, 0.8, 0.25, 0.35]
       : e.ward > 0 ? [1.6, 1.4, 0.8, 0.16 + 0.07 * Math.sin(Q.t * 4)] : e.slow > 0 ? [0.55, 0.8, 1.25, 0.3] : fury ? [1.4, 0.35, 0.3, 0.2] : null;
     e.obj.set(Q.scaled(M.trs(e.x, e.y, e.z, e.yaw), s, s, s), tint, 0, 4, e.amp, 0, j); opaque.push({ mesh: e.mesh, obj: e.obj, count: e.mesh.count });

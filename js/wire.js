@@ -21,7 +21,7 @@ export function createWire() {
     try { const v = await room.join('kawabe.' + code); if (W.code !== code) { v.leave().catch(() => {}); return false; } W.valley = v; v.onPeers(() => {}, () => { if (W.valley === v) { W.valley = null; W.code = null; } }); if (Object.keys(mine).length) v.presence(mine).catch(() => {}); return true; } catch { W.code = null; return false; } };
   // what is said to those in the same valley, and to everybody who has the game open. Whatever will not fit is left out, least needed first
   const put = (r, was, now, drop) => { const all = { ...was, ...now }; for (const k of drop) if (bytes(all) > ROOM && all[k] != null) all[k] = null; const patch = {}; for (const k in all) if (JSON.stringify(all[k]) !== JSON.stringify(was[k])) patch[k] = all[k]; if (r && Object.keys(patch).length) r.presence(patch).catch(() => {}); return all; };
-  W.say = (o) => { mine = put(W.valley, mine, { v: 1, ...o }, ['b', 'f', 'q', 'o']); }; W.tell = (o) => { hall = put(room, hall, { v: 1, ...o }, []); };
+  W.say = (o) => { mine = put(W.valley, mine, { v: 1, ...o }, ['b', 'f', 'q', 'e', 'o']); }; W.tell = (o) => { hall = put(room, hall, { v: 1, ...o }, []); };
   // what is kept: read once, written by one hand. A refusal means this visitor may only read, or not even that, and is not asked about again
   W.read = async (path) => { if (!W.db) return null; try { const s = await W.db.doc(path).get(); return s.exists ? s.data() : null; } catch { return null; } };
   W.list = async (path, n = 60) => { if (!W.db) return []; try { const s = await W.db.collection(path).limit(n).get(); return s.docs.map(d => ({ id: d.id, ...d.data() })); } catch { return []; } };
