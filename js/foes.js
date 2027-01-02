@@ -132,7 +132,7 @@ export function createFoes(Q) {
   }
   function loose(e, off = 0, star = false) {
     const yaw = e.yaw + off, sx = Math.sin(yaw), sz = Math.cos(yaw);
-    F.shots.push({ x: e.x + sx * 0.6, y: e.y + 1.4, z: e.z + sz * 0.6, vx: sx * 13, vz: sz * 13, yaw, t: 0, harm: e.harm, frost: e.traits.includes('frost'), star, obj: pool.pop() || R.object() });
+    F.shots.push({ x: e.x + sx * 0.6, y: e.y + 1.4, z: e.z + sz * 0.6, vx: sx * 13, vz: sz * 13, yaw, t: 0, harm: e.harm, frost: e.traits.includes('frost'), star, ally: e.ally ? e : null, obj: pool.pop() || R.object() });
   }
   // Following somebody: straight at them while the way is clear; round a tree, a wall or a rock by whichever side is open; and by a found path when that does not do either
   const free = (x, z, by) => { if (!Q.heroStand(x, z, 0.38)) return false; if (by) for (const t of by) if (Math.hypot(x - t.x, z - t.z) < t.r + 0.36) return false; for (const c of Q.stonesNear(x, z)) if (Math.hypot(x - c.x, z - c.z) < c.rr + 0.2) return false; return true; };
@@ -148,6 +148,7 @@ export function createFoes(Q) {
     const s = e.bend < 0 ? -1 : 1; for (const k of [0.6, 1.1, 1.6, 2.1]) for (const q of [s, -s]) if (open(e, a + k * q)) { e.bend = k * q; e.sideT = 0.35; return a + k * q; } return a;
   }
   // How far one of them will follow: past these, for a few breaths together, it lets you go and walks home
+  F.heading = heading; F.stall = stall;
   const LET = { far: 21, home: 38, bossFar: 27, bossHome: 64 };
   function tire(e, d, dt) {
     const out = Math.hypot(e.x - e.ax, e.z - e.az), past = d > (e.boss ? LET.bossFar : LET.far) || out > (e.boss ? LET.bossHome : LET.home); e.tiredT = past ? (e.tiredT || 0) + dt : Math.max(0, (e.tiredT || 0) - dt * 2);
@@ -215,10 +216,10 @@ export function createFoes(Q) {
     if (e.hid > 0) return; const K = e.K, sk = e.alt ? 'thrust' : K.strike, A = e.alt ? 'thrust' : WEAPONS[K.arm].acts[2], dt = Q.dt || 0, s = FIG * 1.06 * (K.size || 1) * (e.boss ? 1.16 : 1) * e.born;
     const C = CLIP[sk], T = STRIKE_T[sk], t = e.st_t, wT = e.alt ? 0.34 : e.windT;      // the arm is up for the whole of the warning, and comes down as the blow counts
     e.reelT = e.flash > 0.1 ? 0.26 : Math.max(0, (e.reelT || 0) - dt);
-    const pose = e.poseU != null ? { act: A, u: e.poseU } : e.stun > 0 ? { act: 'still_stun' } : e.block > 0 ? { act: 'mf_guard', fade: 0.04 } : e.reelT > 0 && e.st !== 'wind' && e.st !== 'strike' ? { act: 'hurt', fade: 0.04 } : e.st === 'toss' ? { act: 'swing1', u: Math.min(1, t / 0.8), fade: 0.08 } : e.st === 'wind' ? { act: A, u: C[0] * (1 - (1 - Math.min(1, t / (wT * 0.6))) ** 2), fade: 0.1 }
+    const pose = e.lie != null ? { act: 'down', u: e.lie } : e.say ? { act: 'talk' } : e.poseU != null ? { act: A, u: e.poseU } : e.stun > 0 ? { act: 'still_stun' } : e.block > 0 ? { act: 'mf_guard', fade: 0.04 } : e.reelT > 0 && e.st !== 'wind' && e.st !== 'strike' ? { act: 'hurt', fade: 0.04 } : e.st === 'toss' ? { act: 'swing1', u: Math.min(1, t / 0.8), fade: 0.08 } : e.st === 'wind' ? { act: A, u: C[0] * (1 - (1 - Math.min(1, t / (wT * 0.6))) ** 2), fade: 0.1 }
       : e.st === 'strike' ? { act: A, u: t < C[2] ? mix(C[0], C[1], t / C[2]) : mix(C[1], C[3], (t - C[2]) / (T - C[2])), fade: 0.02 } : e.st === 'rest' && t < 0.3 ? { act: A, u: mix(C[3], 1, t / 0.3), fade: 0.05 } : { amp: e.amp, phase: e.ph, stoop: e.st === 'rest' ? 0.22 : 0 };
     const j = e.anim.pose(dt, pose), fury = e.traits.includes('enraged') && e.hp < e.maxHp * 0.4;
-    const tint = e.flash > 0 ? [1.7, 1.7, 1.7, 0.7] : e.stun > 0 ? [0.55, 0.62, 0.95, 0.35 + 0.15 * Math.sin(Q.t * 20)] : e.st === 'wind' ? [1, 0.25, 0.25, 0.25 + 0.2 * Math.sin(Q.t * 30)] : e.burn > 0 ? [1.9, 0.8, 0.25, 0.35]
+    const tint = e.flash > 0 ? [1.7, 1.7, 1.7, 0.7] : e.stun > 0 ? [0.55, 0.62, 0.95, 0.35 + 0.15 * Math.sin(Q.t * 20)] : e.st === 'wind' && !e.ally ? [1, 0.25, 0.25, 0.25 + 0.2 * Math.sin(Q.t * 30)] : e.burn > 0 ? [1.9, 0.8, 0.25, 0.35]
       : e.ward > 0 ? [1.6, 1.4, 0.8, 0.16 + 0.07 * Math.sin(Q.t * 4)] : e.slow > 0 ? [0.55, 0.8, 1.25, 0.3] : fury ? [1.4, 0.35, 0.3, 0.2] : null;
     e.obj.set(Q.scaled(M.trs(e.x, e.y, e.z, e.yaw), s, s, s), tint, 0, 4, e.amp, 0, j); opaque.push({ mesh: e.mesh, obj: e.obj, count: e.mesh.count });
   }
@@ -280,7 +281,7 @@ export function createFoes(Q) {
   // ---------------------------------------------------------------- arrows in the air
   function stepShots(dt) {
     for (const s of F.shots) {                                          // (only the moving part of a swing knocks one down: it has to be timed)
-      s.t += dt; s.x += s.vx * dt; s.z += s.vz * dt; s.y = Math.max(s.y, heightAt(s.x, s.z) + 0.9); const dd = Math.hypot(H.x - s.x, H.z - s.z);
+      s.t += dt; s.x += s.vx * dt; s.z += s.vz * dt; s.y = Math.max(s.y, heightAt(s.x, s.z) + 0.9); if (s.ally) { if (!Q.band.shots(s, dt) && (s.t > 1.7 || X.solid(Math.floor(s.x), Math.floor(s.z)))) s.gone = true; continue; } const dd = Math.hypot(H.x - s.x, H.z - s.z);
       if (dd < 1.7 && H.st === 'attack' && H.t > H.dur * 0.1 && H.t < H.dur * 0.6 && Math.abs(Q.angDiff(Math.atan2(s.x - H.x, s.z - H.z), H.yaw)) < 1.3) { s.gone = true; F.cut = (F.cut | 0) + 1; sound.sfx('clank'); Q.burst(s.x, s.y, s.z, 4, [1.5, 1.5, 1.7], 2.5); }      // struck from the air
       else if (dd < 0.6) { s.gone = true; if (Q.hurt(s.harm, s.x - s.vx, s.z - s.vz, 3) && s.frost) H.slow = 2.6; }
       else if (s.t > 1.7 || X.solid(Math.floor(s.x), Math.floor(s.z))) { s.gone = true; Q.burst(s.x, s.y, s.z, 3, [0.9, 0.8, 0.6], 1.5); }

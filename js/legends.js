@@ -26,6 +26,7 @@ export function createLegends(Q) {
       ...(sp ? [{ label: 'Come home a while', pri: true, act: () => C().hearth(v, release) }] : []),
       { label: 'Ask what they know', act: () => ask(v, again, release) },
       { label: 'Give something', act: () => C().give(v, again) },
+      ...(Q.band?.asks(v) ? [{ label: 'Travel with me?', act: () => Q.band.ask(v, release) }] : []),
       ...(C().free(v) ? [{ label: 'Speak softly', act: () => C().court(v, release) }] : []),
       { label: 'Go well', act: release }];
     const hail2 = () => U.say([[n, pick(['Was there something else?', 'Mm?', 'Go on.'])]], null, opts());

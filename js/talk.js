@@ -47,7 +47,7 @@ export function createTalk(Q) {
   const hour = () => { const h = S.hv; return h < 5 || h > 21 ? 'night' : h < 8 ? 'early morning' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'; };
   const village = () => { const hs = S.buildings.filter(b => b.kind === 'house' && b.done).length, br = S.buildings.some(b => b.kind === 'bridge' && b.done), news = S.chronicle.slice(0, 2).map(e => e.text).join('. '); return `The village: ${S.villagers.length} people in ${hs} house${hs === 1 ? '' : 's'}${br ? ', and a new bridge over the river' : ''}.${news ? ' Lately: ' + news + '.' : ''}`; };
   const wayfarer = () => { const g = Q.story.goal(); return `The wayfarer${Q.look2?.called ? `, whose name is ${Q.look2.called} (people who know them use it)` : ''}: ${H.hp / 2} of ${H.max / 2} blossoms of health; known hereabouts as ${Q.path.samurai() ? 'a samurai, and treated with respect' : 'a ' + Q.path.view().rank.name.toLowerCase()}${Q.gear.worn('body') ? `, wearing ${Q.gear.kind(Q.gear.worn('body')).toLowerCase()}` : ', in a straw hat and cape'}; carries a pilgrim's staff${H.lantern ? ', an ember lantern' : ''}${H.bell ? ', a waking bell' : ''}; in the pack: ${Q.pack.words()}; ${H.mon} mon in the purse.${g ? ' The wayfarer\'s task now: ' + g.text + '.' : ''}${company()}`; };
-  const company = () => { try { return Q.company?.parley.lore() || ''; } catch { return ''; } };
+  const company = () => { try { return (Q.company?.parley.lore() || '') + (Q.band?.brief() || ''); } catch { return ''; } };
   const where = () => `Where things lie from where they stand: ${Q.story.places()}.`;
 
   // ---- memory: what this speaker and the wayfarer said before, and village talk that sounds like the matter in hand
@@ -128,6 +128,11 @@ export function createTalk(Q) {
     converse(p.name, p.id, [`You are writing the spoken lines of ${p.name}, ${p.what}.`, rules(p.name), WORLD, `Now: ${season()}. It is ${hour()}.`, p.facts, p.lore, Q.foes?.brief(true), village(), wayfarer(), where(), past(p.id, p.name)].filter(Boolean).join('\n'),
       `The wayfarer greets ${p.name}.`, p.hints, kit, fallback, onEnd);
   }
+  // one of those who walk with the wayfarer, or might (js/band.js). p: { id, name, what, facts, hints, kit, over() }
+  function fellow(p, fallback, onEnd) {
+    converse(p.name, p.id, [`You are writing the spoken lines of ${p.name}, ${p.what}. ${p.name} is nobody's servant: agrees, bargains, refuses or walks away as their own nature, memory and feelings have it. Whatever ${p.name} agrees to do must be done with a tool, and what the tool returns is what happens: never say a thing is settled without it.`, rules(p.name), WORLD, `Now: ${season()}. It is ${hour()}.`, p.facts, village(), wayfarer(), where(), Q.sites?.lore?.(), past(p.id, p.name)].filter(Boolean).join('\n'),
+      `The wayfarer turns to ${p.name}.`, p.hints, p.kit, fallback, onEnd, { over: p.over });
+  }
   // a menace (js/foes.js): one of the Unquiet, who may be talked into resting. p: { id, name, title, grudge, rest, hail, arm, yield(), duel(), over() }
   function menace(p, fallback, onEnd) {
     const kit = [{ name: 'lay_down_arms', description: `Use this when the wayfarer has truly given ${p.name} what it needs in order to rest, in their own words and in good faith. ${p.name} then lets go: say its parting words in the reply.`, inputSchema: { type: 'object', properties: {} }, execute: () => { p.yield(); return `${p.name} lowers its ${p.arm} and is ready to rest: say a few parting words`; } },
@@ -150,5 +155,5 @@ export function createTalk(Q) {
   }
   // a piece of writing for the game itself (a traveller and their errand): the text, or null if the voices cannot be had just now
   const write = async (prompt, ms = 45000) => { if (!can()) return null; try { const r = await ask(prompt, { modelTier: 'default', cache: false }, heard ? ms : Math.max(ms, 75000)).reply; heard = true; return r && typeof r.text === 'string' ? r.text : null; } catch (e) { fail(e); return null; } };
-  return { write, can, villager, keeper, person, menace, tale, get lastTale() { return lastTale; }, state: () => (avail === 'ok' ? (enabled ? 'On' : 'Off') : avail === 'wait' ? 'Checking' : 'Not available here'), get ok() { return avail === 'ok'; }, get on() { return enabled; }, set on(v) { enabled = !!v; } };
+  return { write, can, villager, keeper, person, fellow, menace, tale, get lastTale() { return lastTale; }, state: () => (avail === 'ok' ? (enabled ? 'On' : 'Off') : avail === 'wait' ? 'Checking' : 'Not available here'), get ok() { return avail === 'ok'; }, get on() { return enabled; }, set on(v) { enabled = !!v; } };
 }

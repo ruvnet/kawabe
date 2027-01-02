@@ -98,6 +98,7 @@ export function createCombat(Q) {
 
   // ---------------------------------------------------------------- the warning
   C.glint = (e, open) => {
+    if (e.ally || Q.seat) return;
     if (far(e) > 15) return;
     const x = e.x + Math.sin(X.cam.yaw) * 0.6, z = e.z + Math.cos(X.cam.yaw) * 0.6, y = e.y + tall(e) * 0.82, col = open ? GOLD : RED;
     slash(x, y, z, 0, 1.5, 0.15, col, 0.3); slash(x, y, z, 1.5708, 1.0, 0.13, col, 0.3); sound.sfx(open ? 'glint' : 'warn');
@@ -107,12 +108,12 @@ export function createCombat(Q) {
   // ---------------------------------------------------------------- turns
   const count = () => { let n = 0; for (const o of Q.E) if (engaged(o)) n++; return n; };
   C.may = (e) => {
-    if (grand(e)) return true; if (gap > 0) return false;
+    if (e.ally || grand(e) || Q.seat) return true; if (gap > 0) return false;
     let n = 0, busy = 0; for (const o of Q.E) if (engaged(o)) { n++; if (o !== e && (o.st === 'wind' || o.st === 'strike')) busy++; }
     return busy < (n >= 4 ? 2 : 1) && !(n > 1 && (since < (n >= 4 ? 0.6 : 1.45) || (last === e && since < 2.6)));      // one at a time (two in a crowd), a breath between, and not the same one twice running
   };
-  C.took = (e) => { gap = 0.5; since = 0; last = e; };
-  C.crowd = (e) => !grand(e) && count() > 1;
+  C.took = (e) => { if (e.ally || Q.seat) return; gap = 0.5; since = 0; last = e; };
+  C.crowd = (e) => !e.ally && !Q.seat && !grand(e) && count() > 1;
   // where one that is waiting should stand: round him, and apart from its fellows
   C.ring = (e, reach) => {
     let a = Math.atan2(e.x - H.x, e.z - H.z), push = 0;

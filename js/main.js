@@ -1376,7 +1376,7 @@ function step(now) {
     if (!on || on[0] < -edge || on[0] > vw + edge || on[1] < -edge || on[1] > vh + edge) continue;      // out of sight (with room for a long shadow): not drawn
     const m = M.trs(v.x, gy, v.z, v.yaw), a = S.year - v.born, sc = FIG * (a < 14 ? 0.56 + a * 0.024 : a < 18 ? 0.9 + (a - 14) * 0.025 : a > 62 ? 0.95 : 1); for (let i = 0; i < 12; i++) if ((i & 3) !== 3) m[i] *= sc;
     const held = v.hold > 0, still = !v.flee && (held || !!v.fall || (!v.path && v.wait > 0)), night = S.nightF > 0.6;
-    if (v.inn || (still && !held && night && v.now === 1 && S.nightF > 0.85)) continue;                          // asleep indoors
+    if (v.out || v.inn || (still && !held && night && v.now === 1 && S.nightF > 0.85)) continue;                          // asleep indoors
     v.amp = (v.amp || 0) + clamp((v.fall || v.stag > 0 ? 0 : v.flee ? 1.3 : v.path && !held && !v.chat ? 1 : 0) - (v.amp || 0), -dt * 5, dt * 5);          // stride eases in and out
     // what the body is doing: walking (with a lantern after dark), or the action that fits the chosen activity (js/anim.js)
     if (!v.anim) v.anim = createPlayer();

@@ -385,7 +385,7 @@ export function createHamlets(Q) {
     if (beyond.weight(x, z) <= 0) return 0; const g = heightAt(x, z); if (y - g > 30) return 0;
     let up = beyond.mount(x, z) > 0.45 ? 1.7 : 0; const e = beyond.eyrieAt(Math.floor(x / 280), Math.floor(z / 280)); if (e && Math.hypot(e.x - x, e.z - z) < 22) up = 4.2; return up;
   };
-  Z.knows = (key) => found.has(key);
+  Z.knows = (key) => found.has(key); Z.learn = (key) => { note(found, key); keep(); };      // (told of it, or shown it, by somebody who has been)
   Z.debug = { raise, fall, taleFor, teller, byKey };
   // for what the wayfarer puts up out here (js/holdings.js): the same small things and people, taken away again in the same manner
   Z.done = { has: (k) => done.has(k), add: (k) => { note(done, k); keep(); } }; Z.kit = { thing, prop, block, fire, folk }; Z.drop = fall;
