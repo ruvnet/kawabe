@@ -1,0 +1,11 @@
+{
+  "name": "kawabe-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MCP server for Kawabe: play, test, measure and simulate the game, and make its models in Blender without a window",
+  "type": "module",
+  "bin": { "kawabe-mcp": "server.mjs" },
+  "scripts": { "start": "node server.mjs", "test": "node test.mjs", "setup": "node setup.mjs" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "@modelcontextprotocol/sdk": "^1.32.0", "playwright-core": "^1.50.0", "zod": "^4.0.0" }
+}

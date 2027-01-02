@@ -1,0 +1,8 @@
+// Gets what the model tools need: Blender as a Python package, and the few packages that make a model's three levels. Goes into mcp/.venv and nowhere else.   npm run setup
+import { spawnSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const here = fileURLToPath(new URL('.', import.meta.url)), venv = path.join(here, '.venv'), py = path.join(venv, process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python'), go = (c, a) => spawnSync(c, a, { stdio: 'inherit' }).status === 0, have = (c) => spawnSync(c, ['--version']).status === 0;
+const WANT = ['bpy', 'numpy', 'pillow', 'scipy', 'xatlas', 'fast-simplification'], own = process.argv.includes('--own-blender'); if (own) WANT.shift();
+console.log(own ? 'Your own Blender will be used (set KAWABE_BLENDER to it). Getting the small packages only.' : 'This downloads about 500 MB: Blender as a Python package (bpy, GPL) and a few small ones.');
+if (!fs.existsSync(py)) { const v = own ? [] : ['--python', '3.13']; if (!(have('uv') ? go('uv', ['venv', ...v, venv]) : ['python3.13', 'python3', 'python'].some(p => have(p) && go(p, ['-m', 'venv', venv])))) { console.error('No Python was found. Blender\'s package needs Python 3.13; `uv` (https://docs.astral.sh/uv) can fetch it.'); process.exit(1); } }
+if (!(have('uv') ? go('uv', ['pip', 'install', '--python', py, ...WANT]) : go(py, ['-m', 'pip', 'install', ...WANT]))) { console.error('\nIf bpy could not be found: it is made for one version of Python only (3.13 for Blender 5.x). Or use an installed Blender: npm run setup -- --own-blender'); process.exit(1); }
+console.log('Ready.');

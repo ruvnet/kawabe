@@ -85,3 +85,4 @@ Why the engine is built as it is. Newest numbers are measured on a machine witho
 - [0081](0081-voices-of-their-own.md) Voices of their own: a language model on the player's machine
 - [0082](0082-courting-and-a-line-of-your-own.md) Courting, and a line of your own
 - [0083](0083-the-sea.md) The sea: a port of NVIDIA WaveWorks
+- [0084](0084-a-server-for-assistants.md) A server for assistants: MCP tools, resources and Blender without a window

@@ -2,17 +2,18 @@
 # its surface laid out afresh in large pieces, and the old pictures carried over, texel by texel, from the nearest place on the old surface. That is done three times: for near, for the middle distance and
 # for far, each with fewer faces and a smaller picture of its own.   python3 -I bake.py <props> <name> <model.glb> <front> <faces:size,faces:size,faces:size> [key=value ...]
 #   glow: how strongly what is lit shines (1)   pale: 1 if pale paper is lit too (0)   lift: brightness (1)   floor: keep the underside (0)   crease: the angle from which an edge is hard (38)   hi, sat: how bright and how strong a warm colour must be to count as lit (.42 .4)   metal: 1 if what is metal is not lit (0)   front: how much larger the front is on the sheet (1)
+#   emit: 1 if the model says itself what shines (a picture of its own for it, as the Blender tools in mcp/ write): then nothing is guessed from colour
 #   bands: heights (0 to 1, a:b:c) at which the dark openings in upright walls are windows with a light behind them   tint: how warm they must be (1.1)   paper: how bright pale paper must be to count as lit (.72)   red: 1 if bright red paper is lit (0)
 #   zones: where the front is paper or an open door with a light behind it: left:right:low:high in shares of the front seen from the street, more of them after a comma
 import sys, os, time
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from look import load
+from look import load, shining
 from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter, median_filter, distance_transform_edt
 import xatlas, fast_simplification
-out, name, glb, front = sys.argv[1:5]; levels = [tuple(map(int, l.split(':'))) for l in sys.argv[5].split(',')]; opt = dict(glow=1., pale=0., lift=1., floor=0., crease=38., bottom=.004, hi=.42, sat=.4, metal=0., front=1., paper=.72, tint=1.1, red=0.); opt.update({k: v if k in ('bands', 'zones') else float(v) for k, v in (a.split('=') for a in sys.argv[6:])}); t0 = time.time()
+out, name, glb, front = sys.argv[1:5]; levels = [tuple(map(int, l.split(':'))) for l in sys.argv[5].split(',')]; opt = dict(glow=1., pale=0., lift=1., floor=0., crease=38., bottom=.004, hi=.42, sat=.4, metal=0., front=1., paper=.72, tint=1.1, red=0., emit=0.); opt.update({k: v if k in ('bands', 'zones') else float(v) for k, v in (a.split('=') for a in sys.argv[6:])}); t0 = time.time()
 P, N, UV, F, col, orm, nrm = load(glb); P, N, F = P.astype(np.float64), N.astype(np.float64), F.astype(np.int64); turn = {'+z': lambda x, z: (x, z), '-z': lambda x, z: (-x, -z), '-x': lambda x, z: (z, -x), '+x': lambda x, z: (-z, x)}[front]
 for A in (P, N): A[:, 0], A[:, 2] = turn(A[:, 0].copy(), A[:, 2].copy())
 P -= (P.max(0)+P.min(0))/2; unit = lambda v: v/np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
@@ -33,8 +34,8 @@ def spread(U, T, S, *att):      # every texel inside a face: where it is, and wh
 S0 = 3072; oi, (op, on, ou) = spread(UV.astype(np.float64), F, S0, P, N, UV); on = unit(on); Ta = {}; 
 def grads(Pf, Uf): d1, d2, u1, u2 = Pf[:, 1]-Pf[:, 0], Pf[:, 2]-Pf[:, 0], Uf[:, 1]-Uf[:, 0], Uf[:, 2]-Uf[:, 0]; d = u1[:, 0]*u2[:, 1]-u2[:, 0]*u1[:, 1]; d = np.where(abs(d) < 1e-14, 1e-14, d)[:, None]; return (d1*u2[:, 1:]-d2*u1[:, 1:])/d, (d2*u1[:, :1]-d1*u2[:, :1])/d
 def sheet(im): return np.asarray(im.resize((S0, S0), Image.LANCZOS) if im.size[0] != S0 else im, np.float32)/255
-C, O, M = (sheet(i)[oi[:, 0], oi[:, 1]] for i in (col, orm, nrm)); tu, tv = grads(P[F], UV[F].astype(np.float64)); tu, tv = unit(tu).astype(np.float32)[oi[:, 2]], unit(tv).astype(np.float32)[oi[:, 2]]; m = M*2-1; on = unit(on*np.maximum(m[:, 2:], .15)+tu*m[:, :1]-tv*m[:, 1:2]); geo = unit(np.cross(P[F][:, 1]-P[F][:, 0], P[F][:, 2]-P[F][:, 0])).astype(np.float32)[oi[:, 2]]
-keep = P[F][oi[:, 2]][:, :, 1].max(1) > P[:, 1].min()+(0 if opt['floor'] else opt['bottom']); op, on, geo, C, O = (a[keep] for a in (op, on, geo, C, O)); print('   ', len(op), 'old texels', round(time.time()-t0), 's', flush=True)
+C, O, M = (sheet(i)[oi[:, 0], oi[:, 1]] for i in (col, orm, nrm)); E = sheet(shining(glb))[oi[:, 0], oi[:, 1]].max(-1) if opt['emit'] else np.zeros(len(C), np.float32); tu, tv = grads(P[F], UV[F].astype(np.float64)); tu, tv = unit(tu).astype(np.float32)[oi[:, 2]], unit(tv).astype(np.float32)[oi[:, 2]]; m = M*2-1; on = unit(on*np.maximum(m[:, 2:], .15)+tu*m[:, :1]-tv*m[:, 1:2]); geo = unit(np.cross(P[F][:, 1]-P[F][:, 0], P[F][:, 2]-P[F][:, 0])).astype(np.float32)[oi[:, 2]]
+keep = P[F][oi[:, 2]][:, :, 1].max(1) > P[:, 1].min()+(0 if opt['floor'] else opt['bottom']); op, on, geo, C, O, E = (a[keep] for a in (op, on, geo, C, O, E)); print('   ', len(op), 'old texels', round(time.time()-t0), 's', flush=True)
 NK = .03; tree = cKDTree(np.concatenate([op, geo*NK], 1).astype(np.float32), leafsize=24, balanced_tree=False, compact_nodes=False)
 def bake(lv, want, size):
     V, T = W, G
@@ -62,7 +63,7 @@ def bake(lv, want, size):
     print('   ', A.chart_count, 'pieces', len(VP), 'points, sheet filled', round(float(A.utilization)*100), '%', round(time.time()-t0), 's', flush=True)
     ni, (np_, nn) = spread(VU, VT, size, VP, VN); nn = unit(nn); face = unit(np.cross(VP[VT][:, 1]-VP[VT][:, 0], VP[VT][:, 2]-VP[VT][:, 0])).astype(np.float32)[ni[:, 2]]
     D, J = tree.query(np.concatenate([np_, face*NK], 1).astype(np.float32), k=3, workers=-1, eps=.1); w = 1/(D+1e-4)**2; w /= w.sum(1, keepdims=True); w = w[..., None].astype(np.float32); mix = lambda a: (a[J]*w).sum(1); c, o, n = mix(C), mix(O), unit(mix(on)); 
-    extra = np.zeros(len(c), np.float32)
+    extra = (E[J]*w[..., 0]).sum(1).astype(np.float32)
     if 'bands' in opt:
         y = (np_[:, 1]-V[:, 1].min())/np.ptp(V[:, 1]); hb = np.zeros(len(c), bool)
         for h in str(opt['bands']).split(':'): a, _, d = h.partition('~'); hb |= abs(y-float(a)) < float(d or .02)
@@ -78,6 +79,7 @@ def bake(lv, want, size):
     full = np.zeros((size, size, 9), np.float32); full[..., 3:5] = .5; hit = np.zeros((size, size), bool); full[ni[:, 0], ni[:, 1]] = np.concatenate([c, mm, o, extra[:, None]], 1); hit[ni[:, 0], ni[:, 1]] = True; ii = distance_transform_edt(~hit, return_distances=False, return_indices=True); full = full[ii[0], ii[1]]
     c = full[..., :3]; r, g, b = c[..., 0], c[..., 1], c[..., 2]; ss = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a), 0, 1)); hi, lo = c.max(-1), c.min(-1); sat = (hi-lo)/np.maximum(hi, .02); hue = (g-b)/np.maximum(r-b, .02); warm = ss(.22, .36, hue)*(1-ss(.80, .95, hue))*(r >= g)*(g >= b); lit = warm*ss(opt['sat'], opt['sat']+.18, sat)*ss(opt['hi'], opt['hi']+.2, hi)
     if opt['pale']: lit = np.maximum(lit, opt['pale']*warm*ss(.10, .2, sat)*ss(opt['paper'], opt['paper']+.12, hi))
+    if opt['emit']: lit = lit*0
     lit = np.maximum(lit, full[..., 8]); lit = np.maximum(lit, opt['red']*ss(.60, .78, hi)*ss(.5, .66, sat)*(1-ss(.34, .5, hue))*(r >= np.maximum(g, b))); lit = np.clip(gaussian_filter(median_filter(lit, 3)*(1-opt['metal']*ss(.3, .6, full[..., 7])), .7*size/1024)*opt['glow'], 0, 1); rough, ao = np.clip(full[..., 6], .18, 1), np.clip(full[..., 5], 0, 1)
     def put(a, tag, ql): Image.fromarray((np.clip(a, 0, 1)*255+.5).astype(np.uint8)).save(f'{out}/{name}-{lv}{tag}.webp', quality=ql, method=6)
     put(c*opt['lift'], 'c', 88 if lv < 2 else 90); put(np.dstack([full[..., 3], full[..., 4], rough]), 'n', 86); put(np.dstack([lit, ao, ao*0]), 'g', 78)

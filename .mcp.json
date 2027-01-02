@@ -1,0 +1,1 @@
+{ "mcpServers": { "kawabe": { "command": "node", "args": ["mcp/server.mjs"] } } }

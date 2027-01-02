@@ -26,6 +26,7 @@ The parts of the game that ask Claude for new people, lands and dialogue only do
 | `vendor/` | ruvector, rvlite, ruv-fann, Darwin and Matsynth builds |
 | `tools/` | Scripts that made the assets. They keep the paths of the machine they ran on |
 | `tests/` | Browser tests |
+| `mcp/` | An MCP server: Claude can play, test and measure the game and make models for it in Blender ([how](mcp/README.md)) |
 | `desktop/windows/` | The Tauri shell and installer script |
 | `docs/adr/` | Why things are built the way they are |
 

@@ -8,3 +8,5 @@ desktop/windows/src-tauri/gen/
 desktop/windows/pack/*.exe
 desktop/windows/pack/*.dll
 .DS_Store
+mcp/work/
+mcp/.venv

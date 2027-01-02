@@ -10,6 +10,10 @@ def load(path):
         return np.frombuffer(b, c, a['count'] * k, base + v.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, k)
     p = j['meshes'][0]['primitives'][0]; A = p['attributes']; img = lambda t: Image.open(io.BytesIO(b[base + V[j['images'][j['textures'][t['index']]['source']]['bufferView']].get('byteOffset', 0):][:V[j['images'][j['textures'][t['index']]['source']]['bufferView']]['byteLength']])).convert('RGB')
     m = j['materials'][0]; return acc(A['POSITION']), acc(A['NORMAL']), acc(A['TEXCOORD_0']), acc(p['indices']).reshape(-1, 3), img(m['pbrMetallicRoughness']['baseColorTexture']), img(m['pbrMetallicRoughness']['metallicRoughnessTexture']), img(m['normalTexture'])
+def shining(path):      # the picture of what shines by itself, or black if the model has none
+    b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20+n]); t = j['materials'][0].get('emissiveTexture')
+    if not t: return Image.new('RGB', (64, 64))
+    v = j['bufferViews'][j['images'][j['textures'][t['index']]['source']]['bufferView']]; o = 28 + n + v.get('byteOffset', 0); return Image.open(io.BytesIO(b[o:o + v['byteLength']])).convert('RGB')
 def view(P, N, UV, F, tex, yaw, pitch, S):
     c, s = np.cos(yaw), np.sin(yaw); Q = np.stack([P[:,0]*c + P[:,2]*s, P[:,1], -P[:,0]*s + P[:,2]*c], 1); c, s = np.cos(pitch), np.sin(pitch); Q = np.stack([Q[:,0], Q[:,1]*c - Q[:,2]*s, Q[:,1]*s + Q[:,2]*c], 1)
     k = S * 0.86; X = Q[:,0]*k + S/2; Y = S/2 - Q[:,1]*k; Z = Q[:,2]; out = np.full((S, S, 3), 225, np.float32); zb = np.full((S, S), -1e9); T = np.asarray(tex.resize((1024, 1024)), np.float32)
