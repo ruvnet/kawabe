@@ -16,7 +16,7 @@ export function createHud({ sound, onPress, onMenu }) {
   restJoy(); addEventListener('resize', () => { if (joy.id === null) restJoy(); });
 
   // ---- keyboard
-  const KEY = { ' ': 'jump', j: 'a', enter: 'a', f: 'k', k: 'k', c: 'g', l: 'g', shift: 'b', x: 'x', r: 'wheel', z: 'z', 1: 'l', u: 'l', 2: 'n', i: 'n', 3: 'q', o: 'q', 4: 'w0', 5: 'w1', 6: 'w2', 7: 'w3', 8: 'w4', 9: 'w5', 0: 'w6', b: 'build', tab: 'build', m: 'map', p: 'eyes',  '/': 'say', n: 'say', v: 'h', g: 'h', t: 'wing', y: 'eagle', h: 'help', '?': 'help', escape: 'menu' };
+  const KEY = { ' ': 'jump', j: 'a', enter: 'a', f: 'k', k: 'k', c: 'g', l: 'g', shift: 'b', x: 'x', r: 'wheel', z: 'z', 1: 'l', u: 'l', 2: 'n', i: 'n', 3: 'q', o: 'q', 4: 'w0', 5: 'w1', 6: 'w2', 7: 'w3', 8: 'w4', 9: 'w5', 0: 'w6', b: 'build', tab: 'build', m: 'map', p: 'eyes',  '/': 'say', n: 'say', v: 'h', g: 'hook', '`': 'arrow', '-': 'arrow', t: 'wing', y: 'eagle', h: 'help', '?': 'help', escape: 'menu' };
   const MOVE = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'q', 'e'];
   addEventListener('keydown', (e) => {
     if (!U.active || e.target.matches?.('textarea, input') || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -26,9 +26,9 @@ export function createHud({ sound, onPress, onMenu }) {
     if (k === 'escape' && U.dlg?.chat) { e.preventDefault(); close(true); return; }
     if (MOVE.includes(k)) { U.keys.add(k); if (k.startsWith('arrow')) e.preventDefault(); return; }
     const act = k === ' ' && (U.dlg || document.body.classList.contains('aloft')) ? 'a' : KEY[k]; if (!act) return; if (act === 'jump') U.held.j = true;
-    e.preventDefault(); if (!U.keyed) { U.keyed = true; document.body.classList.add('keyed'); U.keyTip?.(); } if (act === 'g') { U.held.g = true; return; } if (act === 'a' || act === 'k' || act === 'b') U.held[act] = true; if (!e.repeat) onPress(act);
+    e.preventDefault(); if (!U.keyed) { U.keyed = true; document.body.classList.add('keyed'); U.keyTip?.(); } if (act === 'g') { U.held.g = true; return; } if (act === 'a' || act === 'k' || act === 'b' || act === 'hook') U.held[act] = true; if (!e.repeat) onPress(act);
   });
-  addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); if (U.musicOpen) U.musicKey?.(e, false); U.keys.delete(k); if (KEY[k] === 'a' || k === ' ') U.held.a = false; if (KEY[k] === 'k' || KEY[k] === 'b') U.held[KEY[k]] = false; if (k === ' ') U.held.j = false; if (KEY[k] === 'g') U.held.g = false; });
+  addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); if (U.musicOpen) U.musicKey?.(e, false); U.keys.delete(k); if (KEY[k] === 'a' || k === ' ') U.held.a = false; if (KEY[k] === 'k' || KEY[k] === 'b' || KEY[k] === 'hook') U.held[KEY[k]] = false; if (k === ' ') U.held.j = false; if (KEY[k] === 'g') U.held.g = false; });
   addEventListener('blur', () => { U.keys.clear(); U.held.a = U.held.g = U.held.j = U.held.k = U.held.b = false; });
   U.move = () => {
     if (U.auto) return U.auto;                                        // test hook: a scripted player
@@ -74,14 +74,15 @@ export function createHud({ sound, onPress, onMenu }) {
     }
   };
   U.wheel = (dy) => { U.zoom *= Math.exp(dy * 0.0012); };
-  U.release = () => { U.fan?.shut(true); joy.id = null; joy.x = joy.y = 0; looks.clear(); U.keys.clear(); U.held.a = U.held.g = U.held.k = U.held.b = false; restJoy(); };
+  U.release = () => { U.fan?.shut(true); joy.id = null; joy.x = joy.y = 0; looks.clear(); U.keys.clear(); U.held.a = U.held.g = U.held.k = U.held.b = U.held.hook = false; restJoy(); };
 
   // ---- the action buttons. The lesser ones are the blades of a fan (js/fan.js), shut until wanted
   const acts = new Map(); paint('--washi', 'washi');      // the paper, fetched (js/pics.js)
-  for (const [id, act] of [['#ba', 'a'], ['#bb', 'b'], ['#bl', 'l'], ['#bn', 'n'], ['#bq', 'q'], ['#bk', 'k'], ['#bg', 'g'], ['#bw', 'wheel'], ['#bh', 'h'], ['#bf', 'wing'], ['#be', 'eagle'], ['#bj', 'jump'], ['#fbf', 'wing'], ['#fbe', 'eagle']]) {
+  for (const [id, act] of [['#ba', 'a'], ['#bb', 'b'], ['#bl', 'l'], ['#bn', 'n'], ['#bq', 'q'], ['#bk', 'k'], ['#bg', 'g'], ['#bw', 'wheel'], ['#bh', 'h'], ['#bf', 'wing'], ['#be', 'eagle'], ['#bj', 'jump'], ['#bx', 'hook'], ['#br', 'arrow'], ['#fbf', 'wing'], ['#fbe', 'eagle']]) {
     const el = $(id); acts.set(el, act);
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); sound.ensure(); el.classList.add('down'); if (act === 'g') { U.held.g = true; try { el.setPointerCapture(e.pointerId); } catch { /* no matter */ } return; } if (act === 'a' || act === 'k' || act === 'b') U.held[act] = true; if (act === 'jump') U.held.j = true; onPress(act); });
-    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, () => { el.classList.remove('down'); if (act === 'a' || act === 'k' || act === 'b') U.held[act] = false; if (act === 'jump') U.held.j = false; if (act === 'g') U.held.g = false; });
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); sound.ensure(); el.classList.add('down'); if (act === 'g') { U.held.g = true; try { el.setPointerCapture(e.pointerId); } catch { /* no matter */ } return; } if (act === 'a' || act === 'k' || act === 'b' || act === 'hook') U.held[act] = true; if (act === 'jump') U.held.j = true; if (act === 'a') { at = [e.clientX, e.clientY]; } onPress(act); });
+    let at = null; if (act === 'a') el.addEventListener('pointermove', (e) => { if (!U.held.a || !at) return; const dx = e.clientX - at[0], dy = e.clientY - at[1]; at = [e.clientX, e.clientY]; if (U.aiming) { try { if (!el.hasPointerCapture(e.pointerId)) el.setPointerCapture(e.pointerId); } catch { /* no matter */ } U.lookDX += dx * 1.5; U.lookDY += dy * 1.5; } });      // (with a bow drawn, the thumb that holds the button is the one that aims)
+    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, () => { el.classList.remove('down'); if (t === 'pointerleave' && U.aiming) return; if (act === 'a' || act === 'k' || act === 'b' || act === 'hook') U.held[act] = false; if (act === 'jump') U.held.j = false; if (act === 'g') U.held.g = false; });
     el.addEventListener('click', (e) => { if (e.detail === 0) onPress(act); });               // keyboard and assistive activation
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
@@ -103,6 +104,8 @@ export function createHud({ sound, onPress, onMenu }) {
   U.afloat = (on) => { document.body.classList.toggle('afloat', on); $('#bj small').textContent = on ? 'Rise' : 'Jump'; $('#bj').setAttribute('aria-label', on ? 'Rise' : 'Jump'); $('#bb small').textContent = on ? 'Dive' : 'Roll'; $('#bb').setAttribute('aria-label', on ? 'Dive' : 'Roll'); kitKey = ''; if (on) fan.shut(true); };
   // on a face of rock: Jump leaps to higher holds, and Roll lets go (js/grip.js)
   U.gripped = (on) => { document.body.classList.toggle('gripped', on); $('#bj small').textContent = on ? 'Leap' : 'Jump'; $('#bj').setAttribute('aria-label', on ? 'Leap to higher holds' : 'Jump'); $('#bb small').textContent = on ? 'Let go' : 'Roll'; $('#bb').setAttribute('aria-label', on ? 'Let go of the rock' : 'Roll'); kitKey = ''; if (on) fan.shut(true); };
+  U.hookable = (k) => { const b = $('#bx'); b.hidden = !k; b.classList.toggle('on', k === 'on'); $('#bx small').textContent = k === 'foe' ? 'Haul' : k === 'on' ? 'Let go' : 'Hook'; b.setAttribute('aria-label', k === 'foe' ? 'Throw the hook at them' : 'Throw the hook'); };
+  U.arrows = (a) => { const b = $('#br'); b.hidden = !a; if (!a) return; $('#br small').textContent = a.name; $('#brn').textContent = a.n == null ? '' : a.n; b.setAttribute('aria-label', `Arrows: ${a.name}. Change`); };
   let stormKey = ''; U.storm = (s) => { const k = s ? `${Math.round(s.c * 50)}/${s.lv}/${s.on}` : ''; if (k === stormKey) return; stormKey = k; const el = $('#storm'); el.hidden = !s; if (!s) return; el.style.setProperty('--b', (s.c * 100).toFixed(0) + '%'); el.classList.toggle('full', s.c > 0.94 || s.on); el.setAttribute('aria-valuenow', Math.round(s.c * 100)); };
   let airKept = null, airKind = 'breath'; U.breath = (v, under, kind = 'breath') => { if (v != null && kind !== airKind) { airKind = kind; const el = $('#breath'); el.querySelector('b').textContent = kind === 'grip' ? '力' : '息'; el.querySelector('small').textContent = kind === 'grip' ? 'Grip' : 'Breath'; el.setAttribute('aria-label', kind === 'grip' ? 'Strength left to climb' : 'Breath'); } const k = v == null ? null : Math.round(v * 60) + (under ? 'u' : ''); if (k === airKept) return; airKept = k; const el = $('#breath'); el.hidden = v == null; if (v == null) return; el.style.setProperty('--b', (v * 100).toFixed(1) + '%'); el.classList.toggle('low', v < 0.25); el.setAttribute('aria-valuenow', Math.round(v * 100)); };
   let kitKey = '';

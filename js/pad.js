@@ -1,7 +1,7 @@
 // A USB or Bluetooth game controller (the browser's Gamepad API, "standard" layout), and the full-screen button. In the valley the sticks walk and look and the
 // buttons do what keys do; with a panel or a choice open, the cross or the left stick moves between its buttons, A presses and B shuts.
 const HELD = { 0: 'a', 7: 'a', 3: 'jump', 4: 'g' };
-const PRESS = { 1: 'b', 2: 'k', 5: 'wheel', 6: 'q', 10: 'eagle', 11: 'wing', 12: 'l', 13: 'z', 14: 'h', 15: 'n' };
+const PRESS = { 1: 'b', 2: 'k', 5: 'wheel', 6: 'q', 10: 'eagle', 11: 'wing', 12: 'l', 13: 'hook', 14: 'h', 15: 'n' };
 const DEAD = 0.18;
 export const stick = (x = 0, y = 0) => { const d = Math.hypot(x, y); if (d < DEAD) return [0, 0]; const k = Math.min(1, (d - DEAD) / (0.95 - DEAD)) / d; return [x * k, y * k]; };
 
@@ -40,7 +40,7 @@ export function createPad(U, press, nav = globalThis.navigator) {
     } else {
       held = 0; U.pad = lx || ly ? [lx, -ly] : null; U.lookDX += rx * 950 * dt; U.lookDY += ry * 520 * dt;
       for (const i in HELD) { const a = HELD[i], k = a === 'jump' ? 'j' : a; if (hit(+i)) { U.held[k] = true; if (a !== 'g') press(a === 'jump' && document.body.classList.contains('aloft') ? 'a' : a); } if (rose(+i)) U.held[k] = false; }
-      for (const i in PRESS) { const a = PRESS[i], held = a === 'k' || a === 'b'; if (hit(+i)) { if (held) U.held[a] = true; press(a); } if (held && rose(+i)) U.held[a] = false; }
+      for (const i in PRESS) { const a = PRESS[i], held = a === 'k' || a === 'b' || a === 'hook'; if (hit(+i)) { if (held) U.held[a] = true; press(a); } if (held && rose(+i)) U.held[a] = false; }
     }
     for (let i = 0; i < down.length; i++) was[i] = down[i];
   }

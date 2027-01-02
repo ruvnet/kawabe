@@ -86,6 +86,7 @@ function sample(clip, frame, q, h, w) {
 }
 
 /* A puppet: one person's skeleton in motion. style: { idle, walk, run: movements;  heavy: pace of small motions;  way: how the weapon in hand is used (see WAYS);  carry: 'up' a long thing stood upright, 'low' a blade held low, 'cane', null } */
+const Q2 = new Float32Array(NX * 4), H2 = new Float32Array(3), UPPER = [SP2, SP1, SP, NECK, HEAD, 6, 7, 8, 9, 10, 11, 12, 13];
 export function createPuppet() {
   const q = new Float32Array(NX * 4), h = new Float32Array(3), was = new Float32Array(NB * 4), wasH = new Float32Array(3), off = new Float32Array(NB * 4), offH = new Float32Array(3), D = new Float32Array(NX * 4), X = new Float32Array(NX * 3), pal = new Float32Array(PAL), add = new Float32Array(4);
   for (let i = 3; i < NB * 4; i += 4) off[i] = 1; for (let i = 3; i < NX * 4; i += 4) q[i] = 1;
@@ -142,12 +143,14 @@ export function createPuppet() {
     if (key !== P.key) {                                                  // a new one: remember how far the body is from it, and let that die away
       P.fresh = P.key !== null; P.key = key; P.at = 0; P.y = 5.2 / Math.max(0.03, req.fade ?? (clip ? 0.14 : 0.22));
     } else P.at += dt * (req.rate || 1);
-    if (clip) { const u = req.u != null ? req.u : act.every ? (P.at / act.every) % 1 : null; sample(clip, act.keys ? warp(act.keys, u != null ? u : Math.min(1, P.at / (act.over || clip.secs))) : u != null ? u * (clip.n - 1) : P.at * clip.fps, q, h, 1); }
+    const half = clip && req.half;      // (only from the waist up: the legs go on with what they were doing)
+    if (clip && !half) { const u = req.u != null ? req.u : act.every ? (P.at / act.every) % 1 : null; sample(clip, act.keys ? warp(act.keys, u != null ? u : Math.min(1, P.at / (act.over || clip.secs))) : u != null ? u * (clip.n - 1) : P.at * clip.fps, q, h, 1); }
     else {
       const W = CL[st.walk] || CL.walk, N = CL.run, I = (!req.ride && CL[st.idle]) || CL.idle, vw = W.gait * high, vr = N.gait * high, v = req.ride || req.swim || req.climb || req.hang ? 0 : P.speed, wr = clamp((v - vw * 1.15) / (vr - vw * 1.15), 0, 1), wm = step(0.05, 0.45 * Math.min(1, vw), v), pace = vw * 1.15 + (vr - vw * 1.15) * wr, secs = 1 / ((1 - wr) / W.secs * 1.15 + wr / N.secs);
       const sd = st.stride || 1;      /* (a kimono or a long robe: the step is that much shorter, and so that much quicker, or the hem is pulled wide) */
       P.turn = (P.turn + dt / secs * (v / Math.max(0.05, pace)) / sd) % 1; sample(I, P.t * I.fps * (st.heavy ? 0.6 : 1), q, h, 1); if (wm > 0) { if (wr < 1) sample(W, P.turn * W.n, q, h, wm * sd); if (wr > 0) sample(N, P.turn * N.n, q, h, wr * wm * sd); }
     }
+    if (half) { const u = req.u != null ? req.u : Math.min(1, P.at / clip.secs); sample(clip, act.keys ? warp(act.keys, u) : u * (clip.n - 1), Q2, H2, 1); for (const b of UPPER) for (let c = 0; c < 4; c++) q[b * 4 + c] = Q2[b * 4 + c]; }
     if (P.fresh) { P.fresh = false; for (let k = 0; k < NB * 4; k += 4) { conj(T0, q, k); mul(off, k, was, k, T0, 0); if (off[k + 3] < 0) for (let c = 0; c < 4; c++) off[k + c] *= -1; } for (let c = 0; c < 3; c++) offH[c] = wasH[c] - h[c]; P.k = 0; }
     if (P.k < 1.5) { P.k += dt; const e = P.k * P.y, w = (1 + e) * Math.exp(-e); if (w < 0.004) P.k = 9; else { for (let k = 0; k < NB * 4; k += 4) { T1[0] = off[k] * w; T1[1] = off[k + 1] * w; T1[2] = off[k + 2] * w; T1[3] = off[k + 3] * w + 1 - w; norm(T1, 0); pre(q, k, T1); } for (let c = 0; c < 3; c++) h[c] += offH[c] * w; } }
     was.set(q.subarray(0, NB * 4)); wasH.set(h);

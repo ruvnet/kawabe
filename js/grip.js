@@ -26,6 +26,8 @@ export function createGrip(Q) {
     if (!told) { told = true; toast('You have hold of the rock. Push to climb, rest when the ring runs low. Leap jumps to higher holds.'); }
   }
   G.leave = (push) => { if (!G.on) return; G.on = false; G.lad = null; U.gripped?.(false); U.breath?.(null); G.climbed += Math.max(0, H.y - (G.from ?? H.y)); if (push) { H.hop = true; H.hopT = 0.05; H.vy = push[2]; H.vx = push[0]; H.vz = push[1]; H.high = 0.05; H.air = 0.9; H.y += 0.05; } };
+  // brought up against a face by the line (js/hook.js)
+  G.hold = () => { const g = lean(H.x, H.z); if (g[2] > LEAVE) { take(g); G.k = 0.5; return true; } return false; };
   // the buttons, while he has hold
   G.press = (a) => {
     if (!G.on) return false;

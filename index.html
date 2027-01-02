@@ -389,6 +389,7 @@
   <symbol id="i-throw" viewBox="0 0 24 24"><circle cx="17" cy="7" r="3"/><path d="M3 20c2-6 5-9.500 9.500-11.500M4 13c1.500-2 3-3.500 5-5M10 20c.8-3 2-5.200 4-7"/></symbol>
   <symbol id="i-guard" viewBox="0 0 24 24"><path d="M12 3l7 2.500V11c0 5-3 8.500-7 10-4-1.500-7-5-7-10V5.500z"/><path d="M12 7v9M8.500 11h7"/></symbol>
   <symbol id="i-foot" viewBox="0 0 24 24"><path d="M8 3v9l-3 5.500A2 2 0 0 0 6.800 20.500H19a2 2 0 0 0 1.500-3.200L15 12.500V3"/><path d="M8 7h7"/></symbol>
+  <symbol id="i-hook" viewBox="0 0 24 24"><path d="M12 3v10M12 13c0 6-7 6-7 1M12 13c0 6 7 6 7 1M12 13c0 4-2.500 6-2.500 8M5 14l-1.600 2M19 14l1.600 2M10.200 3h3.600"/></symbol>
   <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-3.500-3.500M20 16H6l3.500 3.500"/></symbol>
   <symbol id="i-rice" viewBox="0 0 24 24"><path d="M4 12h16a8 8 0 0 1-16 0z"/><path d="M7 9c1-2 3-3 5-3s4 1 5 3"/></symbol>
   <symbol id="i-wood" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="17" cy="12" r="1.6"/><path d="M7 11h5M8 14h3"/></symbol>
@@ -562,6 +563,8 @@
       <div id="breath" role="meter" aria-label="Breath" aria-valuemin="0" aria-valuemax="100" hidden><b lang="ja">息</b><small>Breath</small></div>
       <div id="storm" role="meter" aria-label="Lightning in the staff" aria-valuemin="0" aria-valuemax="100" hidden><b lang="ja">雷</b></div>
       <button class="pb" id="bj" aria-label="Jump"><svg class="i"><use href="#i-leap"/></svg><small data-key="Space">Jump</small></button>
+      <button class="pb" id="bx" hidden aria-label="Throw the hook"><svg class="i"><use href="#i-hook"/></svg><small data-key="G">Hook</small></button>
+      <button class="pb" id="br" hidden aria-label="Change arrows"><svg class="i"><use href="#i-yumi"/></svg><small data-key="-">Plain</small><b class="num" id="brn"></b></button>
       <button class="pb" id="bk" aria-label="Kick"><svg class="i"><use href="#i-foot"/></svg><small data-key="F">Kick</small></button>
       <button class="pb" id="bg" aria-label="Guard: hold"><svg class="i"><use href="#i-guard"/></svg><small data-key="C">Guard</small><em></em></button>
       <button class="pb" id="bf" hidden aria-label="Leap with the wing"><svg class="i"><use href="#i-wing"/></svg><small data-key="T">Wing</small></button>
@@ -636,12 +639,14 @@
         <tr><td>Roll</td><td>Roll</td><td>Shift</td></tr>
         <tr><td>Climb a cliff: up, down and across; rest when the ring runs low</td><td>Walk into it. Leap, Let go</td><td>W A S D; Space, Shift</td></tr>
         <tr><td>Strike when something else is offered</td><td>Hold the button</td><td>Hold J</td></tr>
+        <tr><td>Aim a bow or throwing stars</td><td>Hold Strike and drag; let go to loose. Arrow changes the kind</td><td>Hold J or the mouse, drag; minus changes the kind</td></tr>
+        <tr><td>Hook and line: where a mark shows</td><td>Hook: tap to be drawn up, hold to swing</td><td>G</td></tr>
         <tr><td>Swimming: dive, rise, and one hard kick ahead</td><td>Hold Dive or Rise; Surge</td><td>Hold Shift or Space; J</td></tr>
         <tr><td>Choose an arm or a belonging, or throw</td><td>Arms / Throw</td><td>R (X next, Z back or drop)</td></tr>
         <tr><td>Choose a weapon</td><td>Journal, Pack</td><td>4 to 9, and 0</td></tr>
         <tr><td>Search the fallen</td><td>Stand over them, Search</td><td>J</td></tr>
         <tr><td>Levels and skills</td><td>The number beside your mon</td><td>M, then Path</td></tr>
-        <tr><td>Call your horse</td><td>Whistle</td><td>V or G</td></tr>
+        <tr><td>Call your horse</td><td>Whistle</td><td>V</td></tr>
         <tr><td>Leap and glide</td><td>Wing, then steer with the stick; hold Dive to drop</td><td>T, then Space to dive</td></tr>
         <tr><td>Call the eagle</td><td>Eagle, then Let go when you are high enough</td><td>Y, then T</td></tr>
         <tr><td>Look up at the peaks</td><td>Drag up on the view</td><td>Drag with the mouse</td></tr>
@@ -649,7 +654,7 @@
         <tr><td>Lantern, bell, item</td><td>Their buttons</td><td>1, 2, 3</td></tr>
         <tr><td>Map, menu, build</td><td>The round map, menu</td><td>M, Esc, B</td></tr>
         <tr><td>Talk to other travellers</td><td>The round button under the map</td><td>/ or N</td></tr>
-        <tr><td>Game controller</td><td colspan="2">Sticks walk and look. A strike or talk, B roll, X kick, Y jump, LB guard, RB swap, LT item. Cross: lantern, bell, whistle. Start menu, Back journal.</td></tr>
+        <tr><td>Game controller</td><td colspan="2">Sticks walk and look. A strike or talk, B roll, X kick, Y jump, LB guard, RB swap, LT item. Cross: lantern, bell, whistle, hook (down). Start menu, Back journal.</td></tr>
       </tbody></table>
       <h3>Fighting</h3>
       <ul><li><b>Three in a row.</b> Strike, strike, strike: the third is the hard one. Kicks run in threes too, and may be mixed in. The third kick sweeps the legs away.</li>

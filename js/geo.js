@@ -610,7 +610,7 @@ export function buildScenery() {
     }
   }
   // boulders
-  const boulder = (x, z, r) => { if (ford(x, z)) return; BOULDERS.push({ x, z, r }); const was = mb.mute, tip = inV(x, z, 6) ? 0 : Math.hypot(seenAt(x + 1.5, z) - seenAt(x - 1.5, z), seenAt(x, z + 1.5) - seenAt(x, z - 1.5)) / 3, sink = tip > 0.7 ? r * tip * 0.75 : 0; mb.mute = was || !inV(x, z, OUT + 2) && tip > 0.8; /* on a cliff no boulder stays: it is only counted */ mb.stone(x, seenAt(x, z) + r * 0.25 - sink, z, r * (0.9 + R() * 0.5), r * (0.6 + R() * 0.3), r * (0.9 + R() * 0.4), [0.50 + R() * 0.06, 0.49 + R() * 0.05, 0.46], R, 0.22); mb.mute = was; block(x, z, r * 0.8, r * 1.12); };
+  const boulder = (x, z, r) => { if (ford(x, z)) return; BOULDERS.push({ x, z, r }); const was = mb.mute, tip = inV(x, z, 6) ? 0 : Math.hypot(seenAt(x + 1.5, z) - seenAt(x - 1.5, z), seenAt(x, z + 1.5) - seenAt(x, z - 1.5)) / 3, sink = tip > 0.28 ? r * Math.min(0.95, tip * 1.05) : 0; mb.mute = was || !inV(x, z, OUT + 2) && tip > 0.72; /* on a cliff no boulder stays: it is only counted */ mb.stone(x, seenAt(x, z) + r * 0.25 - sink, z, r * (0.9 + R() * 0.5), r * (0.6 + R() * 0.3), r * (0.9 + R() * 0.4), [0.50 + R() * 0.06, 0.49 + R() * 0.05, 0.46], R, 0.22); mb.mute = was; block(x, z, r * 0.8, r * 1.12); };
   for (const [hx, hz, , sg] of HILLS) for (let i = 0; i < 16; i++) { const a = R() * 6.28, r = sg * 0.95 + R() * 4.5; boulder(hx + Math.cos(a) * r, hz + Math.sin(a) * r, 0.7 + R() * 0.9); }
   for (let i = 0; i < 150; i++) { const x = -60 + R() * (N + 120), z = -60 + R() * (N + 120), inside = inV(x, z, 2); if (riverDist(x, z) < 8 || (inside && R() < 0.85)) continue; boulder(x, z, 0.9 + R() * (inside ? 0.8 : 2.6)); }
   // pines

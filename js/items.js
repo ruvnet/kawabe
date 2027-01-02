@@ -19,6 +19,7 @@ export const ITEMS = {
   sai:     { name: 'Sai', cat: 'arms', icon: 'sai', price: 52, desc: 'A pair of iron prongs. They catch a blow in mid-stroke and slip past any guard.' },
   nito:    { name: 'Nit\u014d', cat: 'arms', icon: 'nito', price: 120, desc: 'A long sword and a short one together. The third stroke goes all the way round you.' },
   otsuchi: { name: '\u014ctsuchi', cat: 'arms', icon: 'otsuchi', price: 110, desc: 'A mallet as big as a barrel. Slow as winter, but it throws down whatever it finds.' },
+  hook:    { name: 'Hook and line', cat: 'key', icon: 'hook', desc: 'Four iron claws on twenty paces of good rope. Where a mark shows, it will hold. Tap to be drawn up, hold to swing.' },
   rings:   { name: 'Autumn\u2019s rings', cat: 'key', icon: 'rings', desc: 'Brass rings for the staff, the gift of the Autumn Shrine. Every blow lands twice as hard.' },
   fox: { name: 'The wooden fox', cat: 'key', icon: 'fox', desc: 'Carved for a daughter\u2019s birthday, long ago, and carried under a monster\u2019s armour ever since. Akihiro left it facing the sunrise.' },
   lantern: { name: 'Ember lantern', cat: 'key', icon: 'lamp', desc: 'The gift of the Spring Shrine. Its flare snuffs wisps, kindles cold lanterns and burns hush-thorn.' },
@@ -40,6 +41,9 @@ export const ITEMS = {
   ginger:  { name: 'Ginger root', cat: 'use', icon: 'ginger', max: 6, price: 14, desc: 'It bites back. Mends one blossom, and for half a minute you run hotter and strike harder.' },
   ward:    { name: 'Paper ward', cat: 'use', icon: 'ward', max: 5, price: 24, desc: 'For half a minute, the next blow that would land is turned aside.' },
   oil:     { name: 'Lamp oil', cat: 'use', icon: 'oil', max: 5, price: 12, desc: 'The lantern and the bell are ready again at once.' },
+  arrowfire: { name: 'Fire arrow', cat: 'mat', icon: 'yumi', max: 20, price: 5, desc: 'Pitch and cloth. It burns what it strikes, and what stands near. With a bow in hand, the Arrow button takes it up.' },
+  arrowsong: { name: 'Whistle arrow', cat: 'mat', icon: 'yumi', max: 20, price: 4, desc: 'A turnip of carved horn that sings as it goes. Everyone looks where it lands, and not at you.' },
+  arrowrope: { name: 'Rope arrow', cat: 'mat', icon: 'yumi', max: 20, price: 7, desc: 'It carries the line of your hook twice as far as your arm could.' },
   shard:   { name: 'Hush shard', cat: 'mat', icon: 'shard', max: 99, sell: 3, desc: 'Grey glass left where a still thing fell. The Keeper pays three mon apiece.' },
   charcoal: { name: 'Charcoal', cat: 'mat', icon: 'coal', max: 30, price: 8, give: ['wood', 5], desc: 'It has burned once already, and will burn hotter the second time. Smiths pay for it.' },
   timber:  { name: 'Timber', cat: 'mat', icon: 'wood', max: 20, price: 9, give: ['wood', 12], desc: 'A bundle of cut timber. Given to the village, its stores gain 12 wood.' },
@@ -64,7 +68,7 @@ export function createPack(Q) {
     return got;
   };
   P.take = (id, n = 1) => { if ((P.bag[id] | 0) < n) return false; P.bag[id] -= n; if (!P.bag[id]) { delete P.bag[id]; if (P.quick === id) P.quick = USE.find(k => P.bag[k] > 0) || id; } return true; };
-  const plural = (id) => ({ charcoal: 'charcoal', rice: 'rice balls', tea: 'flasks of plum tea', fish: 'fish', mushroom: 'mushrooms', ginger: 'ginger roots', carrot: 'carrots', bun: 'steamed buns', cake: 'honey cakes', flask: 'flasks of sake', comb: 'lacquer combs', ward: 'paper wards', oil: 'flasks of lamp oil', shard: 'hush shards', timber: 'bundles of timber', stone: 'loads of stone' })[id] || ITEMS[id].name;
+  const plural = (id) => ({ charcoal: 'charcoal', arrowfire: 'fire arrows', arrowsong: 'whistle arrows', arrowrope: 'rope arrows', rice: 'rice balls', tea: 'flasks of plum tea', fish: 'fish', mushroom: 'mushrooms', ginger: 'ginger roots', carrot: 'carrots', bun: 'steamed buns', cake: 'honey cakes', flask: 'flasks of sake', comb: 'lacquer combs', ward: 'paper wards', oil: 'flasks of lamp oil', shard: 'hush shards', timber: 'bundles of timber', stone: 'loads of stone' })[id] || ITEMS[id].name;
   P.plural = plural;
   // why something cannot be used just now ('' if it can)
   P.why = (id) => {
