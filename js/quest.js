@@ -10,6 +10,7 @@ import { createPlayer, LAN_L } from './anim.js';
 import { loadMoves } from './puppet.js';
 import { createPack } from './items.js';
 import { createBand } from './band.js';
+import { createEyes } from './eyes.js';
 import { createMap } from './map.js';
 import { createAtlas } from './atlas.js';
 import { createSound } from './sound.js';
@@ -231,6 +232,7 @@ export function createQuest(X) {
     if (a === 'journal') return menu(U.journalOpen ? 'close' : 'journal');
     if (a === 'build') return menu('build');
     if (a === 'say') return Q.company.speak(true);
+    if (a === 'eyes') return Q.eyes.open();
     if (a === 'help') return menu(U.helpOpen ? 'close' : 'help');
     if (U.dlg) { if (a === 'a' || a === 'jump') U.advance(); return; }
     if (U.paused || Q.mode !== 'adv' || Q.cut > 0 || H.st === 'dead') return;
@@ -744,6 +746,7 @@ export function createQuest(X) {
     else if (a === 'skip') { if (Q.skipArm) { Q.skipArm = false; U.menu(false); Q.story.skip(); } else { Q.skipArm = true; U.menu(true, menuState()); } }
     else if (a === 'new') { if (Q.newArm) X.newGame(); else { Q.newArm = true; toast('Tap New game again to erase this save'); } }
   }
+  Q.press = press;
   Q.setMode = (m) => {
     if (m === 'build') { Q.rooms?.leave(true); Q.fightT = 0; Q.fighting = false; sound.set('scene', 'country'); }
     Q.mode = m; U.active = m === 'adv'; U.release(); document.body.classList.toggle('adv', m === 'adv'); document.body.classList.toggle('build', m === 'build');
@@ -853,6 +856,7 @@ export function createQuest(X) {
   Q.wilds = createWilds(Q);                                             // things to snatch up, and trees to fell
   if (X.beyond) { Q.holdings = createHoldings(Q); Q.towns = createTowns(Q); Q.city = createCity(Q); Q.scenes = createScenes(Q); Q.saga = createSaga(Q); Q.landmarks = createLandmarks(Q); Q.monastery = createMonastery(Q); Q.mountain = createMountain(Q); }                        // (after the trees: a plot built on has its own taken out)
   Q.band = createBand(Q);                                               // those who walk with him, or go where they are sent
+  Q.eyes = createEyes(Q);                                               // what am I looking at?
   Q.atlas = createAtlas(Q); { const card = U.card; U.card = (title, sub, kicker, wait) => { if (Q.loaded && Q.mode === 'adv') Q.atlas.remember(title, sub, kicker); return card(title, sub, kicker, wait); }; }      // what the game puts on a card is worth remembering where it happened
   Q.look = view; Q.rooms = createRooms(Q);                              // behind the doors
   Q.overRiver = () => H.x < riverX(H.z) - 5.5 && riverDist(H.x, H.z) > 5;

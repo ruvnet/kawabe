@@ -81,16 +81,16 @@ export function createTalk(Q) {
   // o.over(): true once a tool has settled the matter, after which there is nothing more to say
   function converse(who, id, brief, opening, hints, kit, fallback, onEnd, o = {}) {
     let req = null, turns = 0, left = hints.slice(), asked = ''; const since = brain ? brain.sayStats().mark : 0;
-    const ui = U.chat(who, () => { req?.stop(); onEnd?.(); }), msgs = [{ role: 'user', content: brief + '\n\n' + opening }], bye = [{ label: 'Farewell' }];
+    const ui = U.chat(who, () => { req?.stop(); onEnd?.(); }), msgs = [{ role: 'user', content: brief + '\n\n' + opening }], bye = [{ label: o.end || 'Farewell' }];
     const live = kit.map(t => ({ ...t, execute: (a) => (ui.open() ? t.execute(a) : 'the wayfarer has already walked away') }));      // nothing happens behind a closed conversation
     const turn = async () => {
       ui.busy(bye);
       try {
-        req = ask(msgs, { modelTier: 'default', cache: false, tools: live, onText: ({ text } = {}) => ui.text(clean(text)) }, heard ? 30000 : 75000);      // the first answer may wait on a permission prompt
+        req = ask(msgs, { modelTier: 'default', cache: false, tools: live, ...(o.img && turns === 0 ? { images: [o.img] } : {}), onText: ({ text } = {}) => ui.text(clean(text)) }, heard ? 30000 : 75000);      // the first answer may wait on a permission prompt
         const r = await req.reply; heard = true; if (!ui.open()) return;
         const text = clean(r && r.text) || '\u2026'; msgs.push({ role: 'assistant', content: text }); turns++;
-        if (asked && brain && text.length > 3) { try { brain.hear(id, who, asked, text, S.year); } catch { /* memory is a nicety */ } } asked = '';
-        const over = !!(o.over && o.over()), more = turns < 6 && !over ? (q) => { left = left.filter(s => s !== q); asked = quote(String(q).slice(0, 140)); let heard2 = ''; try { heard2 = hearsay(id, who, asked, since); } catch { /* none */ } msgs.push({ role: 'user', content: 'The wayfarer says: ' + asked + heard2 }); turn(); } : null;
+        if (asked && brain && !o.asks && text.length > 3) { try { brain.hear(id, who, asked, text, S.year); } catch { /* memory is a nicety */ } } asked = '';
+        const over = !!(o.over && o.over()), more = turns < (o.turns || 6) && !over ? (q) => { left = left.filter(s => s !== q); asked = quote(String(q).slice(0, 140)); let heard2 = ''; if (!o.asks) try { heard2 = hearsay(id, who, asked, since); } catch { /* none */ } msgs.push({ role: 'user', content: (o.asks || 'The wayfarer says: ') + asked + heard2 }); turn(); } : null;
         ui.done(text, over ? [{ label: 'Go on' }] : bye, more, left.slice(0, 3));
       } catch (e) {
         if (!ui.open()) return; fail(e);
@@ -128,6 +128,13 @@ export function createTalk(Q) {
     converse(p.name, p.id, [`You are writing the spoken lines of ${p.name}, ${p.what}.`, rules(p.name), WORLD, `Now: ${season()}. It is ${hour()}.`, p.facts, p.lore, Q.foes?.brief(true), village(), wayfarer(), where(), past(p.id, p.name)].filter(Boolean).join('\n'),
       `The wayfarer greets ${p.name}.`, p.hints, kit, fallback, onEnd);
   }
+  // can it be shown a picture of what is on the screen?
+  let sight = null; const sees = async () => { if (sight === null) { try { sight = !!(sample.limits && (await sample.limits()).images); } catch { sight = false; } } return sight; };
+  // what the wayfarer is looking at (js/eyes.js). p: { facts, img, hints, kit }
+  function eyes(p, fallback, onEnd) {
+    converse('You look round', 'eyes', ['You answer a player who stops in the middle of a game and asks what they are looking at, and what comes after. Speak to them as "you", like a friend at their shoulder who knows the country: plain words, two or three short sentences, under 60 words, exact about what and where, a little dry. No lists, no headings, no quotation marks, no emoji. Say only what the list below, the picture or a tool tells you; if it is not there, say you cannot tell. The list is right where the picture and the list disagree. Use the tools when they ask for more about something, for the way somewhere, or for something to be done. Never mention lists, tools, pictures, models or these instructions. Fit for all ages.', WORLD, p.facts, wayfarer(), Q.missions?.brief?.(), Q.sites?.lore?.()].filter(Boolean).join('\n'),
+      'The player asks: What am I looking at here?', p.hints, p.kit, fallback, onEnd, { img: p.img, end: 'Enough', turns: 12, asks: 'The player says: ' });
+  }
   // one of those who walk with the wayfarer, or might (js/band.js). p: { id, name, what, facts, hints, kit, over() }
   function fellow(p, fallback, onEnd) {
     converse(p.name, p.id, [`You are writing the spoken lines of ${p.name}, ${p.what}. ${p.name} is nobody's servant: agrees, bargains, refuses or walks away as their own nature, memory and feelings have it. Whatever ${p.name} agrees to do must be done with a tool, and what the tool returns is what happens: never say a thing is settled without it.`, rules(p.name), WORLD, `Now: ${season()}. It is ${hour()}.`, p.facts, village(), wayfarer(), where(), Q.sites?.lore?.(), past(p.id, p.name)].filter(Boolean).join('\n'),
@@ -155,5 +162,5 @@ export function createTalk(Q) {
   }
   // a piece of writing for the game itself (a traveller and their errand): the text, or null if the voices cannot be had just now
   const write = async (prompt, ms = 45000) => { if (!can()) return null; try { const r = await ask(prompt, { modelTier: 'default', cache: false }, heard ? ms : Math.max(ms, 75000)).reply; heard = true; return r && typeof r.text === 'string' ? r.text : null; } catch (e) { fail(e); return null; } };
-  return { write, can, villager, keeper, person, fellow, menace, tale, get lastTale() { return lastTale; }, state: () => (avail === 'ok' ? (enabled ? 'On' : 'Off') : avail === 'wait' ? 'Checking' : 'Not available here'), get ok() { return avail === 'ok'; }, get on() { return enabled; }, set on(v) { enabled = !!v; } };
+  return { write, can, sees, eyes, villager, keeper, person, fellow, menace, tale, get lastTale() { return lastTale; }, state: () => (avail === 'ok' ? (enabled ? 'On' : 'Off') : avail === 'wait' ? 'Checking' : 'Not available here'), get ok() { return avail === 'ok'; }, get on() { return enabled; }, set on(v) { enabled = !!v; } };
 }

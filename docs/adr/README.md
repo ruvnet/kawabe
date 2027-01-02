@@ -91,3 +91,5 @@ Why the engine is built as it is. Newest numbers are measured on a machine witho
 - [0087](0087-lighter-air.md) Lighter air
 - [0088](0088-a-map-worth-opening.md) A map worth opening
 - [0089](0089-a-monastery-in-the-clouds.md) A monastery in the clouds
+- [0090](0090-the-company-you-keep.md) The company you keep
+- [0091](0091-what-am-i-looking-at.md) What am I looking at?

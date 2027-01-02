@@ -16,7 +16,7 @@ export function createHud({ sound, onPress, onMenu }) {
   restJoy(); addEventListener('resize', () => { if (joy.id === null) restJoy(); });
 
   // ---- keyboard
-  const KEY = { ' ': 'jump', j: 'a', enter: 'a', f: 'k', k: 'k', c: 'g', l: 'g', shift: 'b', x: 'x', r: 'wheel', z: 'z', 1: 'l', u: 'l', 2: 'n', i: 'n', 3: 'q', o: 'q', 4: 'w0', 5: 'w1', 6: 'w2', 7: 'w3', 8: 'w4', 9: 'w5', 0: 'w6', b: 'build', tab: 'build', m: 'map',  '/': 'say', n: 'say', v: 'h', g: 'h', t: 'wing', y: 'eagle', h: 'help', '?': 'help', escape: 'menu' };
+  const KEY = { ' ': 'jump', j: 'a', enter: 'a', f: 'k', k: 'k', c: 'g', l: 'g', shift: 'b', x: 'x', r: 'wheel', z: 'z', 1: 'l', u: 'l', 2: 'n', i: 'n', 3: 'q', o: 'q', 4: 'w0', 5: 'w1', 6: 'w2', 7: 'w3', 8: 'w4', 9: 'w5', 0: 'w6', b: 'build', tab: 'build', m: 'map', p: 'eyes',  '/': 'say', n: 'say', v: 'h', g: 'h', t: 'wing', y: 'eagle', h: 'help', '?': 'help', escape: 'menu' };
   const MOVE = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'q', 'e'];
   addEventListener('keydown', (e) => {
     if (!U.active || e.target.matches?.('textarea, input') || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -398,6 +398,7 @@ export function createHud({ sound, onPress, onMenu }) {
   $('#journal').addEventListener('click', (e) => { const call = e.target.closest('[data-arg]'); if (call) { sound.sfx('ui'); return onMenu(call.dataset.act + ':' + call.dataset.arg); } const kin = e.target.closest('[data-kin]'); if (kin) { sound.sfx('ui'); return onMenu('kin:' + kin.dataset.kin); } if (e.target.closest('[data-m]')) { sound.sfx('ui'); onMenu('close'); } });
   $('#shops').addEventListener('click', (e) => { const go = e.target.closest('[data-go]')?.dataset.go, nw = e.target.closest('[data-new]')?.dataset.new, vis = e.target.closest('[data-visit]')?.dataset.visit, hs = e.target.closest('[data-house]')?.dataset.house; if (vis) { sound.sfx('ui'); U.shops(false); book?.shops('visit', vis); } else if (hs || e.target.closest('[data-boy]')) { sound.sfx('ui'); book?.shops(hs ? 'house' : 'boy', hs); const y = $('#shops').scrollTop; U.shops(true, ...book.shopView()); $('#shops').scrollTop = y; } else if (e.target.closest('[data-m]')) { sound.sfx('ui'); U.shops(false); } else if (go) { sound.sfx('ui'); U.shops(false); book?.shops('go', go); } else if (nw) { sound.sfx('ui'); U.shops(false); book?.shops('new', nw); } });
   $('#mindsp').addEventListener('click', (e) => { if (e.target.closest('[data-m]')) { sound.sfx('ui'); onMenu('close'); } });
+  $('#b-eye').addEventListener('click', () => { sound.ensure(); onPress('eyes'); });
   $('#mini').addEventListener('click', () => { sound.sfx('ui'); tab = 'map'; onPress('map'); });
   // the journal's last entry: the journey so far, told aloud on request. t: { text, can, tell(el, after) } or null
   U.tale = (t) => {

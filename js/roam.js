@@ -45,6 +45,7 @@ export function createRoam({ R, beyond, flora, low, homeBlocked, homeGrass, setC
     });
   }
   // the nearest growing thing of one kind among the squares now standing: somewhere for a creature to keep to (and for the tests to look at)
+  T.near = (x, z, r) => { const L = []; for (const c of chunks.values()) if (c.level === 2) for (const t of land.trees(c.a, c.b)) if (Math.hypot(t.x - x, t.z - z) < r) L.push({ kind: t.kind, x: t.x, z: t.z }); return L; };
   T.find = (kind, x, z, most = 1e9) => { let best = null, bd = most; for (const c of chunks.values()) for (const t of land.trees(c.a, c.b).concat(c.level === 2 ? land.blooms(c.a, c.b) : [])) { const d = Math.hypot(t.x - x, t.z - z); if (t.kind === kind && d < bd) bd = d, best = t; } return best; };
   // which squares ought there to be, and at what level, seen from here
   function scan(x, z) {
