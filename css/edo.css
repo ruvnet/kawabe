@@ -402,3 +402,8 @@ body:is(.aloft, .afloat, .looking, .gripped, .dying) :is(#bx, #br) { display: no
 #shiphud.bad svg { fill: #a8301c; } #shiphud.bad i { border-color: #a8301c; } #shiphud.low u { background: #a8301c; }
 body.athelm :is(#bg, #bk, #bx, #br, #bl, #bn, #bq, #bw, #bh) { display: none !important; }
 @media (max-height: 480px) { #shiphud { top: calc(env(safe-area-inset-top, 0px) + 104px); } } @media (prefers-reduced-motion: reduce) { #shiphud i, #shiphud u { transition: none; } }
+
+/* telling companions what to do (js/orders.js): under the eye; it turns into a whistle while somebody waits for one */
+#b-tell { position: absolute; right: calc(100% + 8px); top: 50px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--gold); background: radial-gradient(circle at 50% 28%, #2c2e35, #131418 70%); box-shadow: var(--rim), 0 4px 10px rgba(0, 0, 0, .4); border: 0; } #b-tell[hidden] { display: none; } #b-tell svg { width: 20px; height: 20px; } #b-tell small { position: absolute; top: 100%; margin-top: 3px; font: 600 12.5px/1 var(--serif); color: #fff3da; text-shadow: 0 1px 3px #000; } #b-tell.call { color: #fff0d6; background: radial-gradient(circle at 50% 28%, #c8492c, #8e2512 75%); animation: call 1.6s ease-in-out infinite; } @keyframes call { 50% { box-shadow: var(--rim), 0 0 14px 3px rgba(238, 193, 111, .6); } } body.talk #b-tell, body.build #b-tell, body.athelm #b-tell, body.dying #b-tell { visibility: hidden; }
+.sayrow .mic { flex: none; width: 46px; padding: 0; display: grid; place-items: center; } .sayrow .mic svg { width: 21px; height: 21px; } .sayrow .mic.on { background: #a6321b; color: #fff0d6; }
+@media (prefers-reduced-motion: reduce) { #b-tell.call { animation: none; } }

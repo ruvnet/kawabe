@@ -42,7 +42,7 @@ export function createAim(Q) {
   function land(a, where, e) {
     a.gone = true; const [x, y, z] = a.p;
     if (a.k === 'fire') { Q.blaze.at(x, z, 1.3); sound.sfx('burn'); Q.burst(x, y, z, 12, [2.0, 1.0, 0.3], 3); for (const q of Q.E) if (!q.dead && Math.hypot(q.x - x, q.z - z) < 1.6 + (q.rad || 0.4)) q.burn = Math.max(q.burn || 0, 4); }
-    else if (a.k === 'song') { sound.sfx('bellish'); Q.fxAdd('ring', { x, y: y + 0.1, z, life: 0.9, r0: 0.4, r1: 9, col: [1.3, 1.5, 1.9], a: 0.5 }); let n = 0; for (const q of Q.E) if (!q.dead && !q.boss && Math.hypot(q.x - x, q.z - z) < 15) { q.stun = Math.max(q.stun || 0, 1.5); q.yaw = Math.atan2(x - q.x, z - q.z); q.hot = false; n++; } if (n && Q.band?.with?.().length) Q.band.mark?.(x, z); }
+    else if (a.k === 'song') { sound.sfx('bellish'); Q.orders?.whistle(); Q.fxAdd('ring', { x, y: y + 0.1, z, life: 0.9, r0: 0.4, r1: 9, col: [1.3, 1.5, 1.9], a: 0.5 }); let n = 0; for (const q of Q.E) if (!q.dead && !q.boss && Math.hypot(q.x - x, q.z - z) < 15) { q.stun = Math.max(q.stun || 0, 1.5); q.yaw = Math.atan2(x - q.x, z - q.z); q.hot = false; n++; } if (n && Q.band?.with?.().length) Q.band.mark?.(x, z); }
     else if (a.k === 'rope' && where !== 'foe') { Q.hook?.line([x, y, z], where); }
     if (where === 'foe') return; sound.sfx('dull'); Q.burst(x, y, z, 3, [0.9, 0.8, 0.6], 1.4); if (a.k !== 'star' && a.k !== 'rope') { const o = a.obj; a.obj = null; set(o, a.p, a.v); A.stuck.push({ obj: o, t: 0, p: [x, y, z] }); if (A.stuck.length > 14) A.stuck.shift().obj.destroy(); }
   }

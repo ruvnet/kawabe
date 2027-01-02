@@ -100,3 +100,4 @@ Why the engine is built as it is. Newest numbers are measured on a machine witho
 - [0096](0096-aim-and-line.md) Aim, and a line
 - [0097](0097-the-voyage.md) The voyage: ships, an island, a gate in the sea
 - [0098](0098-a-start-screen.md) A start screen
+- [0099](0099-orders-promises-and-a-storyteller.md) Orders in plain words, promises, and a storyteller

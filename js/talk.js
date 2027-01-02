@@ -47,7 +47,7 @@ export function createTalk(Q) {
   const hour = () => { const h = S.hv; return h < 5 || h > 21 ? 'night' : h < 8 ? 'early morning' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'; };
   const village = () => { const hs = S.buildings.filter(b => b.kind === 'house' && b.done).length, br = S.buildings.some(b => b.kind === 'bridge' && b.done), news = S.chronicle.slice(0, 2).map(e => e.text).join('. '); return `The village: ${S.villagers.length} people in ${hs} house${hs === 1 ? '' : 's'}${br ? ', and a new bridge over the river' : ''}.${news ? ' Lately: ' + news + '.' : ''}`; };
   const wayfarer = () => { const g = Q.story.goal(); return `The wayfarer${Q.look2?.called ? `, whose name is ${Q.look2.called} (people who know them use it)` : ''}: ${H.hp / 2} of ${H.max / 2} blossoms of health; known hereabouts as ${Q.path.samurai() ? 'a samurai, and treated with respect' : 'a ' + Q.path.view().rank.name.toLowerCase()}${Q.gear.worn('body') ? `, wearing ${Q.gear.kind(Q.gear.worn('body')).toLowerCase()}` : ', in a straw hat and cape'}; carries a pilgrim's staff${H.lantern ? ', an ember lantern' : ''}${H.bell ? ', a waking bell' : ''}; in the pack: ${Q.pack.words()}; ${H.mon} mon in the purse.${g ? ' The wayfarer\'s task now: ' + g.text + '.' : ''}${company()}`; };
-  const company = () => { try { return (Q.company?.parley.lore() || '') + (Q.band?.brief() || '') + (Q.wonders?.brief() || ''); } catch { return ''; } };
+  const company = () => { try { return (Q.company?.parley.lore() || '') + (Q.band?.brief() || '') + (Q.orders?.brief() || '') + (Q.voyage?.brief() || '') + (Q.gates?.brief() || '') + (Q.teller?.brief() || '') + (Q.wonders?.brief() || ''); } catch { return ''; } };
   const where = () => `Where things lie from where they stand: ${Q.story.places()}.`;
 
   // ---- memory: what this speaker and the wayfarer said before, and village talk that sounds like the matter in hand
@@ -75,6 +75,7 @@ export function createTalk(Q) {
     if (v && favourOK) list.push({ name: 'ask_favour', description: `Ask the wayfarer one small favour on ${v.name}'s behalf. Use it only when the wayfarer offers help or asks what troubles ${v.name}, and only once. It returns whether the favour was taken up and what thanks were promised: say both in the reply.`,
       inputSchema: { type: 'object', properties: { task: { type: 'string', enum: ['lay still things to rest', 'break hush-knots', 'find a river pearl'] }, count: { type: 'integer', minimum: 1, maximum: 5 } }, required: ['task'] },
       execute: ({ task, count } = {}) => Q.story.askFavour(v, String(task), count) });
+    if (v && Q.promises) list.push(...Q.promises.tools(v));
     return list;
   }
   // one conversation: the speaker answers, then the player may say more (a suggestion, or a line of their own)
@@ -109,7 +110,7 @@ export function createTalk(Q) {
       : f && f.by === v.id ? `${v.name} earlier asked the wayfarer to ${f.text}: ${f.got} of ${f.n} done so far.`
       : f ? `The wayfarer is already doing a favour for ${f.who}.`
       : adult ? `If the wayfarer offers help, ${v.name} may ask one small favour with the ask_favour tool, choosing what fits ${v.name}'s own worries.` : '';
-    converse(v.name, v.id, [`You are writing the spoken lines of ${v.name}, a villager.`, rules(v.name), WORLD, `Now: ${season()}. It is ${hour()}.`, who, X.soc?.brief(v), X.civic?.brief(v) + Q.street.brief(v), Q.legends?.brief(v), Q.missions?.brief(), loreSays(v, age), village(), wayfarer(), where(), Q.sites?.lore(), Q.foes?.brief(false), fav, past(v.id, v.name)].filter(Boolean).join('\n'),
+    converse(v.name, v.id, [`You are writing the spoken lines of ${v.name}, a villager.`, rules(v.name), WORLD, `Now: ${season()}. It is ${hour()}.`, who, X.soc?.brief(v), X.civic?.brief(v) + Q.street.brief(v), Q.promises?.about(v), Q.legends?.brief(v), Q.missions?.brief(), loreSays(v, age), village(), wayfarer(), where(), Q.sites?.lore(), Q.foes?.brief(false), fav, past(v.id, v.name)].filter(Boolean).join('\n'),
       paid ? `The wayfarer comes back to ${v.name} with the favour done.` : `The wayfarer walks up and greets ${v.name}.`,
       paid ? ['It was no trouble.', 'How are you faring?'] : ['How are you faring?', 'What have you seen out there?', ...(!f && adult ? ['Can I help with anything?'] : [])],
       tools(v, !f && !paid && adult), fallback, onEnd);

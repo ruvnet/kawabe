@@ -16,7 +16,7 @@ export function createHud({ sound, onPress, onMenu }) {
   restJoy(); addEventListener('resize', () => { if (joy.id === null) restJoy(); });
 
   // ---- keyboard
-  const KEY = { ' ': 'jump', j: 'a', enter: 'a', f: 'k', k: 'k', c: 'g', l: 'g', shift: 'b', x: 'x', r: 'wheel', z: 'z', 1: 'l', u: 'l', 2: 'n', i: 'n', 3: 'q', o: 'q', 4: 'w0', 5: 'w1', 6: 'w2', 7: 'w3', 8: 'w4', 9: 'w5', 0: 'w6', b: 'build', tab: 'build', m: 'map', p: 'eyes',  '/': 'say', n: 'say', v: 'h', g: 'hook', '`': 'arrow', '-': 'arrow', t: 'wing', y: 'eagle', h: 'help', '?': 'help', escape: 'menu' };
+  const KEY = { ' ': 'jump', j: 'a', enter: 'a', f: 'k', k: 'k', c: 'g', l: 'g', shift: 'b', x: 'x', r: 'wheel', z: 'z', 1: 'l', u: 'l', 2: 'n', i: 'n', 3: 'q', o: 'q', 4: 'w0', 5: 'w1', 6: 'w2', 7: 'w3', 8: 'w4', 9: 'w5', 0: 'w6', b: 'build', tab: 'build', m: 'map', p: 'eyes', '.': 'tell',  '/': 'say', n: 'say', v: 'h', g: 'hook', '`': 'arrow', '-': 'arrow', t: 'wing', y: 'eagle', h: 'help', '?': 'help', escape: 'menu' };
   const MOVE = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'q', 'e'];
   addEventListener('keydown', (e) => {
     if (!U.active || e.target.matches?.('textarea, input') || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -156,6 +156,11 @@ export function createHud({ sound, onPress, onMenu }) {
   $('#dlg').addEventListener('pointerdown', (e) => { if (e.target.closest('#dopt')) return; e.preventDefault(); advance(); });
   // a conversation whose lines arrive as they are spoken: the reply fills in, then the player may answer with a
   // suggestion, a line of their own, or one of the buttons. Words from outside are only ever set as text.
+  // said aloud, where the browser can hear and is allowed to: what it makes of it goes the same way as what is typed. Where it may not, the keyboard's own microphone does the same
+  function listen(Ear, inp, mic, then) {
+    if (mic.ear) { mic.ear.stop(); return; } let text = ''; const no = () => { U.deaf = true; mic.remove(); inp.placeholder = 'Use the microphone on your keyboard'; inp.focus(); };
+    try { const e = mic.ear = new Ear(); e.lang = navigator.language || 'en-US'; e.interimResults = true; e.maxAlternatives = 1; mic.classList.add('on'); inp.placeholder = 'Listening\u2026'; e.onresult = (r) => { text = [...r.results].map((q) => q[0].transcript).join(' ').slice(0, 140); inp.value = text; }; e.onerror = (r) => { if (/not-allowed|service/.test(r.error)) no(); }; e.onend = () => { mic.ear = null; mic.classList.remove('on'); if (!U.deaf) inp.placeholder = 'Say something\u2026'; if (text.trim()) then(text.trim()); }; e.start(); } catch { no(); }
+  }
   U.chat = (who, onEnd) => {
     if (U.dlg) close(true);
     const d = U.dlg = { chat: true, lines: [[who, '']], i: 0, n: 0, text: '', onEnd }, box = $('#dopt'), txt = $('#dtxt'), mine = () => U.dlg === d;
@@ -170,7 +175,7 @@ export function createHud({ sound, onPress, onMenu }) {
         inp.type = 'text'; inp.maxLength = 140; inp.placeholder = 'Say something\u2026'; inp.autocomplete = 'off'; inp.enterKeyHint = 'send'; inp.setAttribute('aria-label', 'Say something to ' + who); go.type = 'submit';
         f.onsubmit = (e) => { e.preventDefault(); const q = inp.value.trim(); if (!q) return; sound.sfx('ui'); inp.blur(); more(q); };
         inp.onkeydown = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(true); } };
-        f.append(inp, go); box.appendChild(f); if (!U.touch) try { inp.focus({ preventScroll: true }); } catch { /* focus is a convenience */ }
+        f.append(inp); const Ear = window.SpeechRecognition || window.webkitSpeechRecognition; if (Ear && !U.deaf) { const mic = el('button', 'btn mic'); mic.type = 'button'; mic.setAttribute('aria-label', 'Say it aloud'); mic.innerHTML = '<svg class="i"><use href="#i-mic"/></svg>'; mic.onclick = () => listen(Ear, inp, mic, (q) => { if (mine() && q) more(q); }); f.append(mic); } f.append(go); box.appendChild(f); if (!U.touch) try { inp.focus({ preventScroll: true }); } catch { /* focus is a convenience */ }
       }
       for (const o of opts || []) { const b = el('button', 'btn' + (o.pri ? ' pri' : ''), o.label); b.type = 'button'; b.onclick = () => { sound.sfx('ui'); close(true); o.act?.(); }; box.appendChild(b); }
     }
@@ -405,7 +410,7 @@ export function createHud({ sound, onPress, onMenu }) {
   $('#journal').addEventListener('click', (e) => { const call = e.target.closest('[data-arg]'); if (call) { sound.sfx('ui'); return onMenu(call.dataset.act + ':' + call.dataset.arg); } const kin = e.target.closest('[data-kin]'); if (kin) { sound.sfx('ui'); return onMenu('kin:' + kin.dataset.kin); } if (e.target.closest('[data-m]')) { sound.sfx('ui'); onMenu('close'); } });
   $('#shops').addEventListener('click', (e) => { const go = e.target.closest('[data-go]')?.dataset.go, nw = e.target.closest('[data-new]')?.dataset.new, vis = e.target.closest('[data-visit]')?.dataset.visit, hs = e.target.closest('[data-house]')?.dataset.house; if (vis) { sound.sfx('ui'); U.shops(false); book?.shops('visit', vis); } else if (hs || e.target.closest('[data-boy]')) { sound.sfx('ui'); book?.shops(hs ? 'house' : 'boy', hs); const y = $('#shops').scrollTop; U.shops(true, ...book.shopView()); $('#shops').scrollTop = y; } else if (e.target.closest('[data-m]')) { sound.sfx('ui'); U.shops(false); } else if (go) { sound.sfx('ui'); U.shops(false); book?.shops('go', go); } else if (nw) { sound.sfx('ui'); U.shops(false); book?.shops('new', nw); } });
   $('#mindsp').addEventListener('click', (e) => { if (e.target.closest('[data-m]')) { sound.sfx('ui'); onMenu('close'); } });
-  $('#b-eye').addEventListener('click', () => { sound.ensure(); onPress('eyes'); });
+  $('#b-eye').addEventListener('click', () => { sound.ensure(); onPress('eyes'); }); $('#b-tell').addEventListener('click', () => { sound.ensure(); onPress('tell'); });
   $('#mini').addEventListener('click', () => { sound.sfx('ui'); tab = 'map'; onPress('map'); });
   // the journal's last entry: the journey so far, told aloud on request. t: { text, can, tell(el, after) } or null
   U.tale = (t) => {

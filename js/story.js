@@ -241,7 +241,7 @@ export function createStory(Q) {
     v.hold = 1e9; v.yaw = Math.atan2(H.x - v.x, H.z - v.z); H.yaw = Math.atan2(v.x - H.x, v.z - H.z);     // they stop and turn to each other
     if (!paid && Q.street.cold(v, release)) return;
     const speak = () => { v.hold = 1e9; if (Q.voice?.takes(v, paid)) return Q.voice.converse(v, written, release); if (!Q.talk.can()) return written(); try { Q.talk.villager(v, paid, written, release); } catch (e) { console.warn('conversation could not start', e); written(); } };
-    if (paid || !Q.legends) return speak(); Q.legends.hail(v, speak, release);
+    if (!paid && Q.promises?.meet(v, () => (Q.legends ? Q.legends.hail(v, speak, release) : speak()), release)) return; if (paid || !Q.legends) return speak(); Q.legends.hail(v, speak, release);
   }
 
   // ---------------------------------------------------------------- what people can tell you, and ask of you
