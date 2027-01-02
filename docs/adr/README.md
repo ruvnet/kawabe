@@ -96,3 +96,4 @@ Why the engine is built as it is. Newest numbers are measured on a machine witho
 - [0092](0092-made-while-you-play.md) Made while you play
 - [0093](0093-weight-rock-water-and-lightning.md) Weight, rock, water and lightning
 - [0094](0094-falling-for-real.md) Falling for real
+- [0095](0095-the-speed-recorder.md) The speed recorder

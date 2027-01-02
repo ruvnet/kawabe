@@ -17,6 +17,7 @@ import { createKoi } from './koi.js';
 import { createCast } from './cast.js';
 import { meadowMap } from './meadow.js';
 import { growAll, createField } from './flora.js';
+import { createRecorder } from './recorder.js';
 import { createBench } from './bench.js';
 import { initBrain, DIM } from './brain.js';
 import { createAgents, ACT_LABEL, DRIVES } from './agents.js';
@@ -1171,6 +1172,7 @@ quest = createQuest({
   flora, M, built: (x, z) => !!occ[ci(Math.floor(x), Math.floor(z))] || !!roadCell[ci(Math.floor(x), Math.floor(z))],
   // a tree has been felled (or has grown again): its ground is free to walk and build on, or no longer
   treeGone, raze: (b) => demolish(b, true), get HALL() { return ground.HALL; },
+  record: () => (recorder.on ? recorder.stop() : recorder.last()?.s.length > 3 ? recorder.show() : recorder.start()), hail: () => recorder.hail(),
   fps: (next) => { if (next) { fpsAt = (fpsAt + 1) % 4; try { localStorage.setItem('kawabe-fps', String(fpsAt)); } catch { /* for this visit only */ } } return ['Auto', 'Up to 60', 'Steady 30', 'Every frame the screen shows'][fpsAt] + (fpsAt === 0 && steady ? ' (30)' : ''); },
   strikeSite: (x, z) => { let hit = false; for (const b of S.buildings) if (!b.done && !b.paused && Math.hypot(b.x - x, b.z - z) < (b.kind === 'bridge' ? b.fit.L / 2 + 3 : 5)) { b.t = Math.min(0.999, b.t + 0.07); hit = true; } return hit; },
   level: () => quality.level, cast,
@@ -1182,7 +1184,7 @@ quest = createQuest({
 pathCost = (k) => (quest.steer ? quest.steer.cost(k) : 1);
 roam = createRoam({ R, beyond, flora, low: LOW, homeGrass: () => rebuildGrass(), setChunks: (list) => { grassChunks = list; },
   homeBlocked: (x, z) => { const i = Math.floor(x), j = Math.floor(z); return i >= 0 && j >= 0 && i < N && j < N && !!(occ[ci(i, j)] || roadCell[ci(i, j)] || bare[ci(i, j)]); } });
-roam.onBlock = (list) => quest.quarry.add(list); roam.onFree = (list) => quest.quarry.remove(list); window.__roam = roam; roam.onFar = (w) => R.ranges.land(w, beyond.seed);
+roam.onBlock = (list) => { quest.quarry.add(list); recorder.note('new land'); }; roam.onFree = (list) => quest.quarry.remove(list); window.__roam = roam; roam.onFar = (w) => R.ranges.land(w, beyond.seed);
 await loading.stage(0.94, 'Finding the old places…', 0.955, 300);
 quest.load(restored ? brain.extra?.adv : null, restored);
 if (quest.sites.placedNow) S.dirtyRoads = true;             // old places have just taken ground: the village's paths are laid again round them
@@ -1211,7 +1213,7 @@ function frame(now) {
   if ((fpsAt === 2 || (fpsAt === 0 && steady)) && !window.__hold && now - last < 29) return requestAnimationFrame(frame);
   try { tick(now); if (++frameRun > 60) frameErrors = 0; }
   catch (e) { frameRun = 0; if (frameErrors++ < 5) console.error('frame error', e); if (frameErrors === 3) trouble('The game stopped drawing: ' + (e?.message || e)); }   // never fail silently
-  if (!opened && (++drawn >= 2 || frameErrors >= 3)) { opened = true; loading.done(); if (!window.__hold && !LAND && !navigator.webdriver && film && !film.seen()) film.offer({ welcome: true });      // the first time: the opening film is offered (and needs a tap, for its song)
+  if (!opened && (++drawn >= 2 || frameErrors >= 3)) { opened = true; loading.done(); setTimeout(() => recorder.hail(), 9000); if (!window.__hold && !LAND && !navigator.webdriver && film && !film.seen()) film.offer({ welcome: true });      // the first time: the opening film is offered (and needs a tap, for its song)
  if (!window.__hold) setTimeout(() => { R.matsynth.start(); }, 2600); }      // the card goes once the valley has really been drawn (or cannot be: then the trouble note must show). Once: on the far road it is brought back, and stays
   requestAnimationFrame(frame);
 }
@@ -1232,6 +1234,12 @@ function lookForRiver() {                                   // is any water befo
   for (let z = cam.tz - 60; z <= cam.tz + 60; z += 5) if (see(riverX(z), z)) return true; return see(POND.x, POND.z) || see(POND2.x, POND2.z);
 }
 let cpuAvg = 0; const bench = createBench({ R, quality, cpu: () => cpuAvg, toast });
+// what is going on, in a few words, for the speed recorder (js/recorder.js)
+const recorder = createRecorder({ toast, chip: () => `${R.chip.name}${R.lean ? ' lean' : ''}${LOW ? ' small' : ''}`, now: () => {
+  const H = quest.H, n = weather.now, f = [], far = H.x < -30 || H.z < -30 || H.x > 150 || H.z > 150, city = quest.city?.near(H.x, H.z, 20), near = (L, r) => { let c = 0; for (const v of L) if (!v.dead && Math.hypot(v.x - H.x, v.z - H.z) < r) c++; return c; }, people = near(S.villagers, 30), foes = near(quest.E, 22);
+  const put = (k, on) => { if (on) f.push(k); }; put('room', quest.room); put('town', city); put('home', !far); put('wild', far && !city); put('fight', quest.fightT > 0.5 || foes > 0); put('rain', n.rain > 0.3); put('snow', n.snow > 0.3 || n.lie > 0.4); put('night', S.nightF > 0.6); put('ride', H.ride); put('swim', quest.swim.on); put('boat', quest.boat.on); put('fly', quest.air.aloft); put('climb', quest.grip.on); put('crowd', people > 11); put('limp', H.rag || quest.limpN > 0); put('menu', quest.U.paused || quest.U.journalOpen || quest.U.atlasOpen || quest.U.dlg); put('fire', quest.fires.some(q => !q.gone && Math.hypot(q.x - H.x, q.z - H.z) < 14));
+  let place = city ? 'Kagari' : far ? 'the country' : 'Kawabe'; if (far && !city) { let bd = 90; for (const m of quest.atlas?.marks || []) if (m.name && m.x != null) { const d = Math.hypot(m.x - H.x, m.z - H.z); if (d < bd) { bd = d; place = 'near ' + m.name; } } }
+  return { flags: f, place: String(place).slice(0, 40), x: H.x, z: H.z, level: quality.level, size: Math.round(quality.scale * 100), people, foes, verts: Math.round((R.stats.verts || []).reduce((a, b) => a + (b || 0), 0) / 1000) }; } });
 // One line in the browser's console for whoever wants to know what the graphics are doing: near the start, a while later, and whenever the level or the picture's
 // size changes. On a computer the chip is also asked, one frame in eight, how long the frame took it (R.stats): the frame clock only sees how often the screen was served.
 let seen = 0; const PROBE = R.chip.desk || PC(), WARM = 60, r1 = (v) => (v == null ? null : +v.toFixed(1));
@@ -1246,7 +1254,7 @@ function tellGraphics(why, frame = ftAvg) {
     console.info('[kawabe] graphics ' + JSON.stringify({ why, chip: R.chip.name, says: [R.chip.vendor, R.chip.arch].filter(Boolean).join(' '), cores: R.chip.cores, small: LOW, lean: R.lean, level: quality.label, size: Math.round(quality.scale * 100), drawn: `${w}x${h}`, screen: `${W0}x${H0}`, dpr: +(window.devicePixelRatio || 1).toFixed(2), frames: seen, pace: steady ? 'steady 30' : ['auto', 'up to 60', 'steady 30', 'all'][fpsAt], screenHz: Math.round(1000 / pace.beat), every: pace.every, frame: r1(frame), code: r1(cpuAvg), chipMs: r1(s.gpu), doneMs: r1(s.done), passes: Object.fromEntries(Object.entries(s.ms).map(([k, v]) => [k, r1(v)])) }));
   } catch { /* a line for the curious; never in the way */ }
 }
-function tick(now) { if (bench.on) { last = now; return; } const t0 = performance.now(); try { step(now); } finally { cpuAvg += (performance.now() - t0 - cpuAvg) * 0.05; } }
+function tick(now) { if (bench.on) { last = now; return; } const t0 = performance.now(); recorder.begin(); try { step(now); } finally { if (recorder.on) recorder.frame(now, performance.now() - t0); cpuAvg += (performance.now() - t0 - cpuAvg) * 0.05; } }
 function step(now) {
   pane.w = canvas.clientWidth; pane.h = canvas.clientHeight;
   if (!window.__hold && drawn > 4 && quality.crawl(now - last)) ftAvg = 16;
@@ -1297,7 +1305,7 @@ function step(now) {
     }
   }
   quest?.hazards.step(dt); ground?.step(dt, S.speed); stepVillagers(dt * S.speed); civic.live(dt, atLeisure); quest?.street.tick(dt); quest?.animals.tick(dt);
-  for (let i = (window.__warp | 0) || 1; i > 0; i--) quest.update(dt);   // (__warp: test hook that runs the adventure faster than the clock)
+  recorder.mark('world'); for (let i = (window.__warp | 0) || 1; i > 0; i--) quest.update(dt); recorder.mark('play');   // (__warp: test hook that runs the adventure faster than the clock)
   }
   const qv = quest.view(); camKick = qv.kick;
 
@@ -1394,7 +1402,7 @@ function step(now) {
   if (filming) film.draw(dt, opaque);
   const snap = window.__snap || film?.grab; window.__snap = null; if (film) film.grab = null;      // GPU readback of this frame: the checks, or a video frame that could not be taken off the screen
   if (quest.U.atlasOpen && !snap) quest.atlas.frame(now);      // (the map covers the whole screen: the land behind it is not drawn)
-  else if (!window.__hold || snap || film?.mode === 'save' || (window.__step > 0 && window.__step--)) R.frame(G, opaque, wet, blended, snap);
+  else if (!window.__hold || snap || film?.mode === 'save' || (window.__step > 0 && window.__step--)) { recorder.mark('list'); R.frame(G, opaque, wet, blended, snap); recorder.mark('chip'); }
   if (filming && film.mode === 'live') film.draw2d(film.t);
 
   // world-anchored inspector: project, measure, clamp, flip below when there is no room above

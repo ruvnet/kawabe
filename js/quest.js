@@ -540,6 +540,7 @@ export function createQuest(X) {
     if (P?.solved && (e.type === 'foe' || e.type === 'still') && !Q.room && fallen.filter((q) => q.rag && !q.rag.asleep).length < lim) { const dx = e.x - H.x, dz = e.z - H.z, d = Math.hypot(dx, dz) || 1, w = Math.min(8, 2.6 + Math.hypot(e.kx || 0, e.kz || 0) * 0.75) / Math.sqrt(k); f.rag = createRag(P, e.obj.data, ms.as.body.joints, [dx / d * w, 1.6 + w * 0.22, dz / d * w], [dz / d * w * 0.55, (Math.random() - 0.5) * 3, -dx / d * w * 0.55], { floor: floorY, stones: Q.stonesNear, sea: (x, z) => groundY(x, z) < WATER_Y - 0.4 && Q.ice < 0.6, hit: (v) => { if (v > 7 && !(f.hitT > f.t)) { f.hitT = f.t + 0.3; sound.sfx('dull'); } } }); f.yaw = e.yaw; } return f;
   }
   function drawFallen(dt, opaque) {
+    Q.limpN = 0; for (const f of fallen) if (f.rag && !f.rag.asleep) Q.limpN++;
     for (const f of fallen) {
       if (f.rag) {
         f.t += dt; const r = f.rag; r.step(dt); const sink = clamp((f.t - 1 - (f.wait || 1.6)) / 0.7, 0, 1); if (sink > 0) { const by = dt / 0.7 * 0.7 * f.k; for (let i = 1; i < r.p.length; i += 3) r.p[i] -= by; if (!f.puffed) { f.puffed = true; burst(r.p[0], r.p[1] + 0.3, r.p[2], 7, [0.7, 0.68, 0.62], 2.6); } } f.x = r.p[0]; f.z = r.p[2]; f.y = r.p[1]; if (f.thing) { f.thing.x = f.x; f.thing.z = f.z; }
@@ -765,6 +766,7 @@ export function createQuest(X) {
     else if (a === 'season') { if (X.weather.lock == null) X.weather.hold('season', nextOf([null, 0, 1, 2, 3], X.weather.holdSeason)); U.menu(true, menuState()); }
     else if (a === 'sky') { X.weather.hold('sky', nextOf(SKIES, X.weather.holdKind)); U.menu(true, menuState()); }
     else if (a === 'gfx') { X.gfx(true); U.menu(true, menuState()); }
+    else if (a === 'record') { U.menu(false); X.record(); }
     else if (a === 'bench') { U.menu(false); X.measure(); }
     else if (a === 'sound') { sound.mute(sound.on); U.menu(true, menuState()); X.persist(); }
     else if (a === 'voices') { Q.voice.cycle(); U.menu(true, menuState()); X.persist(); }
