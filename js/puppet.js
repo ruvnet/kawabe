@@ -107,6 +107,23 @@ export function createPuppet() {
   }
   const place = (J, b) => { const p = PA[b]; rot(V0, D, p * 4, J[b * 3] - J[p * 3], J[b * 3 + 1] - J[p * 3 + 1], J[b * 3 + 2] - J[p * 3 + 2]); X[b * 3] = X[p * 3] + V0[0]; X[b * 3 + 1] = X[p * 3 + 1] + V0[1]; X[b * 3 + 2] = X[p * 3 + 2] + V0[2]; };
 
+  /* The skin laid on a body that is only falling (js/ragdoll.js): each bone is turned the shortest way from where its parent holds it to where its points are. R.p: 16 points in the world; m: the matrix he is drawn with */
+  const W3 = (R, m, i, o) => { const x = R.p[i * 3] - m[12], y = R.p[i * 3 + 1] - m[13], z = R.p[i * 3 + 2] - m[14]; for (let c = 0; c < 3; c++) { const a = m[c * 4], b = m[c * 4 + 1], d = m[c * 4 + 2]; o[c] = (a * x + b * y + d * z) / (a * a + b * b + d * d); } return o; }, A3 = new Float32Array(3), B3 = new Float32Array(3), C3 = new Float32Array(3), E3 = new Float32Array(3);
+  const frame = (o, i, rx, ry, rz, ux, uy, uz) => { let l = 1 / (Math.hypot(rx, ry, rz) || 1); rx *= l; ry *= l; rz *= l; const d = rx * ux + ry * uy + rz * uz; ux -= d * rx; uy -= d * ry; uz -= d * rz; l = 1 / (Math.hypot(ux, uy, uz) || 1); ux *= l; uy *= l; uz *= l; const fx = ry * uz - rz * uy, fy = rz * ux - rx * uz, fz = rx * uy - ry * ux, t = rx + uy + fz; let x, y, z, w; if (t > 0) { const k = 0.5 / Math.sqrt(t + 1); w = 0.25 / k; x = (uz - fy) * k; y = (fx - rz) * k; z = (ry - ux) * k; } else if (rx > uy && rx > fz) { const k = 2 * Math.sqrt(1 + rx - uy - fz); w = (uz - fy) / k; x = 0.25 * k; y = (ux + ry) / k; z = (fx + rz) / k; } else if (uy > fz) { const k = 2 * Math.sqrt(1 + uy - rx - fz); w = (fx - rz) / k; x = (ux + ry) / k; y = 0.25 * k; z = (fy + uz) / k; } else { const k = 2 * Math.sqrt(1 + fz - rx - uy); w = (ry - ux) / k; x = (fx + rz) / k; y = (fy + uz) / k; z = 0.25 * k; } o[i] = x; o[i + 1] = y; o[i + 2] = z; o[i + 3] = w; norm(o, i); };
+  function limp(Rg, m, J) {
+    W3(Rg, m, 0, A3); const px = A3[0], py = A3[1], pz = A3[2]; X[0] = px; X[1] = py; X[2] = pz;
+    W3(Rg, m, 10, A3); W3(Rg, m, 13, B3); W3(Rg, m, 1, C3); frame(D, 0, A3[0] - B3[0], A3[1] - B3[1], A3[2] - B3[2], C3[0] - px, C3[1] - py, C3[2] - pz);
+    W3(Rg, m, 4, A3); W3(Rg, m, 7, B3); W3(Rg, m, 2, C3); frame(D, SP * 4, A3[0] - B3[0], A3[1] - B3[1], A3[2] - B3[2], C3[0] - px, C3[1] - py, C3[2] - pz);
+    for (const [b, w] of [[SP2, 0.33], [SP1, 0.67]]) { for (let c = 0; c < 4; c++) D[b * 4 + c] = D[c]; T0[0] = D[SP * 4]; T0[1] = D[SP * 4 + 1]; T0[2] = D[SP * 4 + 2]; T0[3] = D[SP * 4 + 3]; toward(D, b * 4, T0, 0, w); place(J, b); } place(J, SP);
+    const swing = (b, from, dx, dy, dz, i, k, w = 1) => { W3(Rg, m, i, A3); W3(Rg, m, k, B3); rot(E3, D, from * 4, dx, dy, dz); let l = 1 / (Math.hypot(E3[0], E3[1], E3[2]) || 1); const ex = E3[0] * l, ey = E3[1] * l, ez = E3[2] * l; let tx = B3[0] - A3[0], ty = B3[1] - A3[1], tz = B3[2] - A3[2]; l = 1 / (Math.hypot(tx, ty, tz) || 1); arc(T1, ex, ey, ez, tx * l, ty * l, tz * l); if (w < 1) { T1[0] *= w; T1[1] *= w; T1[2] *= w; norm(T1, 0); } mul(D, b * 4, T1, 0, D, from * 4); place(J, b); };
+    const same = (b, a) => { for (let c = 0; c < 4; c++) D[b * 4 + c] = D[a * 4 + c]; place(J, b); };
+    swing(NECK, SP, 0, 1, 0, 2, 3, 0.5); swing(HEAD, SP, 0, 1, 0, 2, 3, 0.9);
+    for (const [s, a] of [[L, 4], [R, 7]]) { same(s.sh, SP); swing(s.arm, SP, s.x, 0, 0, a, a + 1); swing(s.fore, s.arm, s.x, 0, 0, a + 1, a + 2); same(s.hand, s.fore); }
+    for (const [s, a] of [[L, 10], [R, 13]]) { swing(s.up, 0, 0, -1, 0, a, a + 1); swing(s.leg, s.up, 0, -1, 0, a + 1, a + 2); same(s.foot, s.leg); rot(E3, D, s.leg * 4, 1, 0, 0); pre(D, s.foot * 4, axis(add, E3[0], E3[1], E3[2], 0.5)); place(J, s.toe); for (let c = 0; c < 4; c++) D[s.toe * 4 + c] = D[s.foot * 4 + c]; }
+    // remembered as an ordinary pose, so that whatever he does next begins from here
+    for (let b = NB - 1; b > 0; b--) { conj(T0, D, PA[b] * 4); mul(was, b * 4, T0, 0, D, b * 4); } for (let c = 0; c < 4; c++) was[c] = D[c]; for (let c = 0; c < 3; c++) wasH[c] = X[c] / J[1]; P.key = 'limp'; P.k = 9; P.speed = 0; P.gl = P.gr = P.sink = 0; P.px = null;
+  }
+
   // the knee turned outwards about the line from hip to ankle
   const knee = (J, s, a) => { const h = s.up * 3, b = s.leg * 3, c = s.foot * 3; let ux = X[c] - X[h], uy = X[c + 1] - X[h + 1], uz = X[c + 2] - X[h + 2]; const l = 1 / Math.max(1e-5, Math.hypot(ux, uy, uz)); axis(add, ux * l, uy * l, uz * l, -s.x * a); pre(D, s.up * 4, add); pre(D, s.leg * 4, add); rot(V0, add, 0, X[b] - X[h], X[b + 1] - X[h + 1], X[b + 2] - X[h + 2]); for (let k = 0; k < 3; k++) X[b + k] = X[h + k] + V0[k]; };
 
@@ -118,6 +135,8 @@ export function createPuppet() {
     const yaw = Math.atan2(m[8], m[10]); if (P.px === null) { P.px = m[12]; P.pz = m[14]; P.yaw = yaw; }
     const dx = m[12] - P.px, dz = m[14] - P.pz, gone = Math.hypot(dx, dz); let dy = yaw - P.yaw; if (dy > Math.PI) dy -= 2 * Math.PI; if (dy < -Math.PI) dy += 2 * Math.PI; P.px = m[12]; P.pz = m[14]; P.yaw = yaw;
     if (dt > 0) { let v = gone > 2 ? P.speed : gone / dt; if (v < 0.05 && req.amp > 0.3) { v = (req.amp > 1 ? CL.run.gait : CL.walk.gait * 1.6) * high * Math.min(1, req.amp); } P.speed += (v - P.speed) * Math.min(1, dt * 12); P.lean += (clamp(-dy / dt * P.speed * 0.012, -0.22, 0.22) - P.lean) * Math.min(1, dt * 6); }
+    const limpNow = req.rag; if (limpNow) { limp(limpNow, m, J); }
+    if (!limpNow) {
     // ---- the movement asked for
     let name = req.act, act = name ? ACTS[(WAYS[st.way] || {})[name] || name] : null; const clip = act ? CL[act.clip] : null, key = clip ? (act === ACTS[name] ? name : name + '/' + st.way) : 'gait';
     if (key !== P.key) {                                                  // a new one: remember how far the body is from it, and let that die away
@@ -170,6 +189,7 @@ export function createPuppet() {
     }
     if (act && act.fist) { const F = act.fist, p = warp(F.k, req.u != null ? req.u : Math.min(1, P.at / 0.5)), T = J[1], s = F.side === 'L' ? L : R, c = SP * 3, w = clamp(Math.abs(p), 0, 1), f = Math.max(0, p); for (let b = 0; b < NB; b++) X[b * 3 + 2] += p * 0.10 * T;
       const h = s.hand * 3, tx = X[c] + s.x * 0.04 * T, ty = X[c + 1] + F.up * T * (0.4 + 0.6 * f), tz = X[c + 2] + (p < 0 ? 0.12 : 0.30 + 0.42 * p) * T; limb(J, s.arm, s.fore, s.hand, X[h] + (tx - X[h]) * w, X[h + 1] + (ty - X[h + 1]) * w, X[h + 2] + (tz - X[h + 2]) * w); axis(T0, 0, 0, 1, 1.15 * s.x * -1); D.set(T0, s.hand * 4); }
+    P.push = push;
     // ---- in the saddle: the thighs lie along her sides, the feet hang where the stirrups would be, and the left hand has the reins
     if (req.ride) { const T = J[1]; for (const s of [L, R]) { limb(J, s.up, s.leg, s.foot, X[0] + s.x * 0.41 * T, X[1] - 0.66 * T, X[2] + 0.10 * T); const a = s.up * 3, b = s.leg * 3, c = s.foot * 3; let ux = X[c] - X[a], uy = X[c + 1] - X[a + 1], uz = X[c + 2] - X[a + 2]; const ul = 1 / Math.hypot(ux, uy, uz); ux *= ul; uy *= ul; uz *= ul; axis(add, ux, uy, uz, -s.x * 0.62); pre(D, s.up * 4, add); pre(D, s.leg * 4, add); rot(V0, add, 0, X[b] - X[a], X[b + 1] - X[a + 1], X[b + 2] - X[a + 2]); for (let k = 0; k < 3; k++) X[b + k] = X[a + k] + V0[k]; place(J, s.toe); } }
     // ---- in the water: the legs beat, straight behind him, or tread
@@ -213,11 +233,13 @@ export function createPuppet() {
       const e2 = P.solved ? Math.min(1, dt * 14) : 1; P.gl += (at(L.foot) - P.gl) * e2; P.gr += (at(R.foot) - P.gr) * e2; const drop = Math.min(P.gl, P.gr, 0); P.sink += (drop - P.sink) * e2;
       if (Math.abs(P.gl) + Math.abs(P.gr) + Math.abs(P.sink) > 0.004) { for (let b = 0; b < NB; b++) X[b * 3 + 1] += P.sink; for (const [s, g] of [[L, P.gl], [R, P.gr]]) { const f = s.foot, ty = X[f * 3 + 1] - P.sink + g; limb(J, s.up, s.leg, f, X[f * 3], ty, X[f * 3 + 2]); place(J, s.toe); } }
     }
+    }
+    const act = req.act && !limpNow ? ACTS[(WAYS[st.way] || {})[req.act] || req.act] : null, name = limpNow ? null : req.act, pr = limpNow ? 0 : req.props | 0, free = limpNow ? 0 : 1 - P.use, push = P.push || 0;
     // ---- the hands: where what is held sits, and the other hand on its shaft
     const items = o.items, main = items && items.main, G = body.grip; let shut = [0.35, 0.35];
     for (const [s, g, n] of [[R, G[0], 0], [L, G[1], 1]]) { if (n === 0 && main && st.carry === 'low' && free > 0.01) { axis(add, 1, 0, 0, 0.62 * free); pre(D, s.hand * 4, add); } const f = V1; rot(V0, D, s.hand * 4, g[0] - J[s.hand * 3], g[1] - J[s.hand * 3 + 1], g[2] - J[s.hand * 3 + 2]); f[0] = X[s.hand * 3] + V0[0]; f[1] = X[s.hand * 3 + 1] + V0[1]; f[2] = X[s.hand * 3 + 2] + V0[2]; const M = P.slot[n ? 'L' : 'R']; M[12] = f[0]; M[13] = f[1]; M[14] = f[2]; }
     const lead = main && main.side === 'L' ? L : R, other = lead === R ? L : R;
-    const two = main && main.shaft ? main : items && items.other && (pr & TOOL) ? items.other : null; if (two && o.detail > 0) {
+    const two = main && main.shaft ? main : items && items.other && (pr & TOOL) ? items.other : null; if (two && o.detail > 0 && !limpNow) {
       const M = P.slot[lead === R ? 'R' : 'L'], O = P.slot[lead === R ? 'L' : 'R']; rot(V2, D, lead.hand * 4, 0, 0, 1); let k = (O[12] - M[12]) * V2[0] + (O[13] - M[13]) * V2[1] + (O[14] - M[14]) * V2[2]; const [a, b] = two.shaft; k = act && act.lunge ? 0.62 - Math.max(0, push) * 0.12 : clamp(k, a, b); if (Math.abs(k) < 0.09) k = k < 0 || b < 0.1 ? -0.09 : 0.09;
       const tx = M[12] + V2[0] * k, ty = M[13] + V2[1] * k, tz = M[14] + V2[2] * k, far = Math.hypot(tx - O[12], ty - O[13], tz - O[14]); P.twoL += ((P.lanL > 0.3 || P.bell > 0.3 ? 0 : act && act.lunge ? 1 : P.use * step(0.50, 0.26, far)) - P.twoL) * Math.min(1, dt * 12 + (P.solved ? 0 : 1));
       if (P.twoL > 0.02) { const w = P.twoL, hx = X[other.hand * 3], hy = X[other.hand * 3 + 1], hz = X[other.hand * 3 + 2]; limb(J, other.arm, other.fore, other.hand, hx + (tx - O[12]) * w, hy + (ty - O[13]) * w, hz + (tz - O[14]) * w); O[12] += (tx - O[12]) * w; O[13] += (ty - O[13]) * w; O[14] += (tz - O[14]) * w; shut[lead === R ? 1 : 0] = 0.35 + 0.65 * w; }

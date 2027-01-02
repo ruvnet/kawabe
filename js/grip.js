@@ -63,6 +63,7 @@ export function createGrip(Q) {
         const down = Math.atan2(-g[0], -g[1]); if (H.hop || g[2] < (G.skid > 0 ? 1.2 : SLIDE) || (!G.skid && rise(down, 2) > -1.3) || Q.decks.some((d) => Math.abs(H.x - d.x) < d.hw && Math.abs(H.z - d.z) < d.hd && H.y > d.y - 0.4)) { if (G.skid > 0) { H.vx = H.gx || 0; H.vz = H.gz || 0; } G.skid = 0; loose = 0; return false; }
         if ((loose += dt) < 0.25 || H.st === 'attack') return false;
         const l = 1 / g[2], a = Math.atan(g[2]), px = -g[0] * l, pz = -g[1] * l; G.skid = Math.min(8, Math.max(G.skid, 1.2) + (23 * Math.sin(a) * 0.5 - 5) * dt); const v = G.skid * Math.cos(a), sx = mag > 0.1 ? Math.sin(yw) * mag * 1.6 : 0, sz = mag > 0.1 ? Math.cos(yw) * mag * 1.6 : 0; H.gx = px * v + sx; H.gz = pz * v + sz; const x0 = H.x, z0 = H.z; Q.moveBody(H, H.gx * dt, H.gz * dt); H.vx = (H.x - x0) / dt; H.vz = (H.z - z0) / dt; if (Math.hypot(H.vx, H.vz) < 0.3 * v) G.skid *= 0.8;
+        if (G.skid > 7.4 && g[2] > 1.9 && Q.death) { const v0 = G.skid; H.top = H.y; if (Q.death.limp([px * v0 * 0.7, -v0 * 0.5 + 1.5, pz * v0 * 0.7], [pz * 5, 0, -px * 5], 'slide')) { G.skid = 0; return true; } }      // (too fast to keep his feet: the mountain has him)
         H.y += (Q.floorY(H.x, H.z) - H.y) * Math.min(1, dt * 22); H.yaw += Q.angDiff(Math.atan2(px, pz), H.yaw) * Math.min(1, dt * 6); H.amp = 0; H.dip = Math.max(H.dip || 0, 0.55); if ((scrape -= dt) <= 0) { scrape = 0.09; grit(2, 0.07); if (Math.random() < 0.3) sound.sfx('step'); } return true;
       }
     }

@@ -44,7 +44,7 @@ export function createHazards(Q, weather) {
   function bolt(x, z, dmg, mine) {
     const near = !Q.room && Math.hypot(H.x - x, H.z - z) < 1.9, up = near && !mine && Q.storm?.raise, tip = up ? Q.storm.ends()?.sort((a, b) => b[1] - a[1])[0] : null, y = tip ? tip[1] : Q.floorY(x, z); if (tip) { x = tip[0]; z = tip[2]; }
     T.bolt = { x, y, z, t: 0.26, k: (Math.random() * bolts.length) | 0, yaw: Math.random() * 6 }; n.flash = 1; T.struck++; Q.shake = Math.max(Q.shake, 0.45); sound.sfx('thunder', 0); Q.burst(x, y + 0.3, z, 16, [1.4, 1.8, 2.6], 6);
-    if (!mine && !Q.storm?.take(up ? H.x : x, up ? H.z : z) && near) Q.hurt(2, x, z, 7);
+    if (!mine && !Q.storm?.take(up ? H.x : x, up ? H.z : z) && near) { Q.cause = 'bolt'; Q.hurt(2, x, z, 7); Q.cause = null; }
     for (const e of Q.E) if (!e.dead && Math.hypot(e.x - x, e.z - z) < 2.6 + (e.rad || 0)) { e.stun = Math.max(e.stun || 0, 1.6); Q.harm(e, dmg, 6, { x, z }); if (mine) Q.storm.gain(0.6); }
   }
   T.bolt2 = bolt; T.strike = (x, z) => strike(x, z);
