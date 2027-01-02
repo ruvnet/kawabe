@@ -14,7 +14,7 @@ export function createGrip(Q) {
   let want = 0, loose = 0, rest = 0, told = false, scrape = 0, n0 = [0, 0, 0];
   const T = 1.02, TURN = REACH * T / STAY;                 // how much rock goes by in one turn of the four holds
   const wild = (x, z) => !Q.city?.near(x, z, 6);
-  const can = () => !Q.room && !Q.cage && !H.ride && !Q.air.aloft && !Q.swim.on && !Q.boat.on && H.st !== 'dead' && H.st !== 'hurt' && !U.dlg && Q.cut <= 0;
+  const can = () => !H.aboard && !Q.room && !Q.cage && !H.ride && !Q.air.aloft && !Q.swim.on && !Q.boat.on && H.st !== 'dead' && H.st !== 'hurt' && !U.dlg && Q.cut <= 0;
   const lean = (x, z, e = 0.5) => { const gx = (Q.floorY(x + e, z) - Q.floorY(x - e, z)) / (2 * e), gz = (Q.floorY(x, z + e) - Q.floorY(x, z - e)) / (2 * e); return [gx, gz, Math.hypot(gx, gz)]; };
   const rise = (yw, d) => (Q.floorY(H.x + Math.sin(yw) * d, H.z + Math.cos(yw) * d) - Q.floorY(H.x, H.z)) / d;
   const grit = (n, s = 0.05) => { for (let i = 0; i < n; i++) Q.fxAdd('puff', { x: H.x + (Math.random() - 0.5) * 0.5, y: H.y + 0.1 + Math.random() * 0.3, z: H.z + (Math.random() - 0.5) * 0.5, vx: (Math.random() - 0.5) * 0.8, vz: (Math.random() - 0.5) * 0.8, vy: 0.2, g: 5, life: 0.5 + Math.random() * 0.3, s: s * (0.6 + Math.random()), col: [0.66, 0.62, 0.54] }); };

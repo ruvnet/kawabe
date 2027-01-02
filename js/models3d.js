@@ -3,7 +3,7 @@
 // What is where comes from whoever puts it up (js/city.js); which of it is seen, and how finely, is settled here, for the eye, for the sun and for the river.
 import { PROPDATA } from './propdata.js';
 import { fetchAgain } from './again.js';
-export const PROP_STRIDE = 16, SEAT = 40;
+export const PROP_STRIDE = 16, SEAT = 48;
 
 // the light is that of everything else (LIT in js/gfx.js), told only what the surface is and what of it shines
 export const litFor = (LIT) => {
@@ -17,11 +17,13 @@ export const PROPS = /* wgsl */`
 @group(1) @binding(1) var propSmp: sampler;
 struct PO { @builtin(position) pos: vec4f, @location(0) wpos: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) @interpolate(flat) look: vec2f };
 // a point lies in a box from -1 to 1; at: where the box stands (the middle of its foot) and how it is turned; size: half its width, its height, half its depth; look: lighter or darker, and how much its windows shine
-fn placed(p: vec3f, at: vec4f, size: vec3f) -> vec3f { let c = cos(at.w); let s = sin(at.w); let q = vec3f(p.x * size.x, (p.y * 0.5 + 0.5) * size.y, p.z * size.z); return vec3f(at.x + q.x * c + q.z * s, at.y + q.y, at.z - q.x * s + q.z * c); }
-@vertex fn vsProp(@location(0) p: vec4f, @location(1) n: vec4f, @location(2) uv: vec2f, @location(3) at: vec4f, @location(4) size: vec4f, @location(5) look: vec2f) -> PO {
-  var v: PO; v.wpos = placed(p.xyz, at, size.xyz); let c = cos(at.w); let s = sin(at.w); let m = n.xyz / vec3f(size.x, size.y * 0.5, size.z); v.n = normalize(vec3f(m.x * c + m.z * s, m.y, -m.x * s + m.z * c)); v.uv = uv; v.look = vec2f(size.w, look.x); v.pos = g.viewProj * vec4f(v.wpos, 1.0); return v;
+// tip: how it lies over, for what floats: about its width, about its length, and how high over its foot it turns
+fn tipped(v: vec3f, t: vec3f) -> vec3f { let a = cos(t.x); let b = sin(t.x); let c = cos(t.y); let d = sin(t.y); let u = vec3f(v.x * c - v.y * d, v.x * d + v.y * c, v.z); return vec3f(u.x, u.y * a - u.z * b, u.y * b + u.z * a); }
+fn placed(p: vec3f, at: vec4f, size: vec3f, tip: vec3f) -> vec3f { let c = cos(at.w); let s = sin(at.w); let k = vec3f(0.0, tip.z, 0.0); let q = tipped(vec3f(p.x * size.x, (p.y * 0.5 + 0.5) * size.y, p.z * size.z) - k, tip) + k; return vec3f(at.x + q.x * c + q.z * s, at.y + q.y, at.z - q.x * s + q.z * c); }
+@vertex fn vsProp(@location(0) p: vec4f, @location(1) n: vec4f, @location(2) uv: vec2f, @location(3) at: vec4f, @location(4) size: vec4f, @location(5) look: vec4f) -> PO {
+  var v: PO; v.wpos = placed(p.xyz, at, size.xyz, look.yzw); let c = cos(at.w); let s = sin(at.w); let m = tipped(n.xyz / vec3f(size.x, size.y * 0.5, size.z), look.yzw); v.n = normalize(vec3f(m.x * c + m.z * s, m.y, -m.x * s + m.z * c)); v.uv = uv; v.look = vec2f(size.w, look.x); v.pos = g.viewProj * vec4f(v.wpos, 1.0); return v;
 }
-@vertex fn vsPropShadow(@location(0) p: vec4f, @location(3) at: vec4f, @location(4) size: vec4f) -> @builtin(position) vec4f { return g.lightVP * vec4f(placed(p.xyz, at, size.xyz), 1.0); }
+@vertex fn vsPropShadow(@location(0) p: vec4f, @location(3) at: vec4f, @location(4) size: vec4f, @location(5) look: vec4f) -> @builtin(position) vec4f { return g.lightVP * vec4f(placed(p.xyz, at, size.xyz, look.yzw), 1.0); }
 @fragment fn fsProp(h: PO) -> @location(0) vec4f {
   let c = textureSample(propTex, propSmp, h.uv, 0); let q = textureSample(propTex, propSmp, h.uv, 1); let dpx = dpdx(h.wpos); let dpy = dpdy(h.wpos); let dux = dpdx(h.uv); let duy = dpdy(h.uv);
   if (under(h.wpos)) { discard; }
@@ -42,7 +44,7 @@ export function createProps({ device, LIT, bglG, bglS, HDR, SAMPLES, named }) {
   function pipes() {
     if (pipe) return pipe; const m = device.createShaderModule({ code: litFor(LIT) + PROPS }); named?.(['buildings and objects', m]);
     bgl = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: 2, texture: { viewDimension: '2d-array' } }, { binding: 1, visibility: 2, sampler: {} }] }); smp = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8, addressModeU: 'repeat', addressModeV: 'repeat' });
-    const buffers = [{ arrayStride: PROP_STRIDE, attributes: [{ shaderLocation: 0, offset: 0, format: 'snorm16x4' }, { shaderLocation: 1, offset: 8, format: 'snorm8x4' }, { shaderLocation: 2, offset: 12, format: 'unorm16x2' }] }, { arrayStride: SEAT, stepMode: 'instance', attributes: [{ shaderLocation: 3, offset: 0, format: 'float32x4' }, { shaderLocation: 4, offset: 16, format: 'float32x4' }, { shaderLocation: 5, offset: 32, format: 'float32x2' }] }], primitive = { topology: 'triangle-list', cullMode: 'none' }, depthStencil = { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' }, lay = (...g) => device.createPipelineLayout({ bindGroupLayouts: g });
+    const buffers = [{ arrayStride: PROP_STRIDE, attributes: [{ shaderLocation: 0, offset: 0, format: 'snorm16x4' }, { shaderLocation: 1, offset: 8, format: 'snorm8x4' }, { shaderLocation: 2, offset: 12, format: 'unorm16x2' }] }, { arrayStride: SEAT, stepMode: 'instance', attributes: [{ shaderLocation: 3, offset: 0, format: 'float32x4' }, { shaderLocation: 4, offset: 16, format: 'float32x4' }, { shaderLocation: 5, offset: 32, format: 'float32x4' }] }], primitive = { topology: 'triangle-list', cullMode: 'none' }, depthStencil = { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' }, lay = (...g) => device.createPipelineLayout({ bindGroupLayouts: g });
     pipe = { main: device.createRenderPipeline({ layout: lay(bglG, bgl, bglS), vertex: { module: m, entryPoint: 'vsProp', buffers }, fragment: { module: m, entryPoint: 'fsProp', constants: { EYE: 0, KIND: 0 }, targets: [{ format: HDR }] }, primitive, depthStencil, multisample: { count: SAMPLES } }),
       mirror: device.createRenderPipeline({ layout: lay(bglG, bgl, bglS), vertex: { module: m, entryPoint: 'vsProp', buffers }, fragment: { module: m, entryPoint: 'fsProp', targets: [{ format: HDR }] }, primitive, depthStencil }),
       shadow: device.createRenderPipeline({ layout: lay(bglG), vertex: { module: m, entryPoint: 'vsPropShadow', buffers }, primitive, depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less', depthBias: 2, depthBiasSlopeScale: 2.5 } }) };
@@ -85,7 +87,7 @@ export function createProps({ device, LIT, bglG, bglS, HDR, SAMPLES, named }) {
     }
     return B;
   }
-  let at = 0; const fill = (B) => { const calls = []; for (const b of B.values()) { const first = at; for (const q of b.list) { const w = at++ * (SEAT / 4); data[w] = q.x; data[w + 1] = q.y; data[w + 2] = q.z; data[w + 3] = q.yaw; data[w + 4] = q.size[0] / 2; data[w + 5] = q.size[1]; data[w + 6] = q.size[2] / 2; data[w + 7] = q.tone ?? 1; data[w + 8] = q.lit ?? 1; } calls.push([b.m, b.lod, b.list.length, first]); } return calls; };
+  let at = 0; const fill = (B) => { const calls = []; for (const b of B.values()) { const first = at; for (const q of b.list) { const w = at++ * (SEAT / 4); data[w] = q.x; data[w + 1] = q.y; data[w + 2] = q.z; data[w + 3] = q.yaw; data[w + 4] = q.size[0] / 2; data[w + 5] = q.size[1]; data[w + 6] = q.size[2] / 2; data[w + 7] = q.tone ?? 1; data[w + 8] = q.lit ?? 1; data[w + 9] = q.pitch || 0; data[w + 10] = q.roll || 0; data[w + 11] = q.pivot || 0; } calls.push([b.m, b.lod, b.list.length, first]); } return calls; };
   P.sort = ({ main, mirror, shadow }, eye, rich) => {      // all the views of a frame at once: the list on the graphics card is written one time
     P.calls = { main: [], mirror: [], shadow: [] }; if (!P.sets.size || !pipe) return; let n = 0; for (const l of P.sets.values()) n += l.length; n *= 3; if (n > cap) { cap = n + 60; data = new Float32Array(cap * SEAT / 4); inst?.destroy(); inst = device.createBuffer({ size: cap * SEAT, usage: VB }); } at = 0;
     if (main) P.calls.main = fill(see(main, eye, rich)); if (mirror) P.calls.mirror = fill(see(mirror, eye, rich, { worse: 1, far: 110 })); if (shadow) P.calls.shadow = fill(see(shadow, eye, rich, { worse: 1, shadow: true, far: 120 })); if (at) device.queue.writeBuffer(inst, 0, data, 0, at * SEAT / 4);

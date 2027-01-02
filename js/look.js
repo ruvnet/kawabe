@@ -17,7 +17,7 @@ export function gradeFor({ warm, amb, morning, low = 0, autumn, snow, bloom }) {
 }
 
 // 3 everything, with a true mirror for the water; 2 everything but that; 1 the scene and its surfaces alone; 0 plain colours (gfx.js has the list).
-// Left to itself it starts at the top on a computer and at 2 on a phone. Whatever the level, the first thing given up when a device falls behind is
+// Left to itself it starts at the top everywhere (on a phone with a smaller picture), and comes down from there where it must. Whatever the level, the first thing given up when a device falls behind is
 // sharpness: the picture is drawn a little smaller and sharpened. Only when that is not enough does the level drop. After ten good seconds it tries one step back up.
 //
 // A computer's screen with small pixels (a Mac's, most of all) is its own case: `screen.dense`. Two of its pixels are as wide as one on an ordinary monitor, so a
@@ -44,7 +44,7 @@ export function gradeFor({ warm, amb, morning, low = 0, autumn, snow, bloom }) {
 const KEY = 'kawabe-gfx', NAMES = ['Low', 'Medium', 'High', 'Ultra'], SCALES = [1, 0.88, 0.77, 0.68, 0.6], DENSE = [1, 0.85, 0.72, 0.61, 0.52];
 export function createQuality(slow, screen = null) {
   const dense = !!(screen && screen.dense), S = dense ? DENSE : SCALES, deep = dense ? S.length - 1 : 3, back = dense ? 2 : 1;      // deep: the last step before a level is given up; back: where the next level starts
-  let want = 'auto', auto = slow ? 2 : 3, at = slow ? 1 : 0, late = 0, good = 0, bad = 0, tried = 99, rest = 0;
+  let want = 'auto', auto = 3, at = slow ? 2 : 0, late = 0, good = 0, bad = 0, tried = 99, rest = 0;
   const top = auto, regain = !!(screen && screen.regain); let calm = 0, barred = 0, bar = 400, trial = 0;      // regain: how long all has been well at full size, how long the level above is left alone, and whether one is on trial
   if (dense && screen.px > 0 && screen.start > 0) { const k = S.findIndex(s => screen.px * s * s <= screen.start); at = k < 0 ? deep - 1 : Math.min(deep - 1, k); if (at > 0) good = 9; }      // (a guess is checked sooner than a finding: after four good seconds, not ten)
   if (screen && screen.ultra) want = 3;      // a computer begins at Ultra (the picture's size still follows the frame clock); a choice made before stands
@@ -72,6 +72,8 @@ export function createQuality(slow, screen = null) {
       }
     },
     crawl(ms) { if (want !== 'auto' || auto === 0) return false; bad = ms > 85 && ms < 4000 ? bad + 1 : Math.max(0, bad - 1); if (bad < 6) return false; bad = 0; auto--; return true; },      // hardly moving at all: do not wait for the average
+    // what the start screen shows and sets (js/start.js): Ultra there means the top, left free to ease off where the device falls behind; the others are kept as chosen
+    get picked() { return want === 'auto' ? 3 : want; }, pick(k) { want = k === 3 ? (screen && screen.ultra ? 3 : 'auto') : k; if (want === 'auto') auto = 3; late = good = bad = 0; try { localStorage.setItem(KEY, String(want)); } catch {} },
     cycle() { want = want === 'auto' ? 3 : want === 0 ? 'auto' : want - 1; late = good = 0; try { localStorage.setItem(KEY, String(want)); } catch {} return q.label; },
   };
   return q;

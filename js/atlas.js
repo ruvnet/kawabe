@@ -181,15 +181,16 @@ export function createAtlas(Q) {
   A.picture = async () => { look(); const c = await big.picture({ season, time: 1 }); const g = c.getContext('2d'); inkOver(performance.now()); g.drawImage(over, 0, 0, c.width, c.height); return c; };
   addEventListener('resize', soil);
   // ---------------------------------------------------------------- the small one, in the corner: the same land, a few times a second and only when something has moved
-  let small = null, was = ''; A.mini = (gl, cv, view) => {
+  // a small map that goes with him: one in the corner, and one on the start screen
+  const cornerMap = () => { let small = null, was = ''; const f = (gl, cv, view) => {
     if (A.broken || A.open || !window.__roam || (!A.draw && !A.make())) return false; if (!small) { small = A.draw.sheet(gl, true); if (!small) { A.broken = true; return false; } } tell(false); const w = gl.clientWidth || 96, dpr = Math.min(2, devicePixelRatio || 1), span = view.span, sig = [H.x.toFixed(0), H.z.toFixed(0), span, season, A.draw.stamp, w].join(); small.look({ x: H.x, z: H.z, span, yaw: 0, tilt: 0 }, w, w, dpr); if (sig !== was || small.want > 0) { if (waits < 2) { was = sig; small.draw({ season, time: 0 }); waits++; R.device.queue.onSubmittedWorkDone().then(() => { waits--; }, () => { waits = 0; }); } }
     const c = cv.getContext('2d'), W = Math.round(w * dpr); if (cv.width !== W) cv.width = cv.height = W; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, w); const R2 = w / 2 - 9, put = (x, z) => { const [a, b] = small.at(x, z), dx = a - w / 2, dy = b - w / 2, d = Math.hypot(dx, dy); return d > R2 ? [w / 2 + dx / d * R2, w / 2 + dy / d * R2, true] : [a, b, false]; };
     if (Q.way?.path) { c.lineWidth = 2; c.strokeStyle = 'rgba(176,58,32,.9)'; c.beginPath(); let n = 0; for (let i = 0; i < Q.way.path.length; i += 3) { const [x, y] = small.at(Q.way.path[i], Q.way.path[i + 2]); if (x < -20 || y < -20 || x > w + 20 || y > w + 20) { n = 0; continue; } n++ ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); }
     const L = A.marks.filter((m) => m.imp >= 3 && m.cat !== 'memory').map((m) => [m, put(m.x, m.z)]).filter(([m, p]) => !p[2] || (m.imp >= 8 && !m.nopin) || m.kind === 'way').sort((a, b) => a[0].imp - b[0].imp); for (const [m, p] of L.slice(-14)) seal(c, p[0], p[1], p[2] ? 5 : m.imp >= 8 ? 7.5 : 6.2, m.cat, m.icon, { alpha: p[2] ? 0.9 : 1 });
     if (goal) { const p = put(goal.x, goal.z), t = (performance.now() / 1500) % 1; c.lineWidth = 2; c.strokeStyle = '#c4472c'; c.beginPath(); c.arc(p[0], p[1], 7 + 3 * Math.sin(t * 6.28), 0, 6.2832); c.stroke(); }
     c.save(); c.translate(w / 2, w / 2); c.rotate(Math.PI - H.yaw); c.fillStyle = '#b03a20'; c.strokeStyle = '#fff6e2'; c.lineWidth = 2; c.lineJoin = 'round'; c.beginPath(); c.moveTo(0, -7.5); c.lineTo(5.200, 6); c.lineTo(0, 3); c.lineTo(-5.200, 6); c.closePath(); c.stroke(); c.fill(); c.restore(); return true;
-  };
-  A.corner = () => small;
+  }; f.sheet = () => small; return f; };
+  A.mini = cornerMap(); A.preview = cornerMap(); A.corner = () => A.mini.sheet();
   A.save = () => ({ v: 1, taste: mind.save(), been: Object.fromEntries(Object.entries(A.been).slice(-400)), mem: A.mem.map((m) => [m.t, m.s, m.d, m.x, m.z]) });
   A.load = (d) => { A.mem = []; A.been = {}; memN = 0; if (!d || d.v !== 1) return; mind.load(d.taste); for (const [k, v] of Object.entries(d.been || {})) A.been[k] = v | 0 || 1; for (const m of Array.isArray(d.mem) ? d.mem : []) if (Array.isArray(m) && Number.isFinite(m[3]) && Number.isFinite(m[4])) A.mem.push({ n: ++memN, t: String(m[0]), s: String(m[1] || ''), d: String(m[2] || ''), x: m[3], z: m[4] }); };
   A.pick = (id) => { const m = byId.get(id); if (m) pick(m, true); }; A.find = (q) => { search.value = q; find(); return A.found; }; A.fly = fly; void INKS; void WATER_Y; void labels;

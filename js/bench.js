@@ -15,11 +15,11 @@ export function createBench({ R, quality, cpu, toast }) {
     if (on) return null; await next(); on = true;                    // (a frame has just been drawn; from here the world stands still)
     const out = [], rows = [['Level', 'One frame', 'Could draw']];
     try {
-      for (const level of opts.levels || [3, 2, 1, 0]) { show([...rows, [quality.names[level], '…', '']], 'Measuring. Hold still for a few seconds.'); const ms = await one(level, 1); out.push({ level, ms: +ms.toFixed(2), ...(R.stats.cull || {}), verts: R.stats.verts }); rows.push([quality.names[level], ms.toFixed(1) + ' ms', Math.min(999, Math.round(1000 / ms)) + ' a second']); }
+      for (const level of opts.levels || [3, 2, 1, 0]) { if (opts.step) { opts.step(level, out); await next(); } else show([...rows, [quality.names[level], '…', '']], 'Measuring. Hold still for a few seconds.'); const ms = await one(level, 1); out.push({ level, ms: +ms.toFixed(2), ...(R.stats.cull || {}), verts: R.stats.verts }); rows.push([quality.names[level], ms.toFixed(1) + ' ms', Math.min(999, Math.round(1000 / ms)) + ' a second']); }
       // time for one frame in sixty a second, with a fifth to spare. Most of the cost goes by the pixel, so a smaller picture is reckoned from the full one
       let pick = null; for (const o of out) { const s = (quality.dense ? quality.steps : [1, 0.88, 0.77]).find(k => o.ms * (0.25 + 0.75 * k * k) <= 13.3);      /* (a screen with small pixels may give up more of them: js/look.js) */ if (s) { pick = { level: o.level, scale: s }; break; } }
       if (!pick) pick = { level: 0, scale: 0.77 }; if (!opts.dry) quality.choose(pick.level, pick.scale);
-      const [w, h] = R.full; show(rows, `Chosen: ${quality.names[pick.level]}${pick.scale < 1 ? ` at ${Math.round(pick.scale * 100)}% size, sharpened` : ''}. Screen ${w} × ${h}, game code ${cpu().toFixed(1)} ms a frame. ${R.chip ? R.chip.name + '. ' : ''}You can change it under Graphics.`, true); return { out, pick, cpu: cpu(), size: [w, h] };
+      const [w, h] = R.full; if (!opts.step) show(rows, `Chosen: ${quality.names[pick.level]}${pick.scale < 1 ? ` at ${Math.round(pick.scale * 100)}% size, sharpened` : ''}. Screen ${w} × ${h}, game code ${cpu().toFixed(1)} ms a frame. ${R.chip ? R.chip.name + '. ' : ''}You can change it under Graphics.`, true); return { out, pick, cpu: cpu(), size: [w, h] };
     } catch (e) { toast('Could not measure: ' + (e?.message || e)); return null; } finally { on = false; }
   }
   return { run, get on() { return on; } };

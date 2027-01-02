@@ -263,7 +263,7 @@ export function createFilm(host) {
   F.screen = screen;
   const card = (html) => { const D = screen(); D.card.innerHTML = html || ''; D.card.hidden = !html; D.root.classList.toggle('asking', !!html); document.body.classList.toggle('offering', !!html); return D.card; };
   F.card = card;
-  F.close = () => { const D = screen(); card(''); D.root.hidden = true; D.g.clearRect(0, 0, D.cv.width, D.cv.height); };
+  F.close = () => { const D = screen(); card(''); D.root.hidden = true; D.g.clearRect(0, 0, D.cv.width, D.cv.height); F.onshut?.(); };
 
   // ---- playing it
   F.load = async () => { const b = await bytes(SONG); if (!songURL) songURL = URL.createObjectURL(new Blob([b], { type: 'audio/mpeg' })); if (!audio) { audio = new Audio(); audio.preload = 'auto'; audio.src = songURL; } };
@@ -330,5 +330,7 @@ export function createFilm(host) {
     fl.addEventListener('click', () => F.offer({ flight: true }));
     sv.addEventListener('click', () => { endClip(); F.saver?.(); });
   };
+  // straight into the film, from the tap that began the game (js/start.js). Where it cannot be streamed, the card waits with it
+  F.enter = () => { F.offer({ welcome: true }); if (clip?.streams) startClip(); };
   return F;
 }

@@ -1,0 +1,51 @@
+// The start screen (docs/adr/0098): what somebody sees when the valley has opened, before they are in it. Go on, or begin; play with others; the map, which is the real one; and how fine the picture is, with a
+// check that draws the view behind this page at every level and says what this phone or computer makes of it. The valley goes on living behind it.
+import { pics } from './pics.js';
+const el = (t, c, text) => { const e = document.createElement(t); if (c) e.className = c; if (text != null) e.textContent = text; return e; };
+export function createStart({ Q, X, film, quality, bench, had, place, loading }) {
+  const S = { on: false }, { U, H, sound } = Q; let root = null, parts = {}, timer = 0, back = null, checked = null, raf = 0;
+  const big = () => matchMedia('(min-width: 860px)').matches, LEVELS = [[0, 'Low'], [1, 'Medium'], [2, 'High'], [3, 'Ultra']];
+  const SAY = ['Plain colours. Kindest to a battery.', 'Light, surfaces and shadows.', 'Nearly everything. Soft shadows, mist, living grass.', 'Everything there is: mirrors in the water, light through mist, every leaf.'];
+  function build() {
+    root = el('section'); root.id = 'start'; root.tabIndex = -1; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Kawabe: start');
+    root.innerHTML = `<header><p lang="ja" aria-hidden="true">川辺</p><h1>Kawabe</h1><em>A river, a hamlet, and a very long year</em></header>
+      <div class="s-sheet"><button type="button" class="s-go"><span class="s-face" aria-hidden="true"><img data-pic="traveler" alt=""></span><span class="s-txt"><b></b><small></small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l9 8-9 8"/></svg></button>
+      <div class="s-ask" hidden><p>This lets go of the valley you have, and everybody in it. It cannot be undone.</p><div><button type="button" class="s-keep">Keep my valley</button><button type="button" class="s-wipe">Start again</button></div></div>
+      <div class="s-row"><button type="button" data-s="new"><img data-pic="village" alt=""><b>New game</b></button><button type="button" data-s="with"><img data-pic="journey" alt=""><b>Play together</b><small></small></button><button type="button" data-s="film"><img data-pic="day" alt=""><b>Opening film</b></button></div>
+      <div class="s-gfx" role="radiogroup" aria-label="Picture quality"><h2>Picture quality</h2><div class="s-seg"></div><p class="s-say" aria-live="polite"></p><div class="s-chk"><button type="button" class="s-check">Check this device</button><button type="button" class="s-use" hidden></button></div></div>
+      <footer><button type="button" data-s="sound"></button><button type="button" data-s="look">Your look</button><button type="button" data-s="help">Controls</button></footer></div>
+      <button type="button" class="s-map"><span class="s-view"><canvas class="g"></canvas><canvas class="o"></canvas></span><span class="s-cap"><b>Map</b><small></small></span></button>`;
+    document.body.append(root); const $ = (q) => root.querySelector(q); parts = { go: $('.s-go'), t: $('.s-go b'), s: $('.s-go small'), face: $('.s-face'), ask: $('.s-ask'), row: $('.s-row'), seg: $('.s-seg'), say: $('.s-say'), check: $('.s-check'), use: $('.s-use'), map: $('.s-map'), g: $('.s-map .g'), o: $('.s-map .o'), cap: $('.s-cap small'), with: $('[data-s="with"] small'), sound: $('[data-s="sound"]'), fresh: $('[data-s="new"]') };
+    for (const [k, n] of LEVELS) { const b = el('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.l = k; b.append(el('b', '', n), el('small')); b.onclick = () => { sound.sfx('ui'); quality.pick(k); grade(); }; parts.seg.append(b); }
+    parts.seg.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const k = Math.max(0, Math.min(3, quality.picked + d)); quality.pick(k); grade(); parts.seg.children[k].focus(); });
+    parts.fresh.hidden = !had; parts.go.onclick = () => { if (had || S.been) return hide(); hide(); if (film && !film.seen()) film.enter(); };
+    parts.fresh.onclick = () => { sound.sfx('ui'); parts.ask.hidden = false; $('.s-keep').focus({ preventScroll: true }); parts.ask.scrollIntoView({ block: 'nearest' }); };
+    $('.s-keep').onclick = () => { parts.ask.hidden = true; parts.fresh.focus({ preventScroll: true }); }; $('.s-wipe').onclick = () => { try { sessionStorage.setItem('kawabe-begin', '1'); } catch { /* it opens on this page again */ } X.newGame(); };
+    $('[data-s="with"]').onclick = () => aside('company', () => Q.company.panel(true), () => !document.querySelector('#company:not([hidden])')); $('[data-s="film"]').onclick = () => { S.hush(true); film.onshut = () => { film.onshut = null; S.hush(false); }; film.offer(); };
+    $('[data-s="look"]').onclick = () => { hide(); Q.menu('look'); }; $('[data-s="help"]').onclick = () => aside('help', () => U.help(true), () => !U.helpOpen); parts.sound.onclick = () => { sound.ensure(); sound.mute(sound.on); X.persist(); words(); };
+    parts.map.onclick = () => aside('map', () => Q.press('map'), () => !U.atlasOpen); parts.check.onclick = check; parts.use.onclick = () => { quality.pick(+parts.use.dataset.l); parts.use.hidden = true; grade(); sound.sfx('ui'); };
+    root.addEventListener('keydown', (e) => { if (e.key !== 'Tab') e.stopPropagation(); if (e.key === 'Escape' && !parts.ask.hidden) parts.ask.hidden = true; }); pics(root);
+  }
+  // another page of the game comes forward; when it is shut, this one is there again
+  function aside(name, open, shut) { sound.ensure(); S.hush(true); open(); clearInterval(back); back = setInterval(() => { if (!shut()) return; clearInterval(back); back = null; if (S.on) S.hush(false); }, 250); }
+  S.hush = (on) => { root.hidden = on; document.body.classList.toggle('starting', !on); U.starting = !on; if (!on) { words(); tick(); root.focus({ preventScroll: true }); } };
+  function words() {
+    const w = X.weather, p = place(), n = Q.look2.called || ''; parts.t.textContent = had || S.been ? 'Continue' : 'Begin'; parts.s.textContent = had || S.been ? [n, `Level ${Q.path.lv || 1}`, `${w.season}, day ${X.S.day}`, p].filter(Boolean).join(' \u00b7 ') : 'The year bell is silent. Somebody ought to ask why.'; parts.sound.textContent = `Sound ${sound.on ? 'on' : 'off'}`;
+    let face = null; try { face = localStorage.getItem('kawabe-portrait'); } catch { /* none kept */ } if (face && /^data:image\//.test(face)) { const im = parts.face.querySelector('img'); im.removeAttribute('data-pic'); im.src = face; }
+    const W = Q.company?.wire, here = W?.state === 'on' ? W.about().length : 0; parts.with.textContent = !W || W.state === 'none' ? 'Sign in to join' : W.state !== 'on' ? 'Looking\u2026' : here ? `${here} here now` : 'Nobody else yet'; parts.cap.textContent = p === 'Kawabe' ? 'You are at home, by the river' : `You are ${/^near|^the /.test(p) ? '' : 'at '}${p}`.replace('You are the ', 'You are in the ');
+  }
+  function grade() {
+    const k = quality.picked, now = quality.level; for (const b of parts.seg.children) { const on = +b.dataset.l === k; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; const c = checked?.find((o) => o.level === +b.dataset.l); b.lastChild.textContent = c ? `${Math.min(120, Math.round(1000 / c.ms))} fps` : ''; b.classList.toggle('well', !!c && c.ms <= 22); b.classList.toggle('slow', !!c && c.ms > 36); }
+    parts.say.textContent = now < k ? `${SAY[k]} Just now it is drawn as ${quality.names[now]}, so that it stays smooth.` : SAY[k] + (k === 3 && !checked ? ' If your device falls behind, it eases off by itself.' : '');
+  }
+  // each level is drawn for a moment, as it would be in play (js/bench.js), and what would suit this device is offered, not forced
+  async function check() {
+    if (bench.on) return; parts.check.disabled = true; parts.use.hidden = true; checked = []; root.classList.add('checking'); const r = await bench.run({ dry: true, step: (level, out) => { checked = out.slice(); grade(); parts.say.textContent = level == null ? '' : `Drawing the valley at ${quality.names[level]}\u2026`; } }); root.classList.remove('checking'); parts.check.disabled = false; parts.check.textContent = 'Check again'; if (!r) return grade();
+    checked = r.out; grade(); const ok = (o) => o.ms <= 30, mine = checked.find((o) => o.level === quality.picked), best = checked.find(ok) || checked[checked.length - 1], n = (o) => Math.min(120, Math.round(1000 / o.ms)); if (mine && ok(mine)) parts.say.textContent = `${quality.names[mine.level]} suits this device: it can draw it ${n(mine)} times a second.`; else { parts.say.textContent = `${quality.names[quality.picked]} is a lot for this device (${n(mine)} a second). ${quality.names[best.level]} runs at ${n(best)}.`; if (best.level !== quality.picked) { parts.use.hidden = false; parts.use.dataset.l = best.level; parts.use.textContent = `Use ${quality.names[best.level]}`; } }
+  }
+  function tick() { clearTimeout(timer); if (!S.on || root.hidden) return; if (!bench.on) { if (Q.atlas?.preview && parts.g.clientWidth) { Q.mapNow?.(); if (!Q.atlas.preview(parts.g, parts.o, { span: big() ? 260 : 190 })) parts.map.classList.add('bare'); else parts.map.classList.remove('bare'); } const W = Q.company?.wire; if (W) words(); } timer = setTimeout(tick, 900); }
+  let t0 = 0; const turn = (t) => { if (!S.on) return; raf = requestAnimationFrame(turn); const dt = Math.min(0.1, (t - t0) / 1000); t0 = t; if (!root.hidden && !bench.on && !matchMedia('(prefers-reduced-motion: reduce)').matches) X.cam.yaw += dt * 0.035; };
+  function hide() { if (!S.on) return; S.on = false; S.been = true; clearTimeout(timer); clearInterval(back); cancelAnimationFrame(raf); sound.ensure(); sound.sfx('page'); U.starting = false; document.body.classList.remove('starting'); root.classList.add('gone'); setTimeout(() => { root.hidden = true; }, 420); document.activeElement?.blur?.(); X.canvas?.focus?.({ preventScroll: true }); S.onleave?.(); }
+  S.show = () => { if (!root) build(); S.on = true; root.classList.remove('gone'); grade(); S.hush(false); t0 = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(turn); requestAnimationFrame(() => root.classList.add('on')); void loading; };
+  S.hide = hide; S.check = check; return S;
+}

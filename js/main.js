@@ -19,6 +19,7 @@ import { meadowMap } from './meadow.js';
 import { growAll, createField } from './flora.js';
 import { createRecorder } from './recorder.js';
 import { createBench } from './bench.js';
+import { createStart } from './start.js';
 import { initBrain, DIM } from './brain.js';
 import { createAgents, ACT_LABEL, DRIVES } from './agents.js';
 import { createLineage } from './lineage.js';
@@ -66,6 +67,7 @@ function trouble(msg) { const el = $('#trouble'); if (!el || !el.hidden) return;
 // chip is, and `judge` below answers it before anything is built).
 const COARSE = matchMedia('(pointer: coarse)').matches, TIGHT = Math.min(innerWidth, innerHeight) < 700; let LOW = COARSE || TIGHT;
 let R, brain;
+const HAD = (() => { try { return Object.keys(localStorage).some((k) => k.startsWith('kawabe-save-v7')); } catch { return false; } })();      // was there a game before this one?
 loading.step(0.05, 'Waking the graphics…', 0.11, 900);
 const brainSoon = initBrain(); brainSoon.catch(() => {});     // RuVector and rvlite are fetched while the graphics start, not after
 try {
@@ -1213,7 +1215,8 @@ function frame(now) {
   if ((fpsAt === 2 || (fpsAt === 0 && steady)) && !window.__hold && now - last < 29) return requestAnimationFrame(frame);
   try { tick(now); if (++frameRun > 60) frameErrors = 0; }
   catch (e) { frameRun = 0; if (frameErrors++ < 5) console.error('frame error', e); if (frameErrors === 3) trouble('The game stopped drawing: ' + (e?.message || e)); }   // never fail silently
-  if (!opened && (++drawn >= 2 || frameErrors >= 3)) { opened = true; loading.done(); setTimeout(() => recorder.hail(), 9000); if (!window.__hold && !LAND && !navigator.webdriver && film && !film.seen()) film.offer({ welcome: true });      // the first time: the opening film is offered (and needs a tap, for its song)
+  if (!opened && (++drawn >= 2 || frameErrors >= 3)) { opened = true; loading.done(); setTimeout(() => recorder.hail(), 9000); if (!window.__hold && !LAND && (!navigator.webdriver || window.__start)) begin();      // the start screen; for somebody new, the opening film comes after its first button
+
  if (!window.__hold) setTimeout(() => { R.matsynth.start(); }, 2600); }      // the card goes once the valley has really been drawn (or cannot be: then the trouble note must show). Once: on the far road it is brought back, and stays
   requestAnimationFrame(frame);
 }
@@ -1233,6 +1236,13 @@ function lookForRiver() {                                   // is any water befo
   if (seaNow) { const fx = cam.tx - eyeNow[0], fz = cam.tz - eyeNow[2], l = Math.hypot(fx, fz) || 1; if (seaAbout.some(a => a === null || (Math.cos(a) * fx + Math.sin(a) * fz) / l > 0.25)) return true; }      // the sea, in the bearings where it lies
   for (let z = cam.tz - 60; z <= cam.tz + 60; z += 5) if (see(riverX(z), z)) return true; return see(POND.x, POND.z) || see(POND2.x, POND2.z);
 }
+// the start screen (js/start.js): each time the game is opened, but not when it has only come back by itself, nor straight after New game
+let start = null; function begin() {
+  let back = false; try { const lost = +(sessionStorage.getItem('kawabe-lost-at') || 0); back = sessionStorage.getItem('kawabe-begin') === '1' || Date.now() - lost < 90000; sessionStorage.removeItem('kawabe-begin'); } catch { /* then it is shown */ }
+  if (back) { if (film && !film.seen() && !HAD) film.offer({ welcome: true }); return; }
+  start = createStart({ Q: quest, X: { cam, S, weather, persist, canvas, newGame: () => $('#b-new').click() }, film, quality, bench, had: HAD, place: whereabouts, loading }); window.__startpage = start; start.show();
+}
+const whereabouts = () => { const H = quest.H; if (quest.city?.near(H.x, H.z, 20)) return 'Kagari'; if (H.x > -30 && H.z > -30 && H.x < 150 && H.z < 150) return LAND ? LAND.name : 'Kawabe'; let place = 'the open country', bd = 90; for (const m of quest.atlas?.marks || []) if (m.name && m.x != null) { const d = Math.hypot(m.x - H.x, m.z - H.z); if (d < bd) { bd = d; place = 'near ' + m.name; } } return place.slice(0, 40); };
 let cpuAvg = 0; const bench = createBench({ R, quality, cpu: () => cpuAvg, toast });
 // what is going on, in a few words, for the speed recorder (js/recorder.js)
 const recorder = createRecorder({ toast, chip: () => `${R.chip.name}${R.lean ? ' lean' : ''}${LOW ? ' small' : ''}`, now: () => {

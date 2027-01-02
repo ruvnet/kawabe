@@ -98,3 +98,5 @@ Why the engine is built as it is. Newest numbers are measured on a machine witho
 - [0094](0094-falling-for-real.md) Falling for real
 - [0095](0095-the-speed-recorder.md) The speed recorder
 - [0096](0096-aim-and-line.md) Aim, and a line
+- [0097](0097-the-voyage.md) The voyage: ships, an island, a gate in the sea
+- [0098](0098-a-start-screen.md) A start screen

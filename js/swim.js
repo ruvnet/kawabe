@@ -9,7 +9,7 @@ const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), LUNG = 32;
 export function createSwim(Q) {
   const { X, H, U, sound } = Q, { R, toast } = X, W = { on: false, under: false, deep: 0, breath: 1, vy: 0, prone: 0, pitch: 0, t: 0, ph: 0, lung: 1, dash: 0, dives: 0, low: 0, eye: false, crawl: 0, arrow: 0, roll: 0, diving: 0, look: undefined };
   const bed = (x, z) => X.groundY(x, z), can = () => !Q.room && !Q.cage && !H.ride && !Q.air.aloft && Q.ice < 0.6 && H.st !== 'dead';
-  const onDeck = (x, z, y) => { for (const d of Q.decks) if (Math.abs(x - d.x) < d.hw && Math.abs(z - d.z) < d.hd && d.y > bed(x, z) + 0.1 && y > d.y - 0.7) return d; return null; };
+  const onDeck = (x, z, y) => { for (const d of Q.decks) if (d.on) { if (d.on(x, z) && y > d.yAt(x, z) - 0.7) return d; } else if (Math.abs(x - d.x) < d.hw && Math.abs(z - d.z) < d.hd && d.y > bed(x, z) + 0.1 && y > d.y - 0.7) return d; return null; };
   const top = () => WATER_Y + (Q.boat?.lift(H.x, H.z) || 0) - 1.34 + (0.32 + 0.15 * W.crawl) * W.prone + 0.03 * Math.sin(W.t * 1.7);      // where his feet are when his head is out
   const drops = (n, s, y = WATER_Y + 0.08) => { if (X.level() > 1) R.emit({ x: H.x, y, z: H.z, n, speed: s, col: [0.85, 0.97, 1.05] }); };
   // leaping into deep water with the stick held forward he goes in head first

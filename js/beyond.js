@@ -10,6 +10,7 @@
 // Nothing here draws or touches the page (js/roam.js does that).
 
 import { KINDS as COMMS, BY_LAND, REACH as COMM_R } from './communities.js';
+import { createIsle } from './isle.js';
 import { createRegions, NR, COAST, SNOW, DUNES, FOREST, MOOR, KARST, BLOSSOM, EMBER } from './regions.js';
 
 export const EDGE_LO = -150, EDGE_HI = 270;      // the square geo.js draws itself (its mountains' coarse ground): inside it the land is the valley's
@@ -49,6 +50,7 @@ export const KINDS_OF_PLACE = {
   cave: { name: 'a cave', r: 14, icon: 'stones', c: '#c9b79a' },
   ring: { name: 'standing stones', r: 14, icon: 'stones', c: '#f0e0b0' },
   arch: { name: 'stone bridge', r: 14, icon: 'stones', c: '#e0d0c0' },
+  tideisle: { name: 'island', r: 46, icon: 'curio', c: '#8fd0ea' }, harbour: { name: 'landing', r: 17, icon: 'village', c: '#bfe0ee' },      // (js/isle.js, js/voyage.js)
   monastery: { name: 'mountain monastery', r: 46, icon: 'shrine', c: '#ffcf8a' },      // (one, high up: js/monastery.js)
   hollow: { name: 'hidden hollow', r: 17, icon: 'curio', c: '#f6b7d2', secret: true },
   isle: { name: 'hidden isle', r: 8, icon: 'curio', c: '#9fd8ee', secret: true },
@@ -84,7 +86,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
   const fbm = (x, y, k) => noise(x, y, k) * 0.57 + noise(x * 2.07 + 5.2, y * 2.07 + 1.3, k + 1) * 0.29 + noise(x * 4.31 + 8.1, y * 4.31 + 2.8, k + 2) * 0.14;
   const ridge = (x, y, k) => { const a = 1 - Math.abs(2 * noise(x, y, k) - 1), b = 1 - Math.abs(2 * noise(x * 2.3 + 3, y * 2.3 + 7, k + 1) - 1), c = 1 - Math.abs(2 * noise(x * 5.1 + 9, y * 5.1 + 2, k + 2) - 1); return a * a * 0.68 + b * b * a * 0.24 + c * 0.08 * a; };
 
-  const R = createRegions(S, noise, hash, beyondBy), W = new Float32Array(NR), W2 = new Float32Array(NR);
+  let tide = null; const R1 = createRegions(S, noise, hash, beyondBy), R = { ...R1, at(x, z, out) { const r = R1.at(x, z, out), k = tide ? tide.salt(x, z) : 0; if (k > 0) for (let i = 0; i < NR; i++) out[i] = out[i] + ((i === COAST ? 1 : 0) - out[i]) * k; return r; }, main: (x, z) => (tide && tide.salt(x, z) > 0.5 ? COAST : R1.main(x, z)) }, W = new Float32Array(NR), W2 = new Float32Array(NR);
   // how much this is mountain country
   const mount = (x, z) => ss(0.52, 0.68, fbm(x / 430, z / 430, 11)) * R.flat(R.at(x, z, W2));
   // wild rivers: the line where a slow noise passes its middle, in the low country
@@ -110,7 +112,8 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
 
   // ---------------------------------------------------------------- places
   const cells = new Map(), hid = new Map(), tops = new Map(), num = (i, j) => i * 1048576 + j;
-  function placeAt(ci, cj) {
+  function placeAt(ci, cj) { const p = placeAt0(ci, cj); return p && tide?.takes(p.x, p.z, p.r) ? null : p; }
+  function placeAt0(ci, cj) {
     const k = num(ci, cj), key = `${ci},${cj}`; let p = cells.get(k); if (p !== undefined) return p;
     p = null;
     if (hash(ci, cj, S + 61) < 0.86) {
@@ -195,7 +198,8 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
   // nothing is built, and no summit taken, on the lip of a gorge: levelled ground there would end in a wall of rock
   const onBrink = (x, z, r) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].some(([a, b]) => gorge(x + a * r, z + b * r) > 0.04);
   // the eyrie of a square of mountain country: the highest of a handful of spots, if any is high enough
-  function eyrieAt(ci, cj) {
+  function eyrieAt(ci, cj) { const p = eyrieAt0(ci, cj); return p && tide?.takes(p.x, p.z, p.r) ? null : p; }
+  function eyrieAt0(ci, cj) {
     const k = num(ci, cj); let p = tops.get(k); if (p !== undefined) return p;
     p = null; let bx = 0, bz = 0, by = 17;
     for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const x = (ci + 0.14 + 0.24 * i + 0.1 * hash(ci * 4 + i, cj * 4 + j, S + 171)) * EYRIE, z = (cj + 0.14 + 0.24 * j + 0.1 * hash(ci * 4 + i, cj * 4 + j, S + 173)) * EYRIE; if (beyondBy(x, z) < 90 || mount(x, z) < 0.55 || byMonk(x, z, 20)) continue; const y = land(x, z); if (y > by && riverDist(x, z) > 30 && !onBrink(x, z, 14) && !byPlace(x, z, 14)) { by = y; bx = x; bz = z; } }
@@ -206,7 +210,8 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
   const HOLLOWS = [['Petal Hollow', 'a fold in the hills that keeps its blossom'], ['The Quiet Bowl', 'walled round, and no wind in it'], ['Sleeping Fox Dell', 'somebody has been here, long ago'], ['The Green Room', 'a hollow with one way in'], ['Moon Cup', 'the hills hold it like water']];
   const ISLES = [['Heron Isle', 'alone in still water'], ['The Turtle\u2019s Back', 'a hump of green in a round pool'], ['Lantern Isle', 'something was left out here'], ['Isle of the Small Gate', 'a gate with no road to it']];
   const RINGS = [['The Seven Sleepers', 'stones standing in a ring'], ['The Counting Stones', 'nobody agrees how many there are'], ['The Listening Ring', 'it is very quiet in the middle'], ['The Old Men', 'grey, and leaning together']];
-  function secretAt(ci, cj) {
+  function secretAt(ci, cj) { const p = secretAt0(ci, cj); return p && tide?.takes(p.x, p.z, p.r) ? null : p; }
+  function secretAt0(ci, cj) {
     const k = num(ci, cj); let p = hid.get(k); if (p !== undefined) return p;
     p = null;
     if (hash(ci, cj, S + 201) < 0.8) for (let t = 0; t < 4 && !p; t++) {
@@ -223,7 +228,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
   }
   const around = (at, size, x, z, r, out) => { for (let j = Math.floor((z - r) / size); j <= Math.floor((z + r) / size); j++) for (let i = Math.floor((x - r) / size); i <= Math.floor((x + r) / size); i++) { const p = at(i, j); if (p && Math.hypot(p.x - x, p.z - z) < r) out.push(p); } return out; };
   // everything of note about a point: the places everybody knows of, the summits and the secrets
-  const allNear = (x, z, r) => { const L = others(x, z, r), k = monastery(); if (k && Math.hypot(k.x - x, k.z - z) < r) L.push(k); return L; }, others = (x, z, r) => around(secretAt, SECRET, x, z, r, around(eyrieAt, EYRIE, x, z, r, placesNear(x, z, r)));
+  const allNear = (x, z, r) => { const L = others(x, z, r), k = monastery(); if (k && Math.hypot(k.x - x, k.z - z) < r) L.push(k); if (tide?.at) for (const q of [tide.at, tide.port]) if (Math.hypot(q.x - x, q.z - z) < r) L.push(q); return L; }, others = (x, z, r) => around(secretAt, SECRET, x, z, r, around(eyrieAt, EYRIE, x, z, r, placesNear(x, z, r)));
   // is this ground kept clear of trees and boulders? (and what the wayfarer has built on: js/holdings.js)
   // under a town's roofs and walls nothing grows
   const FLOORS = [[0, -26.5, 10.6, 9], [20.5, -22, 5, 5], [-20, -22, 5.2, 5.2], [-26.5, 7, 5.4, 8], [0, 33, 7, 4.6], [21, 6, 7.8, 5.5], [0, -13.2, 3.9, 4.2]];      // (what stands in the monastery: no grass grows through it)
@@ -232,7 +237,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
   function clear(x, z, m = 1) {
     if (holds.length && held(x, z, m + 2.2)) return true;      // (the crowns of trees reach further than their trunks)
     if (byGreat(x, z, m + 4) || byComm(x, z, m + 3)) return true; { const q = inMonk(x, z); if (q && (q.d < 41 + m || (q.lz > 0 && q.lz < MON.far && Math.abs(q.lx) < 4 + m))) return true; }
-    const mk = markOf(x, z); if (mk && Math.hypot(x - mk.x, z - mk.z) < mk.r + m) return true;
+    if (tide?.clear(x, z, m)) return true; const mk = markOf(x, z); if (mk && Math.hypot(x - mk.x, z - mk.z) < mk.r + m) return true;
     const p = placeAt(Math.floor(x / CELL), Math.floor(z / CELL)); if (p && Math.hypot(x - p.x, z - p.z) < p.r + (p.kind === 'shrine' || p.kind === 'tree' ? m : m + 2)) return true;
     const e = eyrieAt(Math.floor(x / EYRIE), Math.floor(z / EYRIE)); if (e && Math.hypot(x - e.x, z - e.z) < e.r + m) return true;
     const q = secretAt(Math.floor(x / SECRET), Math.floor(z / SECRET)); return !!q && Math.hypot(x - q.x, z - q.z) < (q.kind === 'hollow' ? 9 : q.r) + m * 0.5;
@@ -271,7 +276,8 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
     arch: [['The Sky Bridge', 'nobody built it, and it has never fallen'], ['The Bent Old Man', 'stone that stoops to let you by']],
   };
   const MARK_BY = ['camphor', 'gate', 'spires', 'ring', 'camphor', 'ring', 'arch', 'cherry', 'arch'], CAVED = [1, 0, 1, 0, 1, 1, 1, 0, 0];      // by kind of country; and where there may be a cave instead
-  function markAt(ci, cj) {
+  function markAt(ci, cj) { const p = markAt0(ci, cj); return p && tide?.takes(p.x, p.z, p.r) ? null : p; }
+  function markAt0(ci, cj) {
     const k = num(ci, cj); let p = marks.get(k); if (p !== undefined) return p;
     p = null;
     for (let t = 0; t < 14 && !p; t++) {
@@ -288,7 +294,8 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
   }
   // the smaller communities, one kind to each kind of country (js/communities.js): most squares of 330 paces have one
   const comms = new Map(), WETS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
-  function commAt(ci, cj) {
+  function commAt(ci, cj) { const p = commAt0(ci, cj); return p && tide?.takes(p.x, p.z, p.r) ? null : p; }
+  function commAt0(ci, cj) {
     const k = num(ci, cj); let p = comms.get(k); if (p !== undefined) return p;
     p = null; const R0 = COMM_R;
     if (hash(ci, cj, S + 501) < 0.9) for (let t = 0; t < 30 && !p; t++) {
@@ -360,6 +367,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
       }
     }
     { const q = inMonk(x, z); if (q && q.lz > -10 && q.lz < MON.far) { d = Math.min(d, Math.abs(q.lx) - 1.1); if (q.d < 44) d = Math.min(d, Math.abs(Math.hypot(q.lx, q.lz - 4) - 8.6) - 0.3, Math.abs(q.lx) < 20 && Math.abs(q.lz - 4) < 3 && Math.abs(q.lx) > 8 ? Math.abs(q.lz - 4) - 0.3 : 99); } }
+    if (tide) d = Math.min(d, tide.way(x, z));
     const q = commOf(x, z);      // the lane into a smaller community, and its yard
     if (q) { const dx = x - q.x, dz = z - q.z; if (dx * dx + dz * dz < (q.r + 22) * (q.r + 22)) { const a = q.turn * Math.PI / 2, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), lx = dx * c - dz * s, lz = dx * s + dz * c; if (lz > -3) d = Math.min(d, Math.abs(lx) - 0.6 + Math.max(0, lz - q.r - 12)); d = Math.min(d, Math.hypot(lx, lz - 5) - 3.4); } }
     return d;
@@ -410,7 +418,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
     }
     const e = eyrieAt(Math.floor(x / EYRIE), Math.floor(z / EYRIE));
     if (e) { const d = Math.hypot(x - e.x, z - e.z); if (d < 13) h = lerp(h, e.y, 1 - ss(7, 13, d)); }
-    h = bowl(x, z, h);
+    h = bowl(x, z, h); if (tide) h = tide.ground(x, z, h);
     if (h < WATER_Y + 0.02) { const d = path(x, z); if (d < 3.4 && h > WATER_Y - 2.6) h = lerp(h, WATER_Y - 0.1, (1 - ss(1.6, 3.4, d)) * ss(-2.6, -1.7, h - WATER_Y)); }      // (no causeway over the deeps: they are swum)
     return h;
   }
@@ -436,12 +444,12 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
     const c = cellOf(x, z); if (c) level(c, c.r * 0.95, c.r * 1.75);
     level(eyrieAt(Math.floor(x / EYRIE), Math.floor(z / EYRIE)), 7, 13);
     const s = secretAt(Math.floor(x / SECRET), Math.floor(z / SECRET)); if (s?.kind === 'stones') level(s, 9, 16);
-    return h;
+    return tide ? tide.ground(x, z, h) : h;
   }
 
   // ---------------------------------------------------------------- what grows and what lies where
   // how thickly the trees stand: the old forest is nearly all wood, the moor and the sand hardly any
-  const woodland = (x, z) => { const q = inMonk(x, z); if (q && q.d < 74) return q.d < 42 || (q.lz > 0 && Math.abs(q.lx) < 9) ? 0 : 0.55 * (1 - ss(62, 74, q.d)) + (q.d > 62 ? woodland0(x, z) * ss(62, 74, q.d) : 0); return woodland0(x, z); }, woodland0 = (x, z) => { const w = R.at(x, z, W2), f = ss(0.46, 0.60, fbm(x / 145, z / 145, 103)); return clamp(f * (1 - w[DUNES] - w[MOOR] * 0.95 - w[EMBER] * 0.7 - w[COAST] * 0.6 - w[SNOW] * 0.3) + w[FOREST] * 0.9, 0, 1); };
+  const woodland = (x, z) => { { const t = tide?.wood(x, z); if (t != null) return t; } const q = inMonk(x, z); if (q && q.d < 74) return q.d < 42 || (q.lz > 0 && Math.abs(q.lx) < 9) ? 0 : 0.55 * (1 - ss(62, 74, q.d)) + (q.d > 62 ? woodland0(x, z) * ss(62, 74, q.d) : 0); return woodland0(x, z); }, woodland0 = (x, z) => { const w = R.at(x, z, W2), f = ss(0.46, 0.60, fbm(x / 145, z / 145, 103)); return clamp(f * (1 - w[DUNES] - w[MOOR] * 0.95 - w[EMBER] * 0.7 - w[COAST] * 0.6 - w[SNOW] * 0.3) + w[FOREST] * 0.9, 0, 1); };
   const wood = (x, z) => WOODS[Math.min(WOODS.length - 1, Math.floor(clamp((noise(x / 265, z / 265, 107) - 0.18) / 0.64, 0, 0.999) * WOODS.length))];
   // patches of grain in the open low country, in long strips
   const fields = (x, z) => ss(0.70, 0.76, noise(x / 74 + 5, z / 74, 109)) * (1 - woodland(x, z)) * (1 - ss(0.04, 0.3, mount(x, z))) * (1 - bare(x, z)) * (1 - R.at(x, z, W2)[KARST]);
@@ -482,5 +490,6 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
 
   // what kind of country a point is in: the number of the greatest part, and every part
   const country = R.main, parts = R.at;
-  return { monastery, lushAt, city: citySite, country, parts, seed: S, height, wild, land, weight, color, kind, mount, woodland, wood, fields, path, placeAt, placesNear, allNear, secretAt, eyrieAt, greatAt, greatOf, commAt, commOf, snowy, trailAt, trailPoint, built, lakeAt, markAt, marksNear, clear, holds, held, natural, cellOf, noise, flowers, bloom, marsh, sulfur, gorge, terrace };
+  { const P0 = new Float32Array(NR), t = createIsle({ S, hash, noise, wild, coast: (x, z) => { R1.at(x, z, P0); return P0[COAST]; }, beyondBy, riverDist, allNear, byGreat, greatOf, WATER_Y }); t.seek(); tide = t; }
+  return { tide, monastery, lushAt, city: citySite, country, parts, seed: S, height, wild, land, weight, color, kind, mount, woodland, wood, fields, path, placeAt, placesNear, allNear, secretAt, eyrieAt, greatAt, greatOf, commAt, commOf, snowy, trailAt, trailPoint, built, lakeAt, markAt, marksNear, clear, holds, held, natural, cellOf, noise, flowers, bloom, marsh, sulfur, gorge, terrace };
 }

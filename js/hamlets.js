@@ -219,7 +219,7 @@ export function createHamlets(Q) {
       const t = local(p, -2.4, 1.2); prop(L, t.x, t.z, mesh('toro', buildToro), { r: 0.4 }); fire(L, t.x, t.z, heightAt(t.x, t.z) + 0.78, 'lamp', 0.3);
       L.petals = { x: p.x, z: p.z, y: p.y + 2.5, r: 6, col: [0.9, 1.5, 1.7] };
     },
-    monastery: (L) => Q.monastery?.raise(L),
+    monastery: (L) => Q.monastery?.raise(L), tideisle: (L) => Q.voyage?.raise(L), harbour: (L) => Q.voyage?.raise(L),
     stones: (L, p) => {
       for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + 0.2, x = p.x + Math.cos(a) * 6.5, z = p.z + Math.sin(a) * 6.5; prop(L, x, z, menhirs(i % 3), { yaw: -a }); block(L, x, z, 0.55); }
       chest(L, p, p.x, p.z, 3, (p.seed % 6) * 1.04);
@@ -338,7 +338,7 @@ export function createHamlets(Q) {
   };
   const found3 = new Map();
   function byKey(key) {
-    let p = found3.get(key); if (p !== undefined) return p; if (key === 'm') { p = beyond.monastery(); found3.set(key, p); return p; }
+    let p = found3.get(key); if (p !== undefined) return p; if (key === 'm') { p = beyond.monastery(); found3.set(key, p); return p; } if (key === 'v' || key === 'w') { p = (key === 'v' ? beyond.tide?.at : beyond.tide?.port) || null; found3.set(key, p); return p; }
     const [i, j] = key.replace(/^[es]/, '').split(',').map(Number); p = (key[0] === 'c' ? beyond.commAt(...key.slice(1).split(',').map(Number)) : key[0] === 'k' ? beyond.markAt(...key.slice(1).split(',').map(Number)) : key[0] === 't' ? beyond.greatAt(...key.slice(1).split(',').map(Number)) : key[0] === 'e' ? beyond.eyrieAt(i, j) : key[0] === 's' ? beyond.secretAt(i, j) : beyond.placeAt(i, j)) || null; found3.set(key, p); return p;
   }
 

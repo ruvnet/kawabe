@@ -21,6 +21,8 @@ def _ring(bm, rings, close=True, caps=True):      # skin over rings of points
 def _torus(bm, s, o):      # s: across, thickness of the ring, across
     n, m, r = max(12, o['sides']), 10, s[1] / 2; R = s[0] / 2 - r
     rings = [[((R + r * math.cos(b)) * math.cos(a), r * math.sin(b), (R + r * math.cos(b)) * math.sin(a) * s[2] / s[0]) for b in (j / m * math.tau for j in range(m))] for a in (i / n * math.tau for i in range(n))]; _ring(bm, rings + [rings[0]], caps=False); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+def _loft(bm, s, o):      # sections: [[[x, y, z], ...], ...], the same number of points in each: a skin over them, shut at both ends. For hulls and other long curved things
+    _ring(bm, [[tuple(p) for p in r] for r in o['sections']]); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
 def _lathe(bm, s, o):      # profile: [[radius, height], ...] from the foot up, in metres
     n = o['sides']; P = o['profile']; _ring(bm, [[(max(r, 1e-4) * math.cos(a), y, -max(r, 1e-4) * math.sin(a)) for a in (i / n * math.tau for i in range(n))] for r, y in P])
 def _slab(bm, s, o):      # outline: [[x, y], ...] anticlockwise, in metres; s[2] is how thick
@@ -63,7 +65,7 @@ def _rock(bm, s, o):
         for n, d in planes: h = p.dot(n) - d; p -= n * max(0, h) * .85
         v.co = p * (1 + .22 * noise.fractal(p * 2.2 + k, .9, 2, 4)) + p.normalized() * .018 * noise.noise(p * 14 + k)
     _scale(bm, s)
-SHAPES = {'box': _box, 'cylinder': _cone, 'cone': _cone, 'ball': _ball, 'ring': _torus, 'lathe': _lathe, 'slab': _slab, 'tube': _tube, 'roof': _roof, 'hip-roof': _hipped, 'rock': _rock}
+SHAPES = {'box': _box, 'cylinder': _cone, 'cone': _cone, 'ball': _ball, 'ring': _torus, 'lathe': _lathe, 'loft': _loft, 'slab': _slab, 'tube': _tube, 'roof': _roof, 'hip-roof': _hipped, 'rock': _rock}
 DEFAULT = dict(ridge=(1, 0), rings=1, sides=24, top=1.0, smooth=6, seed=1, lift=.25, hip=.0, thick=.12, sweep=True)
 
 def place(q):
@@ -72,9 +74,9 @@ def place(q):
 def build(q, paints, name):
     sh = q['shape']
     if sh not in SHAPES: raise ValueError(f'no such shape: {sh}. There are: ' + ', '.join(SHAPES))
-    o = {**DEFAULT, **{k: v for k, v in q.items() if k in ('rings', 'sides', 'top', 'smooth', 'seed', 'lift', 'hip', 'ridge', 'thick', 'sweep', 'profile', 'outline', 'path')}}; o['sides'] = max(3, min(96, int(o['sides'])))
+    o = {**DEFAULT, **{k: v for k, v in q.items() if k in ('rings', 'sides', 'top', 'smooth', 'seed', 'lift', 'hip', 'ridge', 'thick', 'sweep', 'profile', 'outline', 'path', 'sections')}}; o['sides'] = max(3, min(96, int(o['sides'])))
     if sh == 'cone' and 'top' not in q: o['top'] = 0.0
-    need = {'lathe': 'profile', 'slab': 'outline', 'tube': 'path'}.get(sh)
+    need = {'lathe': 'profile', 'slab': 'outline', 'tube': 'path', 'loft': 'sections'}.get(sh)
     if need and not o.get(need): raise ValueError(f'a {sh} needs "{need}"')
     s = list(q.get('size', (1, 1, 1))); s += [s[-1]] * (3 - len(s)); bm = bmesh.new(); SHAPES[sh](bm, s, o)
     if q.get('taper'):      # how wide its top is, as a share of its foot

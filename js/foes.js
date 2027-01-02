@@ -160,7 +160,7 @@ export function createFoes(Q) {
     if (has('mending') && (e.calmT += dt) > 4 && e.hp < e.maxHp && (e.mendT = (e.mendT || 0) + dt) > 2.2) { e.mendT = 0; e.hp = Math.min(e.maxHp, e.hp + 1); Q.burst(e.x, e.y + 1.2, e.z, 3, [0.7, 1.6, 0.8], 1.4); }
     e.y = Q.floorY(e.x, e.z); if (e.amb && d > 42) { e.dead = true; e.gone = true; return; }      // wandered off
     if (e.stun > 0) { e.stun -= dt; e.amp = 0; if (e.st === 'wind') { e.st = 'idle'; e.cd = 0.4; } return; }      // held fast: whatever it was about to do is forgotten
-    const fury = has('enraged') && e.hp < e.maxHp * 0.4, sp = e.pace * (e.slow > 0 ? 0.55 : 1) * (fury ? 1.3 : 1), near = d < (e.aggro || 17) * Q.hazards.sight() && H.st !== 'dead', aggro = !e.homing && (near || (e.hot && H.st !== 'dead')); if (aggro) e.hot = true; if (H.st === 'dead') { if (e.hot && e.boss && !e.homing) { e.homing = true; e.way = null; e.st = 'idle'; } e.hot = false; } if (e.hot && !e.duel) tire(e, d, dt);
+    const fury = has('enraged') && e.hp < e.maxHp * 0.4, sp = e.pace * (e.slow > 0 ? 0.55 : 1) * (fury ? 1.3 : 1), near = d < (e.aggro || 17) * Q.hazards.sight() * (Q.gates.has('wood') && !e.boss ? 0.55 : 1) && H.st !== 'dead', aggro = !e.homing && (near || (e.hot && H.st !== 'dead')); if (aggro) e.hot = true; if (H.st === 'dead') { if (e.hot && e.boss && !e.homing) { e.homing = true; e.way = null; e.st = 'idle'; } e.hot = false; } if (e.hot && !e.duel) tire(e, d, dt);
     const want = Math.atan2(dx, dz), turn = (rate) => { e.yaw += Q.angDiff(want, e.yaw) * Math.min(1, dt * rate); }, facing = () => Math.abs(Q.angDiff(want, e.yaw)) < 0.4;      // it squares up to you before it raises its arm
     const go = (ang, v) => { const x0 = e.x, z0 = e.z; Q.moveBody(e, Math.sin(ang) * v * dt, Math.cos(ang) * v * dt, 0.38); const m = Math.hypot(e.x - x0, e.z - z0) / Math.max(dt, 1e-4); e.amp += (Math.min(1.3, m / 3.4) - e.amp) * Math.min(1, dt * 8); e.ph += dt * (6 + m * 1.9); return m; }, chase = (v) => { stall(e, v, go(heading(e, H.x, H.z, dt) + (K.dodge && d < 9 ? Math.sin(e.t * 2.2) * 0.5 : 0), v), dt); };
     const still = () => { e.amp *= Math.max(0, 1 - dt * 9); }, rest = () => { e.st = 'rest'; e.st_t = 0; };
@@ -229,6 +229,7 @@ export function createFoes(Q) {
     return !!e.K.guard && !(e.stun > 0) && (e.st === 'idle' || e.st === 'wind') && Math.abs(Q.angDiff(Math.atan2(H.x - e.x, H.z - e.z), e.yaw)) < 1.6;      // a stone-club's guard: only from behind, or while it recovers
   };
   // one of the Unquiet stands here. o: { tier, traits, hue, steel, boss, name ... }
+  F.loose = loose;
   F.spawn = (kind, x, z, o = {}) => {
     const K = KINDS[kind] || KINDS.blade, tier = clamp(o.tier | 0 || 1, 1, 5), traits = (o.traits || []).filter(t => TRAITS[t]), swift = traits.includes('swift'), hp = Math.round(K.hp * TIER.hp[tier - 1] * (o.boss ? (K.guard ? 1.7 : K.strike === 'shoot' ? 4 : 3) : 1));
     const hue = o.hue ?? [0, 0, 1, 2, 4][tier - 1];

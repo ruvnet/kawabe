@@ -8,7 +8,7 @@ import { lettering } from './kanji.js';
 import { pics, paint } from './pics.js';
 export function createHud({ sound, onPress, onMenu }) {
   const $ = (s) => document.querySelector(s);
-  const U = { active: true, keys: new Set(), held: { a: false }, lookDX: 0, lookDY: 0, zoom: 1, dlg: null, menuOpen: false, journalOpen: false, mindsOpen: false, helpOpen: false, musicOpen: false, get paused() { return U.makerOpen || U.lookOpen || U.menuOpen || U.shopsOpen || U.helpOpen || U.journalOpen || U.mindsOpen || U.musicOpen || U.atlasOpen; }, touch: matchMedia('(pointer: coarse)').matches };
+  const U = { active: true, keys: new Set(), held: { a: false }, lookDX: 0, lookDY: 0, zoom: 1, dlg: null, menuOpen: false, journalOpen: false, mindsOpen: false, helpOpen: false, musicOpen: false, get paused() { return U.starting || U.makerOpen || U.lookOpen || U.menuOpen || U.shopsOpen || U.helpOpen || U.journalOpen || U.mindsOpen || U.musicOpen || U.atlasOpen; }, touch: matchMedia('(pointer: coarse)').matches };
   const JR = 54, joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, looks = new Map();
   let pinchD = 0, cardT = 0;
   const joyEl = $('#joy'), knob = joyEl.firstElementChild;
@@ -101,6 +101,7 @@ export function createHud({ sound, onPress, onMenu }) {
   let quickKey = '', airKey = '';
   U.air = (a) => { const k = `${a.wing}${a.eagle}${a.mode}`; if (k === airKey) return; airKey = k; $('#bf').hidden = !a.wing && !a.mode; $('#be').hidden = !a.eagle; $('#fbf').hidden = !a.wing || !!a.mode; $('#fbe').hidden = !a.eagle || !!a.mode; if (a.mode) fan.shut(true); $('#bf small').textContent = a.mode === 'carry' ? 'Let go' : a.mode === 'glide' ? 'Fold' : a.mode ? 'Open' : 'Wing'; $('#bf').setAttribute('aria-label', a.mode === 'carry' ? 'Let go of the eagle' : a.mode === 'glide' ? 'Fold the wing' : a.mode ? 'Open the wing' : 'Leap with the wing'); };
   // in deep water: Roll dives and Jump rises, and a ring of ink shows how much breath is left (js/swim.js)
+  U.helm = (on) => { $('#bj small').textContent = on ? 'Let go' : 'Jump'; $('#bj').setAttribute('aria-label', on ? 'Let go of the tiller' : 'Jump'); $('#bb small').textContent = on ? 'Sail' : 'Roll'; $('#bb').setAttribute('aria-label', on ? 'Set or take in the sail' : 'Roll'); kitKey = ''; if (on) fan.shut(true); };
   U.afloat = (on) => { document.body.classList.toggle('afloat', on); $('#bj small').textContent = on ? 'Rise' : 'Jump'; $('#bj').setAttribute('aria-label', on ? 'Rise' : 'Jump'); $('#bb small').textContent = on ? 'Dive' : 'Roll'; $('#bb').setAttribute('aria-label', on ? 'Dive' : 'Roll'); kitKey = ''; if (on) fan.shut(true); };
   // on a face of rock: Jump leaps to higher holds, and Roll lets go (js/grip.js)
   U.gripped = (on) => { document.body.classList.toggle('gripped', on); $('#bj small').textContent = on ? 'Leap' : 'Jump'; $('#bj').setAttribute('aria-label', on ? 'Leap to higher holds' : 'Jump'); $('#bb small').textContent = on ? 'Let go' : 'Roll'; $('#bb').setAttribute('aria-label', on ? 'Let go of the rock' : 'Roll'); kitKey = ''; if (on) fan.shut(true); };
