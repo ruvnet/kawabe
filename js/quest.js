@@ -10,6 +10,7 @@ import { createPlayer, LAN_L } from './anim.js';
 import { loadMoves } from './puppet.js';
 import { createPack } from './items.js';
 import { createMap } from './map.js';
+import { createAtlas } from './atlas.js';
 import { createSound } from './sound.js';
 import { createPad } from './pad.js';
 import { createHud } from './hud.js';
@@ -222,7 +223,9 @@ export function createQuest(X) {
   // ---------------------------------------------------------------- the wayfarer
   function press(a) {
     sound.ensure();
+    if (a === 'menu' && U.atlasOpen) return Q.atlas.show(false);
     if (a === 'menu') return menu(U.paused ? 'close' : 'open');
+    if (a === 'map') { if (U.atlasOpen) return Q.atlas.show(false); if (U.dlg || Q.mode !== 'adv' || Q.cut > 0 || H.st === 'dead' || U.lookOpen || U.musicOpen) return; if (Q.atlas.show(true) === false) menu('journal'); return; }
     if (a === 'journal') return menu(U.journalOpen ? 'close' : 'journal');
     if (a === 'build') return menu('build');
     if (a === 'say') return Q.company.speak(true);
@@ -687,18 +690,19 @@ export function createQuest(X) {
   }
   // the map: ground becomes known as it is walked; marks come from the village, the tale and the wayfarer's own mark
   const map = Q.map = createMap({ solid: X.solid, roadDist: X.roadDist }), trail = []; let mapT = 0;
+  Q.mapNow = () => { mapT = 0; stepMap(0); };
   const BUILT = { shop: ['The store', 'It sells what a wayfarer needs, and buys what one finds.'], hall: ['The council hall', 'Laws are put to the vote here.'], jail: ['The lock-up', 'For those who took what was not theirs.'], grave: ['The burial ground', 'The village remembers its dead here.'], post: ['The guard post', 'The watch keeps the road from here.'], house: ['A house', 'A family lives here.'], store: ['A storehouse', 'The village keeps its rice, wood and stone here.'], tower: ['A watchtower', 'It keeps an eye on the valley.'], bridge: ['The bridge', 'It carries the road over the river.'],
     field: ['A rice field', 'Farmers tend it; it adds to the harvest.'], workshop: ['The workshop', 'Weavers work here, and smiths once it has a forge.'], market: ['The market', 'Merchants trade here, and caravans call.'], school: ['The school', 'Children learn here, and the village learns faster.'], mill: ['The mill', 'Its wheel turns the harvest into more meals.'] };
   function stepMap(dt) {
-    if ((mapT -= dt) > 0) return; mapT = U.journalOpen ? 0.1 : 0.25;
+    if ((mapT -= dt) > 0) return; mapT = 0.25;
     if (Q.air.aloft) map.reveal(H.x, H.z, 14 + Math.min(26, Q.air.alt * 0.7)); else { map.reveal(H.x, H.z); if (!Q.room) map.tread(H.x, H.z); }      // (from high up a great deal is seen at once)
-    { const n = trail.length; if (!n || Math.hypot(trail[n - 2] - H.x, trail[n - 1] - H.z) > 2.5) { trail.push(+H.x.toFixed(1), +H.z.toFixed(1)); if (trail.length > 240) trail.splice(0, 2); } }      // where the wayfarer has lately walked
+    { const n = trail.length; if (!n || Math.hypot(trail[n - 2] - H.x, trail[n - 1] - H.z) > 2.5) { trail.push(+H.x.toFixed(1), +H.z.toFixed(1)); if (trail.length > 1200) trail.splice(0, 2); } }      // where the wayfarer has lately walked
     const season = (S.season || 'Spring').toLowerCase();
     const marks = []; for (const b of S.buildings) if (b.done && BUILT[b.kind]) marks.push({ id: b.id, kind: b.kind, x: b.x, z: b.z, c: b.kind === 'bridge' ? '#c9a06a' : '#efe2c6', name: BUILT[b.kind][0], note: BUILT[b.kind][1] });
     for (const m of Q.story.marks()) marks.push(m); for (const m of Q.holdings?.marks() || []) marks.push(m); for (const m of Q.sites.marks()) marks.push(m); for (const m of Q.foes.marks()) marks.push(m); for (const m of Q.missions.marks()) marks.push(m); for (const m of Q.company.marks()) marks.push(m); for (const m of Q.ginger.marks()) marks.push(m); for (const m of Q.shura.marks()) marks.push(m); for (const m of Q.folk.marks()) marks.push(m); for (const m of Q.legends.marks()) marks.push(m); for (const m of Q.court.marks()) marks.push(m); for (const m of Q.boat.marks()) marks.push(m); for (const m of Q.horse.marks()) marks.push(m); for (const m of Q.stable.marks()) marks.push(m); for (const m of Q.duels.marks()) marks.push(m); for (const m of Q.belfry.marks()) marks.push(m); for (const m of Q.air.marks()) marks.push(m); if (Q.hamlets) for (const m of Q.hamlets.marks()) marks.push(m); for (const m of Q.trade.marks()) marks.push(m); marks.push(Q.lands.mark());
     if (Q.way) marks.push({ id: 'way', kind: 'way', x: Q.way.x, z: Q.way.z, c: '#ffffff', always: true, label: Q.way.name, name: 'Your mark', note: 'A thread of light stands over it until you arrive.' });
-    const g = Q.goal; U.map(map, { season, hero: H, target: g && g.x != null ? g : null, marks, people: S.villagers, trail });
-    if (Q.way && Math.hypot(Q.way.x - H.x, Q.way.z - H.z) < 3) { Q.way = null; toast('You have reached your mark.'); sound.sfx('ui'); }
+    const g = Q.goal, data = { season, hero: H, target: g && g.x != null ? g : null, marks, people: S.villagers, trail }; Q.atlas?.feed(data); U.map(map, data);
+    if (Q.way && Math.hypot(Q.way.x - H.x, Q.way.z - H.z) < (Q.way.path ? 5.5 : 3)) { Q.way = null; toast('You have reached your mark.'); sound.sfx('ui'); }
   }
 
   // ---------------------------------------------------------------- menu, modes, the frame
@@ -709,10 +713,11 @@ export function createQuest(X) {
     else if (a === 'shops') { U.menu(false); U.shops(true, Q.trade.view(), H.mon); }
     else if (a === 'land') { U.menu(false); if (!U.dlg && Q.cut <= 0) { if (H.ride || Q.air.aloft || Q.mode !== 'adv') toast('Stand on your own two feet first.'); else Q.holdings?.offer(); } }
     else if (a === 'look') { U.menu(false); if (Q.room || H.ride || Q.air.aloft || H.st !== 'free') return toast('Stand on open ground first.'); Q.look2.open(); }
-    else if (a === 'close') { Q.company.panel(false); Q.scenes?.panel(false); Q.music.close(); U.shops(false); U.help(false); U.menu(false); U.journal(false); U.minds(false); Q.skipArm = Q.newArm = false; }
+    else if (a === 'close') { Q.atlas.show(false); Q.company.panel(false); Q.scenes?.panel(false); Q.music.close(); U.shops(false); U.help(false); U.menu(false); U.journal(false); U.minds(false); Q.skipArm = Q.newArm = false; }
     else if (a === 'minds') { if (!U.dlg) { U.minds(true); X.showMinds?.(); } }
     else if (a === 'scenes') { U.menu(false); U.journal(false); if (U.dlg || Q.cut > 0) return; if (!Q.scenes) return toast('Kagari lies beyond the home valley. Go back to Kawabe first.'); Q.scenes.panel(true); }
     else if (a === 'company') { U.menu(false); U.journal(false); if (!U.dlg) Q.company.panel(true); }
+    else if (a === 'map') { U.menu(false); press('map'); }
     else if (a === 'path') { if (!U.dlg) { menu('journal'); U.tab('path'); } }
     else if (a === 'journal') { if (!U.dlg) { U.journal(true, { tale: Q.story.journal() + (Q.court?.journalHTML() || '') + (Q.legends?.journalHTML() || '') + (Q.saga?.journalHTML() || '') + Q.foes.journalHTML() + Q.missions.journalHTML() + Q.stable.journalHTML() + Q.ginger.journalHTML() + Q.shura.journalHTML() + Q.folk.journalHTML() + Q.music.journalHTML() + Q.moves.journalHTML() + (Q.hamlets?.journalHTML() || '') }); U.tale(Q.talk.can() || Q.talk.lastTale ? { text: Q.talk.lastTale, can: Q.talk.can(), tell: (el, after) => Q.talk.tale(el, after) } : null); mapT = 0; stepMap(1); } }
     else if (a.startsWith('kin:')) { if (Q.legends.press(a.slice(4))) { U.journal(false); menu('journal'); } }
@@ -765,6 +770,11 @@ export function createQuest(X) {
     sound.set('scene', Q.story.scene() === 'boss' || Q.fightT > (Q.fighting ? 0 : 4) ? 'fight' : night() ? 'night' : 'country'); Q.fighting = Q.fightT > (Q.fighting ? 0 : 4);
   };
   let dark = false; const night = () => (dark = S.nightF > (dark ? 0.45 : 0.62));      // (it does not dither at dusk)
+  // the way shown on the map, on the ground: small lights, one every few paces, as far ahead as one can use. They go out as he passes
+  const wisps = []; function lights(blended) {
+    const P = Q.way.path, n = P.length / 3; let at = Q.way.leg || 0, bd = 1e9; for (let i = at; i < Math.min(n, at + 30); i++) { const d = (P[i * 3] - H.x) ** 2 + (P[i * 3 + 2] - H.z) ** 2; if (d < bd) { bd = d; at = i; } } Q.way.leg = at; let k = 0, left = 5, x = P[at * 3], z = P[at * 3 + 2];
+    for (let i = at + 1; i < n && k < 9; i++) { const dx = P[i * 3] - x, dz = P[i * 3 + 2] - z, l = Math.hypot(dx, dz); let t = left; while (t <= l && k < 9) { const px = x + dx * t / l, pz = z + dz * t / l, o = wisps[k] || (wisps[k] = R.object()), b = 0.5 + 0.5 * Math.sin(Q.t * 2.6 - k * 0.8), y = Math.max(X.groundY(px, pz), WATER_Y); o.set(scaled(M.trs(px, y + 0.12 + b * 0.05, pz, 0), 0.07, 0.55 + b * 0.35, 0.07), [2.6, 2.0, 1.1, 1], (0.30 + 0.45 * b) * (1 - k / 10)); blended.push({ mesh: mesh.pillar, obj: o, count: mesh.pillar.count }); k++; t += 6; } left = t - l; x = P[i * 3]; z = P[i * 3 + 2]; }
+  }
   Q.drawIn = (dt, opaque, blended) => { drawHero(dt, opaque); drawFx(U.paused ? 0 : dt, blended); };
   Q.draw = (dt, opaque, blended) => {
     if (Q.slow > 0) dt *= 0.34; Q.dt = dt; Q.voice.step(); Q.combat.hud(); Q.animals.draw(dt, opaque); Q.company.draw(dt, opaque); Q.seabed.draw(dt, opaque); Q.boat.draw(opaque); drawThings(opaque, blended); Q.sites.draw(opaque, blended); Q.foes.draw(opaque); Q.hazards.draw(opaque); Q.wilds.draw(opaque); Q.beasts?.draw(U.paused ? 0 : dt, opaque); Q.towns?.draw(opaque); Q.city?.draw(opaque); Q.scenes?.draw(opaque, blended); Q.landmarks?.draw(opaque); Q.mountain?.draw(opaque); Q.ginger.draw?.(opaque); Q.stable.draw(dt, opaque); Q.horse.draw(dt, opaque); Q.air.draw(U.paused ? 0 : dt, opaque, blended); if (Q.mode === 'adv' && !Q.air.aloft) mark(opaque, blended); drawEnemies(dt, opaque, blended); drawDrops(opaque); drawLife(opaque); if (Q.mode === 'adv') Q.street.draw(dt, opaque); if (Q.mode === 'adv' || H.st !== 'dead') drawHero(dt, opaque);
@@ -776,7 +786,7 @@ export function createQuest(X) {
     }
     const pn = Q.mode === 'adv' ? Q.story.pin() : null, pd = pn ? Math.hypot(pn.x - H.x, pn.z - H.z) : 0;
     const wd = Q.mode === 'adv' && Q.way ? Math.hypot(Q.way.x - H.x, Q.way.z - H.z) : 0;
-    if (wd > 6) { const w = clamp(wd * 0.005, 0.07, 0.2); beaconD.set(scaled(M.trs(Q.way.x, heightAt(Q.way.x, Q.way.z), Q.way.z, 0), w, 22, w), [2.0, 1.9, 1.75, 1], 0.36); blended.push({ mesh: mesh.pillar, obj: beaconD, count: mesh.pillar.count }); }
+    if (wd > 6) { const w = clamp(wd * 0.005, 0.07, 0.2); beaconD.set(scaled(M.trs(Q.way.x, heightAt(Q.way.x, Q.way.z), Q.way.z, 0), w, 22, w), [2.0, 1.9, 1.75, 1], 0.36); blended.push({ mesh: mesh.pillar, obj: beaconD, count: mesh.pillar.count }); if (Q.way.path && !Q.room) lights(blended); }
     if (pd > 7) { const w = clamp(pd * 0.005, 0.07, 0.22); beaconC.set(scaled(M.trs(pn.x, heightAt(pn.x, pn.z), pn.z, 0), w, 24, w), [0.7, 1.7, 2.3, 1], 0.4); blended.push({ mesh: mesh.pillar, obj: beaconC, count: mesh.pillar.count }); }
     if (minds && minds.hush.show && Q.mode === 'adv' && H.st !== 'dead') {         // where the Hush expects the next step to land
       let foe = null, fd = 12; for (const e of Q.E) { if (e.dead) continue; const d = Math.hypot(e.x - H.x, e.z - H.z); if (d < fd) { fd = d; foe = e; } }
@@ -794,14 +804,14 @@ export function createQuest(X) {
     return { lamp: [H.x, H.y + 1.1, H.z, rad], lampCol: [1.5 * k, 1.0 * k, 0.5 * k, 0], hero: [H.x, H.y, H.z, Q.mode === 'adv' ? 1.15 : 0], ice: Q.ice,
       kick: sh > 0.001 ? [(Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh * 0.6, (Math.random() - 0.5) * sh] : null };
   };
-  Q.save = () => ({ v: 1, sea: Q.seabed.save(), boat: Q.boat.save(), look: Q.look2.save(), ash: Q.blaze.save(), cut: Q.wilds.save(), ginger: Q.ginger.save(), shura: Q.shura.save(), folk: Q.folk.save(), court: Q.court.save(), legends: Q.legends.save(), music: Q.music.save(), horse: Q.horse.save(), stable: Q.stable.save(), moves: Q.moves.save(), path: Q.path.save(), gear: Q.gear.save(), duels: Q.duels.save(), belfry: Q.belfry.save(), air: Q.air.save(), trade: Q.trade.save(), street: Q.street.save(), missions: Q.missions.save(), weapon: H.weapon !== 'staff' ? H.weapon : undefined, hp: H.hp, max: H.max, mon: H.mon, dmg: H.dmg, lantern: H.lantern, bell: H.bell, rings: H.rings, x: +(Q.air.where()?.x ?? H.x).toFixed(1), z: +(Q.air.where()?.z ?? H.z).toFixed(1), yaw: +H.yaw.toFixed(2), cyaw: +cam.yaw.toFixed(2), muted: !(Q.heldSound ?? sound.on), voices: Q.talk.on ? undefined : false, kills: Q.stats.kills, toldHush: Q.toldHush ? 1 : undefined, pack: Q.pack.save(), way: Q.way || undefined, fog: map.save(), story: Q.story.save(), sites: Q.sites.save(), foes: Q.foes.save() });
+  Q.save = () => ({ v: 1, sea: Q.seabed.save(), boat: Q.boat.save(), look: Q.look2.save(), ash: Q.blaze.save(), cut: Q.wilds.save(), ginger: Q.ginger.save(), shura: Q.shura.save(), folk: Q.folk.save(), court: Q.court.save(), legends: Q.legends.save(), music: Q.music.save(), horse: Q.horse.save(), stable: Q.stable.save(), moves: Q.moves.save(), path: Q.path.save(), gear: Q.gear.save(), duels: Q.duels.save(), belfry: Q.belfry.save(), air: Q.air.save(), trade: Q.trade.save(), street: Q.street.save(), missions: Q.missions.save(), weapon: H.weapon !== 'staff' ? H.weapon : undefined, hp: H.hp, max: H.max, mon: H.mon, dmg: H.dmg, lantern: H.lantern, bell: H.bell, rings: H.rings, x: +(Q.air.where()?.x ?? H.x).toFixed(1), z: +(Q.air.where()?.z ?? H.z).toFixed(1), yaw: +H.yaw.toFixed(2), cyaw: +cam.yaw.toFixed(2), muted: !(Q.heldSound ?? sound.on), voices: Q.talk.on ? undefined : false, kills: Q.stats.kills, toldHush: Q.toldHush ? 1 : undefined, pack: Q.pack.save(), way: Q.way ? { x: Q.way.x, z: Q.way.z, name: Q.way.name } : undefined, fog: map.save(), atlas: Q.atlas?.save(), story: Q.story.save(), sites: Q.sites.save(), foes: Q.foes.save() });
   // a game with no veil saved: what the wayfarer has plainly seen already is known
   const firstFog = () => { const st = Q.story; map.load(null); map.reveal(H.x, H.z, 20); map.reveal(st.keeperAt.x, st.keeperAt.z, 22); st.SITE.forEach((p, i) => { if (st.T.awake[i]) map.reveal(p.x, p.z, 20); }); for (const b of S.buildings) if (b.done) map.reveal(b.x, b.z, 12); if (st.done) map.revealAll(); };
   Q.load = (d, legacy) => {
     Q.fresh = !(d && d.v === 1);                                        // nothing kept for this valley yet
     if (d && d.v === 1) { for (const k of ['hp', 'max', 'mon', 'dmg', 'lantern', 'bell', 'rings']) if (d[k] != null) H[k] = d[k]; Q.stats.kills = d.kills || 0; Q.toldHush = !!d.toldHush; Q.pack.load(d.pack); H.weapon = d.weapon && Q.pack.has(d.weapon) ? d.weapon : 'staff'; Q.way = d.way && Number.isFinite(d.way.x) ? { x: d.way.x, z: d.way.z, name: String(d.way.name || 'My mark').slice(0, 40) } : null; if (d.muted) sound.mute(true); if (d.voices === false) Q.talk.on = false; Q.voice.start(); if (d.cyaw != null) cam.yaw = d.cyaw; Q.story.load(d.story, false); Q.place(d.x ?? H.x, d.z ?? H.z, d.yaw); Q.missions.load(d.missions); if (typeof d.fog === 'string') map.load(d.fog); else firstFog(); Q.sites.load(d.sites); Q.foes.load(d.foes); }
     else { Q.story.load(null, legacy); Q.place(H.x, H.z); firstFog(); Q.sites.load(null); Q.foes.load(null); }
-    if (H.hp <= 0) H.hp = H.max; Q.seabed.load(d && d.sea); Q.boat.load(d && d.boat); Q.street.load(d && d.street); Q.wilds.load(d && d.cut); Q.blaze.load(d && d.ash); Q.look2.load(d && d.look); Q.moves.load(d && d.moves); Q.ginger.load(d && d.ginger); Q.shura.load(d && d.shura); Q.folk.load(d && d.folk); Q.court.load(d && d.court); Q.legends.load(d && d.legends); Q.music.load(d && d.music); Q.stable.load(d && d.stable, !!(d && d.horse)); Q.horse.load(d && d.horse); Q.gear.load(d && d.gear); Q.duels.load(d && d.duels); Q.belfry.load(d && d.belfry); Q.air.load(d && d.air); Q.trade.load(d && d.trade); Q.path.load(d && d.path, d && d.v === 1 ? Q.stats.kills * 4 + Q.story.T.awake.reduce((a, b) => a + b, 0) * 60 + Q.story.T.pearls.length * 8 + (Q.missions.done | 0) * 25 : 0);
+    if (H.hp <= 0) H.hp = H.max; Q.atlas?.load(d && d.atlas); Q.seabed.load(d && d.sea); Q.boat.load(d && d.boat); Q.street.load(d && d.street); Q.wilds.load(d && d.cut); Q.blaze.load(d && d.ash); Q.look2.load(d && d.look); Q.moves.load(d && d.moves); Q.ginger.load(d && d.ginger); Q.shura.load(d && d.shura); Q.folk.load(d && d.folk); Q.court.load(d && d.court); Q.legends.load(d && d.legends); Q.music.load(d && d.music); Q.stable.load(d && d.stable, !!(d && d.horse)); Q.horse.load(d && d.horse); Q.gear.load(d && d.gear); Q.duels.load(d && d.duels); Q.belfry.load(d && d.belfry); Q.air.load(d && d.air); Q.trade.load(d && d.trade); Q.path.load(d && d.path, d && d.v === 1 ? Q.stats.kills * 4 + Q.story.T.awake.reduce((a, b) => a + b, 0) * 60 + Q.story.T.pearls.length * 8 + (Q.missions.done | 0) * 25 : 0);
     cam.pitch = view.pitch; cam.dist = view.dist; stepCamera(0.016); Q.loaded = true;      // (until now there is nothing here worth keeping: a save must not be written from it)
   };
   Q.fires = [];                                                         // fires that no shape brings with it: { x, y, z, s, kind, gone }
@@ -836,6 +846,7 @@ export function createQuest(X) {
     things: () => Q.things.filter(t => !t.alive), stones: Q.stonesNear, walkable: X.walkable });
   Q.wilds = createWilds(Q);                                             // things to snatch up, and trees to fell
   if (X.beyond) { Q.holdings = createHoldings(Q); Q.towns = createTowns(Q); Q.city = createCity(Q); Q.scenes = createScenes(Q); Q.saga = createSaga(Q); Q.landmarks = createLandmarks(Q); Q.mountain = createMountain(Q); }                        // (after the trees: a plot built on has its own taken out)
+  Q.atlas = createAtlas(Q); { const card = U.card; U.card = (title, sub, kicker, wait) => { if (Q.loaded && Q.mode === 'adv') Q.atlas.remember(title, sub, kicker); return card(title, sub, kicker, wait); }; }      // what the game puts on a card is worth remembering where it happened
   Q.look = view; Q.rooms = createRooms(Q);                              // behind the doors
   Q.overRiver = () => H.x < riverX(H.z) - 5.5 && riverDist(H.x, H.z) > 5;
   // travel by the map: a dip to dark, and he stands there. Not in the middle of a fight or a trial
@@ -845,7 +856,7 @@ export function createQuest(X) {
     U.journal(false); let best = null; for (let r = 1.8; r < 7 && !best; r += 0.8) for (let k = 0; k < 10 && !best; k++) { const a = k * 0.63 + 0.4, x = to.x + Math.sin(a) * r, z = to.z + Math.cos(a) * r; if (heroStand(x, z) && floorY(x, z) > WATER_Y) best = { x, z }; }
     Q.fadeOut = 1.6; U.fade(1); Q.place(best ? best.x : to.x, best ? best.z : to.z, best ? Math.atan2(to.x - best.x, to.z - best.z) : undefined); sound.sfx('step'); X.persist();
   };
-  U.bind({ shops: (a, k) => (a === 'visit' && String(k).startsWith('hold:') ? Q.holdings?.visit(k) : Q.trade.act(a, k)), estate: () => { const E = Q.trade.estate(), mine = Q.holdings?.yours() || []; return mine.length ? { ...E, yours: [...E.yours, ...mine], daily: E.daily + Q.holdings.daily() } : E; }, yours: () => [...Q.trade.yours(), ...(Q.holdings?.yours() || [])], shopView: () => [Q.trade.view(), H.mon], travel: (s) => Q.travel(s), pack: Q.pack, story: Q.story, hero: H, way: () => Q.way, setWay: (w) => { Q.way = w ? { x: w.x, z: w.z, name: w.name } : null; mapT = 0; X.persist(); }, save: () => X.persist(), forge: () => !!X.soc?.knows('forge'), finds: () => Q.sites.view(), path: Q.path, gear: Q.gear, music: (item) => Q.music.open({ inst: ({ koto: 'koto', shamisen: 'shamisen', shakuhachi: 'shakuhachi', drum: 'taiko' })[item] }) });
+  U.bind({ mini: (...a) => Q.atlas.mini(...a), atlas: () => !Q.atlas.broken, shops: (a, k) => (a === 'visit' && String(k).startsWith('hold:') ? Q.holdings?.visit(k) : Q.trade.act(a, k)), estate: () => { const E = Q.trade.estate(), mine = Q.holdings?.yours() || []; return mine.length ? { ...E, yours: [...E.yours, ...mine], daily: E.daily + Q.holdings.daily() } : E; }, yours: () => [...Q.trade.yours(), ...(Q.holdings?.yours() || [])], shopView: () => [Q.trade.view(), H.mon], travel: (s) => Q.travel(s), pack: Q.pack, story: Q.story, hero: H, way: () => Q.way, setWay: (w) => { Q.way = w ? { x: w.x, z: w.z, name: w.name } : null; mapT = 0; X.persist(); }, save: () => X.persist(), forge: () => !!X.soc?.knows('forge'), finds: () => Q.sites.view(), path: Q.path, gear: Q.gear, music: (item) => Q.music.open({ inst: ({ koto: 'koto', shamisen: 'shamisen', shakuhachi: 'shakuhachi', drum: 'taiko' })[item] }) });
   Q.openShop = (who) => { if (Q.mode === 'adv') { U.journal(true, { tale: Q.story.journal() + (Q.court?.journalHTML() || '') + (Q.legends?.journalHTML() || '') + (Q.saga?.journalHTML() || '') + Q.foes.journalHTML() + Q.missions.journalHTML() + Q.stable.journalHTML() + Q.ginger.journalHTML() + Q.shura.journalHTML() + Q.folk.journalHTML() + Q.music.journalHTML() + (Q.hamlets?.journalHTML() || ''), shop: true, keeper: who }); mapT = 0; } };
   return Q;
 }

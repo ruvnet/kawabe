@@ -1150,6 +1150,7 @@ quest = createQuest({
   loading,
   R, S, cam, canvas, walkable, groundY, inbounds: inb, nearestWalkable, findPath, road, roadDist, project, toast, fitSite, suggest, startBuilding, chronicle, renderRes, ageOf, persist, setMode, agents, soc, minds, brain, weather, lineage, tales, addVillager, moveHome, houseCap, figure: (v) => { v.mesh = figureFor(v); }, showMinds: () => showcase.refresh(),
   beyond, roam: () => roam, reterrain, blockers: scen.blockers, rocks: [...scen.blockers.filter(b => b.rr), ...STONES.filter(s => s.top > 0.30).map(s => ({ x: s.x, z: s.z, rr: s.w, low: true }))],      // boulders, and the stones in and along the water that are more than a step high
+  wooded: (i, j) => inb(i, j) && !!tree[ci(i, j)] && !occ[ci(i, j)],
   solid: (i, j) => !inb(i, j) || !!tree[ci(i, j)] || !!occ[ci(i, j)],
   free: (i, j) => inb(i, j) && !!base[ci(i, j)] && !occ[ci(i, j)] && !tree[ci(i, j)] && !bridgeId[ci(i, j)] && !reserved[ci(i, j)],
   block: (x, z, r) => disc(x, z, r, (q) => { tree[q] = 1; base[q] = 0; bare[q] = 1; }),          // a prop stands here: nothing walks or builds through it
@@ -1392,7 +1393,8 @@ function step(now) {
   if (S.ghost && ghostMesh) blended.push({ mesh: ghostMesh, obj: objGhost, count: ghostMesh.count });
   if (filming) film.draw(dt, opaque);
   const snap = window.__snap || film?.grab; window.__snap = null; if (film) film.grab = null;      // GPU readback of this frame: the checks, or a video frame that could not be taken off the screen
-  if (!window.__hold || snap || film?.mode === 'save' || (window.__step > 0 && window.__step--)) R.frame(G, opaque, wet, blended, snap);
+  if (quest.U.atlasOpen && !snap) quest.atlas.frame(now);      // (the map covers the whole screen: the land behind it is not drawn)
+  else if (!window.__hold || snap || film?.mode === 'save' || (window.__step > 0 && window.__step--)) R.frame(G, opaque, wet, blended, snap);
   if (filming && film.mode === 'live') film.draw2d(film.t);
 
   // world-anchored inspector: project, measure, clamp, flip below when there is no room above

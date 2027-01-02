@@ -108,7 +108,7 @@ export function createMap({ solid, roadDist }) {
     else { c.beginPath(); c.arc(0, 0, s * 0.55, 0, 6.2832); fs(); }           // pearl and anything else: a bead
     c.restore();
   };
-  M.icon = icon;
+  M.icon = icon; M.stamp = () => seen;      // (M.stamp: changes whenever something more is known)
 
   /* view: { cx, cz, zoom } (zoom 1 shows the whole valley). data: { season, hero, target, marks, people, way, sel }.
      opt: { mini: true } keeps far marks pinned to the rim and draws no names. Returns the marks as drawn, for picking. */

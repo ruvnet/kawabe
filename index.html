@@ -28,7 +28,7 @@
 <link rel="modulepreload" href="js/anim.js">
 <link rel="modulepreload" href="js/items.js">
 <link rel="modulepreload" href="js/weapons.js">
-<link rel="modulepreload" href="js/map.js">
+<link rel="modulepreload" href="js/map.js"><link rel="modulepreload" href="js/atlas.js"><link rel="modulepreload" href="js/mapdraw.js"><link rel="modulepreload" href="js/mapseals.js"><link rel="modulepreload" href="js/mapmind.js"><link rel="modulepreload" href="js/mapland.js">
 <link rel="modulepreload" href="js/sound.js">
 <link rel="modulepreload" href="js/hud.js">
 <link rel="modulepreload" href="js/story.js">
@@ -335,7 +335,7 @@
   @media (prefers-reduced-motion: reduce) { #toast, #boot, #card { transition: none; } #dnext, #dtxt.wait { animation: none; } #boot *, #boot *::after { animation: none !important; transition: none !important; } }
 </style>
 <link rel="stylesheet" href="css/edo.css"><link rel="stylesheet" href="css/company.css">
-<link rel="stylesheet" href="css/desk.css">
+<link rel="stylesheet" href="css/desk.css"><link rel="stylesheet" href="css/atlas.css">
 </head>
 <body class="adv">
 <div id="boot" role="status" aria-label="Loading the valley">
@@ -541,7 +541,7 @@
     <div class="ink" id="vit" role="status" aria-label="Health"><img id="myface" class="face" alt="Your portrait" hidden><span id="hp"></span><span id="mon" title="Mon"><svg class="i"><use href="#i-mon"/></svg><b class="num">0</b></span><span class="lv" aria-hidden="true">Lv</span><button id="lvl" type="button" aria-label="Level 1. Open your path."><b class="num">1</b></button></div>
     <div class="glass" id="sky" role="status"><svg class="i"><use href="#i-sun"/></svg><b>Spring</b></div>
     <div class="ink" id="obj" hidden><svg class="i"><use href="#i-flag"/></svg><span id="objt"></span><b class="num" id="objd"></b></div>
-    <div id="mapbox"><canvas id="mini" width="192" height="192" role="img" aria-label="Map of the valley. Open the journal."></canvas><button id="b-menu" aria-label="Menu" aria-expanded="false"><svg class="i"><use href="#i-menu"/></svg></button><span id="gfxtip" aria-hidden="true"></span></div>
+    <div id="mapbox"><div id="minibox"><canvas id="minig" aria-hidden="true"></canvas><canvas id="mini" width="192" height="192" role="button" aria-label="Open the map"></canvas></div><button id="b-menu" aria-label="Menu" aria-expanded="false"><svg class="i"><use href="#i-menu"/></svg></button><span id="gfxtip" aria-hidden="true"></span></div>
     <div class="glass" id="bossbar" hidden><span id="bossn"></span><i><u id="bossf"></u></i></div>
     <div id="card"><small id="cardk"></small><h2 id="cardt"></h2><p id="cards"></p></div>
     <div id="arrow" aria-hidden="true" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 2l8.5 19-8.5-5.2L3.5 21z"/></svg></div>
@@ -573,7 +573,8 @@
       <h2><span class="ttl"><span id="place">Kawabe</span><span class="jp" id="placejp" lang="ja">川辺</span></span><i class="sprig" aria-hidden="true"></i><button class="ib" data-m="close" aria-label="Close menu"><svg class="i"><use href="#i-no"/></svg></button></h2>
       <img class="hero" data-pic="village" alt="" width="621" height="621">
       <div class="mlist">
-        <button class="big" data-m="journal"><img data-pic="journal" alt=""><span>Journal<small>Map, tale, pack, path, finds</small></span></button>
+        <button class="big" data-m="map"><img data-pic="gate" alt=""><span>Map<small>Where you are, and where you might go</small></span></button>
+        <button class="big" data-m="journal"><img data-pic="journal" alt=""><span>Journal<small>Tale, pack, path, finds</small></span></button>
         <button class="big" data-m="shops"><img data-pic="shop" alt=""><span>Shops<small>Open, own, visit</small></span></button>
         <button class="big" data-m="look"><img data-pic="robe" alt=""><span>Your look<small>Clothes, hair, name</small></span></button>
         <button class="big" data-m="company"><img data-pic="journey" alt=""><span>Together<small>Meet, talk, share a valley</small></span></button>
@@ -640,7 +641,7 @@
         <tr><td>Look up at the peaks</td><td>Drag up on the view</td><td>Drag with the mouse</td></tr>
         <tr><td>Riding</td><td>Kick spurs, Roll gets down</td><td>F spurs, Shift gets down</td></tr>
         <tr><td>Lantern, bell, item</td><td>Their buttons</td><td>1, 2, 3</td></tr>
-        <tr><td>Journal, menu, build</td><td>Map, menu</td><td>M, Esc, B</td></tr>
+        <tr><td>Map, menu, build</td><td>The round map, menu</td><td>M, Esc, B</td></tr>
         <tr><td>Talk to other travellers</td><td>The round button under the map</td><td>/ or N</td></tr>
         <tr><td>Game controller</td><td colspan="2">Sticks walk and look. A strike or talk, B roll, X kick, Y jump, LB guard, RB swap, LT item. Cross: lantern, bell, whistle. Start menu, Back journal.</td></tr>
       </tbody></table>

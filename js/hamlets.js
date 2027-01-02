@@ -267,8 +267,9 @@ export function createHamlets(Q) {
   // ---------------------------------------------------------------- where the wayfarer has been
   function explore(r) {
     const i0 = Math.floor((H.x - r) / CELL), i1 = Math.floor((H.x + r) / CELL), j0 = Math.floor((H.z - r) / CELL), j1 = Math.floor((H.z + r) / CELL);
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.hypot((i + 0.5) * CELL - H.x, (j + 0.5) * CELL - H.z) < r) note(seen, i + ',' + j);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.hypot((i + 0.5) * CELL - H.x, (j + 0.5) * CELL - H.z) < r) { const k = i + ',' + j; if (!seen.has(k)) { seen.add(k); dirty = true; fresh.push(k); } }
   }
+  const fresh = [];      // (what the map has not been told of yet: js/atlas.js)
   const known = (x, z) => seen.has(Math.floor(x / CELL) + ',' + Math.floor(z / CELL));
   // the country on the map: tiles of 240 paces, painted one at a time when first wanted, shown only where the wayfarer has been
   const TILE = 240, PX = 80, tiles = new Map(); let painted = 0;
@@ -302,7 +303,7 @@ export function createHamlets(Q) {
     }
     return cv;
   }
-  const world = Z.world = { known, draw(c, X2, Y2, k, W, season, opt) {
+  const world = Z.world = { known, seen, fresh, draw(c, X2, Y2, k, W, season, opt) {
     c.fillStyle = 'rgb(92,84,96)'; c.fillRect(0, 0, W, W);
     const x0 = -X2(0) / k, z0 = -Y2(0) / k, x1 = x0 + W / k, z1 = z0 + W / k; let fresh = 0; const S3 = CELL * k, src = PX * CELL / TILE;
     for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) {
@@ -317,7 +318,7 @@ export function createHamlets(Q) {
   // ---------------------------------------------------------------- marks
   Z.marks = () => {
     const L = [];
-    for (const key of found) { const p = byKey(key); if (p) L.push({ id: 'w:' + key, kind: K[p.kind].icon, x: p.sx ?? p.x, z: p.sz ?? p.z, c: K[p.kind].c, always: true, nopin: true, name: p.name, label: p.word, note: `${K[p.kind].name[0].toUpperCase() + K[p.kind].name.slice(1)}: "${p.means}".` }); }
+    for (const key of found) { const p = byKey(key); if (p) L.push({ id: 'w:' + key, sort: p.kind, kind: K[p.kind].icon, x: p.sx ?? p.x, z: p.sz ?? p.z, c: K[p.kind].c, always: true, nopin: true, name: p.name, label: p.word, note: `${K[p.kind].name[0].toUpperCase() + K[p.kind].name.slice(1)}: "${p.means}".` }); }
     for (const p of Q.landmarks?.rumours(found) || []) L.push({ id: 'w:' + p.key, kind: 'rumour', x: p.sx, z: p.sz, c: '#ffd45e', always: true, nopin: true, unfound: true, name: 'Something very old', note: 'It stands above everything round it. Walk that way to see it.' });
     for (const p of Q.towns?.smoke(found) || []) L.push({ id: 'w:' + p.key, kind: 'rumour', x: p.x, z: p.z, c: K[p.kind].c, always: true, nopin: true, unfound: true, name: 'Smoke, and people working', note: Q.towns.kinds[p.kind].said });
     for (const p of Q.towns?.rumours(found) || []) L.push({ id: 'w:' + p.key, kind: 'rumour', x: p.x, z: p.z, c: '#ffd45e', always: true, nopin: true, unfound: true, name: p.kind === 'castle' ? 'A tall roof over the trees' : 'The smoke of many hearths', note: p.kind === 'castle' ? 'A castle, by the look of it. Walk and see.' : 'A town, and a big one. Walk and see.' });

@@ -191,6 +191,15 @@ export async function initBrain() {
     return res.map(r => ({ ...r.e, d: r.d }));
   };
   B.saidBy = (who, k) => said.filter(e => e.who === who).slice(-k);
+  // ---------- a plain space of vectors (RuVector), for whoever brings their own (js/mapmind.js: the places on the map). near() gives [{ id, d }], the nearest first
+  B.stems = stems;
+  B.space = (dim) => {
+    const M = { n: 0, ms: 0, engine: rv ? 'RuVector' : 'plain search' }, all = new Map(); let db = null, old = 0; const fresh = () => { try { db?.free(); } catch { /* freed */ } db = rv ? new rv.VectorDB(dim, 'euclidean', true) : null; old = 0; if (db) for (const [id, v] of all) db.insert(v, id); };
+    M.put = (id, v) => { const had = all.has(id); all.set(id, v); M.n = all.size; if (!rv) return; if (had) { old++; db = null; } else if (db) db.insert(v, id); };
+    M.drop = (id) => { if (all.delete(id)) { M.n = all.size; db = null; } }; M.get = (id) => all.get(id);
+    M.near = (q, k) => { const t = performance.now(); if (!all.size) return []; if (rv && !db) { try { fresh(); } catch { db = null; } } let res; if (db) res = db.search(q, Math.min(k, all.size)).map((r) => { const o = { id: r.id, d: r.score }; r.free?.(); return o; }); else res = [...all].map(([id, v]) => { let d = 0; for (let i = 0; i < dim; i++) d += (v[i] - q[i]) ** 2; return { id, d: Math.sqrt(d) }; }).sort((a, b) => a.d - b.d).slice(0, k); M.ms = performance.now() - t; return res; };
+    return M;
+  };
   // ---------- notes (RuVector): short sentences that somebody keeps (js/folk.js: what each of the six remembers of the wayfarer), found again by likeness of wording.
   // The keeper of the notes saves the list itself; set(list) puts a saved list back and builds the index anew.
   B.notes = () => {

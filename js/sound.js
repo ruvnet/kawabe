@@ -132,6 +132,7 @@ export function createSound() {
     coo: (t) => { for (const [k, f] of [[0, 300], [0.22, 360], [0.55, 300]]) tone('sine', f, f * 0.86, t + k, 0.20, 0.09, sfxG, 0.05); },
     screech: (t) => { for (const k of [0, 0.32]) { tone('sawtooth', 2300, 1500, t + k, 0.42, 0.018, sfxG, 0.03); tone('sine', 2320, 1480, t + k, 0.42, 0.05, wet, 0.03); } },
     talk: (t) => tone('sine', 620 + Math.random() * 80, 0, t, 0.05, 0.05, sfxG),
+    page: (t) => { noise(t, 0.22, 0.10, 'bandpass', 2600, 900, 0.8); noise(t + 0.16, 0.16, 0.07, 'bandpass', 1400, 2800, 0.9); },      // a sheet of paper, unfolded
     ui: (t) => tone('sine', 880, 0, t, 0.05, 0.06, sfxG),
     find: (t) => [[0, 0], [7, 0.13], [12, 0.26]].forEach(([s, d]) => bell(hz(s + 12), t + d, 0.13, 1.9)),
     bubble: (t) => { for (let i = 0; i < 3; i++) tone('sine', 300 + Math.random() * 260, 560 + Math.random() * 380, t + i * 0.07 + Math.random() * 0.03, 0.07, 0.05); },

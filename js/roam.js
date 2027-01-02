@@ -4,17 +4,19 @@
 // All of it is made a few milliseconds at a time, the nearest first.
 import { N, GROUND } from './geo.js';
 import { EDGE_LO, EDGE_HI } from './beyond.js';
+import { createMapLand } from './mapland.js';
 import { createLand, CH, W, SPAN, HOME, inGrid } from './landmake.js';
 const NC = Math.round((EDGE_HI - EDGE_LO) / CH);      // squares are numbered from the corner of the valley's own square, and the first NC each way lie inside it
 
 export function createRoam({ R, beyond, flora, low, homeBlocked, homeGrass, setChunks, obj, land: LANDNOW = null }) {
   const chunks = new Map(), queue = [];
-  const T = { beyond, flora, window: HOME.slice(), job: null, away: false, at: [60, 60], sinceScan: 1e9, built: 0, ms: 0, onBlock: null, onFree: null, far: null, where: 'page' }, land = createLand({ beyond, low });
+  const T = { beyond, flora, window: HOME.slice(), job: null, away: false, at: [60, 60], sinceScan: 1e9, built: 0, ms: 0, onBlock: null, onFree: null, far: null, where: 'page' }, land = createLand({ beyond, low }), mapped = createMapLand({ beyond });
 
   // ---------------------------------------------------------------- who does the work: a worker if the browser lets there be one, and else this page, a few thousandths of a second in every frame
   let worker = null, ready = false, seq = 0; const asked = new Map(), mine = [];
   const ask = (kind, o, done) => { const q = { id: ++seq, kind, o, done }; if (worker) { asked.set(q.id, q); worker.postMessage({ id: q.id, kind, o: kind === 'window' ? { ...o, mask: maskFor(o) } : o, holds: beyond.holds }); } else mine.push(q); return q; };
-  const over = () => asked.size + mine.length, give = () => { if (!worker) return; try { worker.terminate(); } catch { /* gone */ } worker = null; T.where = 'page'; for (const q of asked.values()) mine.push(q); asked.clear(); };
+  T.ask = (kind, o, done) => ask(kind, o, done);      // (the map asks for its own squares here: js/mapdraw.js)
+  const side = (q) => q.kind === 'map' || q.kind === 'route', over = () => { let n = 0; for (const q of asked.values()) if (!side(q)) n++; for (const q of mine) if (!side(q)) n++; return n; }, give = () => { if (!worker) return; try { worker.terminate(); } catch { /* gone */ } worker = null; T.where = 'page'; for (const q of asked.values()) mine.push(q); asked.clear(); };
   // which squares of the valley are taken, for whoever cannot ask the game itself
   const maskFor = ({ ox, oz }) => { if (ox > N || oz > N || ox + SPAN < 0 || oz + SPAN < 0) return null; const m = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (homeBlocked(i + 0.5, j + 0.5)) m[j * N + i] = 1; return m; };
   try {
@@ -22,7 +24,7 @@ export function createRoam({ R, beyond, flora, low, homeBlocked, homeGrass, setC
       worker.onerror = (e) => { e.preventDefault?.(); give(); }; setTimeout(() => { if (!ready) give(); }, 20000); worker.onmessage = ({ data: d }) => { if (d.ready) { ready = true; return; } const q = asked.get(d.id); if (!q) return; asked.delete(d.id); if (d.error) { console.warn('land', d.error); mine.push(q); return; } q.done(d.out); };
       worker.postMessage({ start: { seed: beyond.seed, low: !!low, store } }); }
   } catch { worker = null; }
-  const jobOf = (q) => q.kind === 'square' ? land.square(q.o) : q.kind === 'window' ? land.window(q.o.ox, q.o.oz, homeBlocked) : land.wide(q.o.x, q.o.z);
+  const jobOf = (q) => q.kind === 'square' ? land.square(q.o) : q.kind === 'window' ? land.window(q.o.ox, q.o.oz, homeBlocked) : q.kind === 'map' ? mapped.square(q.o.level, q.o.i, q.o.j) : q.kind === 'route' ? mapped.route(q.o) : land.wide(q.o.x, q.o.z);
   function work(ms, hurry) { const t0 = performance.now(); while (mine.length) { const q = mine[0]; q.run ||= jobOf(q); const s = q.run.next(); if (s.done) { mine.shift(); q.done(s.value); } if (!hurry && performance.now() - t0 > ms) break; } }
 
   const up = (m) => R.mesh(m);

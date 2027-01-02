@@ -8,7 +8,7 @@ import { lettering } from './kanji.js';
 import { pics, paint } from './pics.js';
 export function createHud({ sound, onPress, onMenu }) {
   const $ = (s) => document.querySelector(s);
-  const U = { active: true, keys: new Set(), held: { a: false }, lookDX: 0, lookDY: 0, zoom: 1, dlg: null, menuOpen: false, journalOpen: false, mindsOpen: false, helpOpen: false, musicOpen: false, get paused() { return U.lookOpen || U.menuOpen || U.shopsOpen || U.helpOpen || U.journalOpen || U.mindsOpen || U.musicOpen; }, touch: matchMedia('(pointer: coarse)').matches };
+  const U = { active: true, keys: new Set(), held: { a: false }, lookDX: 0, lookDY: 0, zoom: 1, dlg: null, menuOpen: false, journalOpen: false, mindsOpen: false, helpOpen: false, musicOpen: false, get paused() { return U.lookOpen || U.menuOpen || U.shopsOpen || U.helpOpen || U.journalOpen || U.mindsOpen || U.musicOpen || U.atlasOpen; }, touch: matchMedia('(pointer: coarse)').matches };
   const JR = 54, joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, looks = new Map();
   let pinchD = 0, cardT = 0;
   const joyEl = $('#joy'), knob = joyEl.firstElementChild;
@@ -16,7 +16,7 @@ export function createHud({ sound, onPress, onMenu }) {
   restJoy(); addEventListener('resize', () => { if (joy.id === null) restJoy(); });
 
   // ---- keyboard
-  const KEY = { ' ': 'jump', j: 'a', enter: 'a', f: 'k', k: 'k', c: 'g', l: 'g', shift: 'b', x: 'x', r: 'wheel', z: 'z', 1: 'l', u: 'l', 2: 'n', i: 'n', 3: 'q', o: 'q', 4: 'w0', 5: 'w1', 6: 'w2', 7: 'w3', 8: 'w4', 9: 'w5', 0: 'w6', b: 'build', tab: 'build', m: 'journal', '/': 'say', n: 'say', v: 'h', g: 'h', t: 'wing', y: 'eagle', h: 'help', '?': 'help', escape: 'menu' };
+  const KEY = { ' ': 'jump', j: 'a', enter: 'a', f: 'k', k: 'k', c: 'g', l: 'g', shift: 'b', x: 'x', r: 'wheel', z: 'z', 1: 'l', u: 'l', 2: 'n', i: 'n', 3: 'q', o: 'q', 4: 'w0', 5: 'w1', 6: 'w2', 7: 'w3', 8: 'w4', 9: 'w5', 0: 'w6', b: 'build', tab: 'build', m: 'map',  '/': 'say', n: 'say', v: 'h', g: 'h', t: 'wing', y: 'eagle', h: 'help', '?': 'help', escape: 'menu' };
   const MOVE = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'q', 'e'];
   addEventListener('keydown', (e) => {
     if (!U.active || e.target.matches?.('textarea, input') || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -214,7 +214,7 @@ export function createHud({ sound, onPress, onMenu }) {
   const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const k in props) { if (k === 'text') e.textContent = props[k]; else if (k === 'on') e.addEventListener('click', props[k]); else if (props[k] !== false && props[k] != null) e.setAttribute(k, props[k]); } e.append(...kids.filter(Boolean)); return e; };
   const useIcon = (name) => { const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); sv.setAttribute('class', 'i'); u.setAttribute('href', '#i-' + name); sv.append(u); return sv; };
   const drawBig = () => { if (mapper && mapData && U.journalOpen && tab === 'map') bigDrawn = mapper.draw($('#bigmap'), mapper.fit(view), { ...mapData, sel: sel && sel.id }); };
-  U.map = (map, data) => { mapper = map; mapData = data; mini.cx = data.hero.x; mini.cz = data.hero.z; map.draw($('#mini'), map.fit(mini), data, { mini: true }); drawBig(); };
+  U.map = (map, data) => { mapper = map; mapData = data; if (book?.mini?.($('#minig'), $('#mini'), { span: 52 })) { drawBig(); return; } $('#minig').hidden = true; mini.cx = data.hero.x; mini.cz = data.hero.z; map.draw($('#mini'), map.fit(mini), data, { mini: true }); drawBig(); };      // (the painted one: only where the card cannot draw the other, js/atlas.js)
   // what the journal needs from the game: { pack, story, hero, way(): mark or null, setWay(mark or null), save() }
   U.bind = (b) => { book = b; };
   const info = () => {
@@ -368,13 +368,13 @@ export function createHud({ sound, onPress, onMenu }) {
   };
 
   // ---- the journal's pages
-  let tab = 'map'; const SEAL = { map: '\u5730\u56f3', tale: '\u7269\u8a9e', pack: '\u6301\u3061\u7269', path: '\u9053', finds: '\u767a\u898b' };      // the page's name on a red seal: map, tale, belongings, way, finds
+  let tab = 'tale'; const SEAL = { map: '\u5730\u56f3', tale: '\u7269\u8a9e', pack: '\u6301\u3061\u7269', path: '\u9053', finds: '\u767a\u898b' };      // the page's name on a red seal: map, tale, belongings, way, finds
   const showTab = (name) => {
     tab = name; for (const b of document.querySelectorAll('.tabs [data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
     $('#j-map').hidden = name !== 'map'; $('#j-tale').hidden = name !== 'tale'; $('#j-pack').hidden = name !== 'pack'; $('#j-finds').hidden = name !== 'finds'; $('#j-path').hidden = name !== 'path'; $('#journal').scrollTop = 0; $('#jseal').textContent = SEAL[name] || ''; pics($(`#j-${name}`)); if (name === 'path') paint('--pic-traveler', 'traveler'); if (name === 'finds') paint('--pic-bird', 'bird');
     if (name === 'map') { mapKey(); info(); drawBig(); } else if (name === 'pack' && book) pack(); else if (name === 'finds' && book) finds(); else if (name === 'path' && book) path();
   };
-  document.querySelector('.tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { sound.sfx('ui'); shop = false; showTab(b.dataset.tab); } });
+  document.querySelector('.tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { sound.sfx('ui'); shop = false; if (b.dataset.tab === 'map' && book?.atlas?.()) { U.journal(false); onPress('map'); return; } showTab(b.dataset.tab); } });
   U.tab = (n) => showTab(n); U.refreshPack = () => { if (U.journalOpen && tab === 'pack' && book) pack(); };
 
   // ---- menu and journal
@@ -398,7 +398,7 @@ export function createHud({ sound, onPress, onMenu }) {
   $('#journal').addEventListener('click', (e) => { const kin = e.target.closest('[data-kin]'); if (kin) { sound.sfx('ui'); return onMenu('kin:' + kin.dataset.kin); } if (e.target.closest('[data-m]')) { sound.sfx('ui'); onMenu('close'); } });
   $('#shops').addEventListener('click', (e) => { const go = e.target.closest('[data-go]')?.dataset.go, nw = e.target.closest('[data-new]')?.dataset.new, vis = e.target.closest('[data-visit]')?.dataset.visit, hs = e.target.closest('[data-house]')?.dataset.house; if (vis) { sound.sfx('ui'); U.shops(false); book?.shops('visit', vis); } else if (hs || e.target.closest('[data-boy]')) { sound.sfx('ui'); book?.shops(hs ? 'house' : 'boy', hs); const y = $('#shops').scrollTop; U.shops(true, ...book.shopView()); $('#shops').scrollTop = y; } else if (e.target.closest('[data-m]')) { sound.sfx('ui'); U.shops(false); } else if (go) { sound.sfx('ui'); U.shops(false); book?.shops('go', go); } else if (nw) { sound.sfx('ui'); U.shops(false); book?.shops('new', nw); } });
   $('#mindsp').addEventListener('click', (e) => { if (e.target.closest('[data-m]')) { sound.sfx('ui'); onMenu('close'); } });
-  $('#mini').addEventListener('click', () => { sound.sfx('ui'); tab = 'map'; onMenu('journal'); });
+  $('#mini').addEventListener('click', () => { sound.sfx('ui'); tab = 'map'; onPress('map'); });
   // the journal's last entry: the journey so far, told aloud on request. t: { text, can, tell(el, after) } or null
   U.tale = (t) => {
     if (!t) return; const body = $('#jbody'), h = document.createElement('h3'), para = document.createElement('p'), b = document.createElement('button');
