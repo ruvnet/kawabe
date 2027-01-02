@@ -48,7 +48,8 @@ fn sunlit(d: vec3f, l: vec3f, haze: f32) -> vec3f {      // the air along one li
   if (moonlit > 0.0) { let e = sunlit(d, normalize(g.sunDir.xyz), haze) * 24.0; c = vec3f(1.0) - (vec3f(1.0) - min(c, vec3f(1.0))) * (vec3f(1.0) - (vec3f(1.0) - exp(-e * 1.15)) * moonlit); }
   let up = smoothstep(0.0, 0.6, d.y); let moon = max(dot(d, normalize(g.sunDir.xyz)), 0.0);
   c = max(c, mix(vec3f(0.045, 0.070, 0.135), vec3f(0.012, 0.022, 0.066), up) * night + vec3f(0.10, 0.13, 0.20) * pow(moon, 18.0) * night * 0.5);
-  return vec4f(c, 1.0);
+  // by day the sky is palest where it meets the land: along that way one looks through the most of the low, milky air
+  c += vec3f(0.215, 0.225, 0.205) * exp(-max(d.y, 0.0) * 9.0) * (1.0 - night) * smoothstep(0.02, 0.45, g.sunT.y); return vec4f(c, 1.0);
 }`;
 
 // Clouds. high: a deck far up, over the whole sky (its shadow is cloud() in gfx.js, the same field). low: banks that lie round the valley's rim, and mist along the river.
@@ -64,6 +65,7 @@ export const VOLUME = (GSTRUCT, N, WATER_Y) => GSTRUCT + /* wgsl */`
 @group(1) @binding(6) var shadowSmp: sampler_comparison;
 @group(1) @binding(7) var<uniform> lamps: Lamps;
 @group(1) @binding(8) var ground: texture_2d<f32>;
+@group(1) @binding(9) var before: texture_2d<f32>;      // this very picture, a frame ago
 @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return vec4f(f32(i32(i & 1u) * 4 - 1), f32(i32(i >> 1u) * 4 - 1), 0.0, 1.0); }
 ${SKYLOOK}
 fn hash(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }
@@ -76,14 +78,12 @@ fn floorAt(p: vec2f) -> f32 {
   let i = vec2i(uv); let f = fract(uv);
   return mix(mix(textureLoad(ground, i, 0).r, textureLoad(ground, i + vec2i(1, 0), 0).r, f.x), mix(textureLoad(ground, i + vec2i(0, 1), 0).r, textureLoad(ground, i + vec2i(1, 1), 0).r, f.x), f.y);
 }
-// fog that lies on the land: a few metres deep, thickest in the low places, torn into patches that drift, and thinned about the wayfarer so that he is never lost in it
-fn lying(p: vec3f, amt: f32) -> f32 {
-  let y = max(floorAt(p.xz), ${WATER_Y.toFixed(2)}); let h = p.y - y; if (h > 6.5 || h < -1.0) { return 0.0; }
-  let w = vec3f(g.misc.x * 0.9, g.misc.x * 0.1, g.misc.x * 0.4);
-  let n = puff((p + w) * vec3f(0.029, 0.060, 0.029)); let m = puff((p + w * 2.3) * vec3f(0.093, 0.13, 0.093)).g;
-  let patchy = smoothstep(0.81 - 0.19 * amt, 0.97 - 0.17 * amt, n.r * 0.86 + m * 0.34); if (patchy <= 0.0) { return 0.0; }
-  let low = 1.0 - 0.75 * smoothstep(1.5, 10.0, y - g.land.z);
-  return patchy * exp(-max(h, 0.0) * 0.48) * low * (0.12 + 0.88 * smoothstep(4.0, 17.0, distance(p.xz, g.hero.xz)));
+// Ground mist (docs/adr/0087): a shallow sheet with an uneven top that gathers in hollows and over water on cool mornings and after rain. Its edges are soft because its depth, not its thickness, is what varies.
+fn mistAt(p: vec3f, amt: f32) -> f32 {
+  let y = max(floorAt(p.xz), ${WATER_Y.toFixed(2)}); let h = p.y - y; if (h > 9.0 || h < -1.0) { return 0.0; } let hollow = 1.0 - smoothstep(0.6, 4.5 + 5.0 * amt, y - g.land.z); if (hollow <= 0.0) { return 0.0; }
+  let w = vec3f(g.misc.x * 0.55, g.misc.x * 0.05, g.misc.x * 0.24); let n = puff((p + w) * vec3f(0.013, 0.020, 0.013)); let m = puff((p + w * 1.7) * vec3f(0.047, 0.085, 0.047)); let form = n.r * 0.70 + m.g * 0.38;
+  let deep = smoothstep(0.70 - 0.42 * amt, 1.02 - 0.16 * amt, form); if (deep <= 0.0) { return 0.0; } let tall = (0.30 + 2.1 * deep) * (0.6 + 1.3 * amt);
+  return deep * exp(-max(h, 0.0) / tall) * hollow * amt * smoothstep(4.0, 26.0, distance(p.xz, g.hero.xz));
 }
 // the sea of clouds: billows of uneven height, level underneath, gathered in the mountain country
 fn sea(p: vec3f) -> f32 {
@@ -91,19 +91,12 @@ fn sea(p: vec3f) -> f32 {
   let w = vec3f(g.misc.x * 0.7, 0.0, g.misc.x * 0.3); let n = puff((p + w) * vec3f(0.0105, 0.021, 0.0105)); let m = puff((p + w * 1.6) * 0.039);
   let cover = smoothstep(0.42, 0.74, n.r * 0.78 + m.g * 0.34); if (cover <= 0.0) { return 0.0; }
   let top = 0.40 + 0.60 * clamp(n.r * 0.7 + m.r * 0.55 - 0.15, 0.0, 1.0);
-  return cover * smoothstep(0.0, 0.18, y) * (1.0 - smoothstep(top - 0.22, top, y)) * smoothstep(12.0, 40.0, distance(p.xz, g.hero.xz)) * g.land.w;
+  return cover * smoothstep(0.0, 0.18, y) * (1.0 - smoothstep(top - 0.22, top, y)) * smoothstep(50.0, 170.0, distance(p.xz, g.hero.xz)) * g.land.w * 0.72;
 }
-fn bank(p: vec3f) -> f32 {
-  let r = length(p.xz - vec2f(${(N / 2).toFixed(1)})); let edge = smoothstep(${(N * 0.62).toFixed(1)}, ${(N * 0.95).toFixed(1)}, r + (vn(p.xz * 0.03) - 0.5) * 26.0); if (edge <= 0.0) { return 0.0; }
-  let y = (p.y - LOW0) / (LOW1 - LOW0); let shape = smoothstep(0.0, 0.18, y) * (1.0 - smoothstep(0.30, 1.0, y)); let w = vec3f(g.misc.x * 0.55, 0.0, g.misc.x * 0.22);
-  let n = puff((p + w) * vec3f(0.016, 0.030, 0.016)); let m = puff((p + w * 1.8) * 0.052).g;
-  return clamp(n.r * 0.92 + m * 0.28 - (1.02 - 0.42 * g.atm.w) + shape * 0.34, 0.0, 1.0) * shape * edge * 1.5;
-}
-fn mist(p: vec3f) -> f32 { let y = max(p.y + 0.4, 0.0); if (y > 6.0) { return 0.0; } let n = puff(vec3f(p.x + g.misc.x * 0.35, p.y * 1.5, p.z + g.misc.x * 0.16) * 0.030); return exp(-y * 0.85) * smoothstep(0.30, 0.85, n.r * 0.75 + n.g * 0.4) * g.atm.w; }
 fn heap(p: vec3f) -> f32 {      // the body of a cloud in the deck, without its torn edge: enough for the shadow one throws on itself
   let y = (p.y - HI0) / (HI1 - HI0); let n = puff((p + vec3f(g.misc.x * 1.4, 0.0, g.misc.x * 0.5)) * 0.0085);
   let q = p.xz + (n - vec2f(0.54)) * 70.0;      // the cloud's outline wanders as it rises, so that its flanks are not straight walls
-  let cover = smoothstep(0.64 - 0.26 * g.atm.y, 0.84 - 0.24 * g.atm.y, vn(q * 0.0125 + vec2f(g.misc.x * 0.014, g.misc.x * 0.0054)) * 0.70 + vn(q * 0.041 + 9.0) * 0.38);
+  let cover = smoothstep(0.64 - 0.26 * g.atm.y, 0.84 - 0.24 * g.atm.y, vn(q * 0.0125 + vec2f(g.misc.x * 0.014, g.misc.x * 0.0054)) * 0.70 + clamp(puff((p + vec3f(g.misc.x * 1.6, 0.0, g.misc.x * 0.6)) * vec3f(0.0145, 0.031, 0.0145)).g * 1.5 - 0.30, 0.0, 1.0) * 0.38);      // (the lumps are round in all three ways: lumps of the plan alone stood up as columns, and looked like rain on a window)
   if (cover <= 0.01) { return 0.0; } let shape = smoothstep(0.0, 0.07, y) * (1.0 - smoothstep(0.22 + 0.55 * cover, 1.0, y));
   return clamp(cover * shape * 1.45 - (1.0 - n.r) * 0.70 - (1.0 - n.g) * 0.12, 0.0, 1.0);
 }
@@ -120,33 +113,26 @@ fn hg(mu: f32, k: f32) -> f32 { return (1.0 - k * k) / pow(1.0 + k * k - 2.0 * k
   let jit = fract(52.9829189 * fract(dot(floor(q.xy), vec2f(0.06711056, 0.00583715))) + fract(g.misc.x * 7.0));
   let ph = mix(hg(mu, 0.58), hg(mu, -0.18), 0.42) * 9.0 * (1.0 - 0.42 * g.misc.y * (1.0 - g.sunDir.w)); let sunC = g.sunCol.rgb * (0.55 + ph); let amb = mix(skyLight(vec3f(0.0, 1.0, 0.0)), g.sky.rgb, 0.5) + skyLight(normalize(vec3f(rd.x, 0.12, rd.z))) * 0.35;
   var T = 1.0; var L = vec3f(0.0); let flash = 1.0;
-  // fog lying on the land (steps lie close together near the eye and farther apart farther off)
   let outside = g.camPos.w <= 1.5;
-  if (outside) { let amt = clamp(g.atm.w, 0.0, 1.0); let t1 = min(dist, 150.0); let n = select(13, 20, g.atm.z > 2.5);
-    for (var i = 0; i < n; i++) { let u = (f32(i) + 0.2 + 0.6 * jit) / f32(n); let p = ro + rd * (t1 * u * sqrt(u)); let s = lying(p, amt) * (0.17 + 0.20 * amt); if (s < 0.0008) { continue; }
-      let dt = t1 * 1.5 * sqrt(u) / f32(n); let shade = exp(-lying(p + vec3f(l.x, max(l.y, 0.5), l.z) * 2.2, amt) * 1.4); let e = exp(-s * dt);
-      let c = sunC * shade * 0.46 + amb * (0.78 + 0.22 * shade); L += T * (1.0 - e) * c; T *= e; if (T < 0.06) { break; } } }
-  // near: mist on the water and in the hollows, then the banks along the rim
-  { let t1 = min(dist, 330.0); var a = 0.0; var b = t1; let hi = select(LOW1, 6.0, false);
-    if (abs(rd.y) > 1e-4) { let u = (-0.6 - ro.y) / rd.y; let v = (hi - ro.y) / rd.y; a = max(min(u, v), 0.0); b = min(max(u, v), t1); }
-    if (b > a) { let n = 18; let dt = (b - a) / f32(n);
-      for (var i = 0; i < n; i++) { let p = ro + rd * (a + (f32(i) + 0.2 + 0.6 * jit) * dt); let mi = mist(p) * 0.085; let ba = bank(p) * 0.11; let s = mi + ba; if (s < 0.0008) { continue; }
-        let shade = exp(-bank(p + l * 3.5) * 1.5 - bank(p + l * 9.0) * 1.7); let e = exp(-s * dt); let c = sunC * mix(shade, 0.75, mi / s) * 0.72 + amb * (0.62 + 0.3 * clamp((p.y - LOW0) / 14.0, 0.0, 1.0)); L += T * (1.0 - e) * c; T *= e; if (T < 0.03) { break; } } } }
+  // One walk through the near air does for the mist and for the shafts of sun: at every step, how much mist there is, and whether the sun gets there at all (the shadow map says). Few steps, never in the same
+  // place twice running: the picture before is laid under this one (see the end), and that makes many of them
+  { let amt = select(0.0, clamp(g.atm.w, 0.0, 1.0), outside); let t1 = min(dist, 170.0); let n = select(14, 9, SLIM); let pm = mix(hg(mu, 0.62), 0.0796, 0.40) * 12.566; let air1 = (0.00035 + 0.0016 * g.atm.w + 0.10 * g.fog.a) * (1.0 - 0.7 * g.sunDir.w); var sumA = 0.0;
+    for (var i = 0; i < n; i++) { let u = (f32(i) + jit) / f32(n); let t = t1 * u * u; let dt = t1 * 2.0 * u / f32(n) + 0.01; let p = ro + rd * t; let q = g.lightVP * vec4f(p, 1.0); let uv = q.xy * vec2f(0.5, -0.5) + 0.5; var lit = 1.0; if (all(uv > vec2f(0.0)) && all(uv < vec2f(1.0)) && q.z < 1.0) { lit = textureSampleCompareLevel(shadowTex, shadowSmp, uv, q.z - 0.001); }
+      sumA += lit * dt * exp(-max(p.y - g.land.z, 0.0) * 0.06); if (amt < 0.02) { continue; } let s = mistAt(p, amt) * 0.115; if (s < 0.0004) { continue; }
+      let e = exp(-s * dt); let thru = exp(-s * 9.0); let c = g.sunCol.rgb * lit * (0.16 + 0.55 * pm * thru) * 0.55 + amb * (0.62 + 0.16 * lit); L += T * (1.0 - e) * c; T *= e; if (T < 0.05) { break; } }
+    let w = sumA * air1 * pm; L += g.sunCol.rgb * w; T *= exp(-w * 0.30); }
   // the sea of clouds, far below the summits
-  if (outside && g.land.w > 0.02) { var a = 0.0; var b = min(dist, 520.0);
+  if (outside && g.land.w > 0.02 && ro.y > SEA1 - 6.0) { let above = smoothstep(SEA1 - 6.0, SEA1 + 6.0, ro.y);      // (seen from over it. From within or below it was only a grey wall)
+    var a = 0.0; var b = min(dist, 520.0);
     if (abs(rd.y) > 1e-4) { let u = (SEA0 - ro.y) / rd.y; let v = (SEA1 - ro.y) / rd.y; a = max(min(u, v), 0.0); b = min(max(u, v), b); } else if (ro.y < SEA0 || ro.y > SEA1) { b = 0.0; }
-    if (b > a) { let n = select(16, 24, g.atm.z > 2.5); let dt = (b - a) / f32(n);
-      for (var i = 0; i < n; i++) { let t = a + (f32(i) + 0.2 + 0.6 * jit) * dt; let p = ro + rd * t; let s = sea(p) * 0.19; if (s < 0.001) { continue; }
+    if (b > a) { let n = select(select(16, 22, g.atm.z > 2.5), 10, SLIM); let dt = (b - a) / f32(n);
+      for (var i = 0; i < n; i++) { let t = a + (f32(i) + 0.2 + 0.6 * jit) * dt; let p = ro + rd * t; let s = sea(p) * 0.15 * above; if (s < 0.001) { continue; }
         let shade = exp(-sea(p + l * 3.0) * 1.7 - sea(p + l * 8.0) * 1.2); let e = exp(-s * dt); let h = clamp((p.y - SEA0) / (SEA1 - SEA0), 0.0, 1.0);
-        let c = mix(sunC * shade * (0.40 + 0.55 * h) + amb * (0.48 + 0.66 * h), g.fog.rgb, smoothstep(150.0, 520.0, t) * 0.55); L += T * (1.0 - e) * c; T *= e; if (T < 0.04) { break; } } } }
-  // shafts of sun: the air near the eye is lit only where the sun gets through to it (the shadow map says where)
-  { let t1 = min(dist, 95.0); let n = 16; let dt = t1 / f32(n); let den = (0.0010 + 0.0045 * g.atm.w) * (1.0 - 0.7 * g.sunDir.w); /* (the fog itself lies in banks now: less of it is spread evenly) */ let pf = (mix(hg(mu, 0.55), 0.0796, 0.35)) * 12.566; var sum = 0.0;
-    for (var i = 0; i < n; i++) { let p = ro + rd * (f32(i) + jit) * dt; let q = g.lightVP * vec4f(p, 1.0); let uv = q.xy * vec2f(0.5, -0.5) + 0.5; var s = 1.0; if (all(uv > vec2f(0.0)) && all(uv < vec2f(1.0)) && q.z < 1.0) { s = textureSampleCompareLevel(shadowTex, shadowSmp, uv, q.z - 0.001); } sum += s * exp(-max(p.y, 0.0) * 0.10); }
-    let w = sum * dt * den * pf; L += g.sunCol.rgb * w; T *= exp(-w * 0.35); }
+        let c = mix(sunC * shade * (0.40 + 0.55 * h) + amb * (0.62 + 0.66 * h), skyLight(vec3f(rd.x, 0.04, rd.z)), smoothstep(150.0, 520.0, t) * 0.7); L += T * (1.0 - e) * c; T *= e; if (T < 0.04) { break; } } } }
   // the glow round each lantern: light on its way through damp air, gathered along the line of sight (it has a closed form)
   { let m = i32(lamps.n.x); for (var k = 0; k < m; k++) { let c = ro - lamps.at[k].xyz; let b = dot(rd, c); let h = sqrt(max(dot(c, c) - b * b, 0.02)); let r = lamps.at[k].w; if (h > r) { continue; } let l0 = (atan((dist + b) / h) - atan(b / h)) / h; let e = 1.0 - h / r; L += lamps.col[k].rgb * l0 * e * e * (0.010 + 0.030 * g.atm.w) * select(1.0, lamps.col[k].w, lamps.col[k].w > 0.0); } }
   if (dist > 1500.0 && rd.y > 0.02 && T > 0.03) {                                                  // the deck, only where there is sky to see
-    let a = (HI0 - ro.y) / rd.y; let b = min((HI1 - ro.y) / rd.y, a + 520.0); let n = select(26, 34, g.atm.z > 2.5); let dt = (b - a) / f32(n); let fade = exp(-a * 0.00095); var Td = 1.0; var Ld = vec3f(0.0); let deep = g.atm.z > 2.5;
+    let a = (HI0 - ro.y) / rd.y; let b = min((HI1 - ro.y) / rd.y, a + 520.0); let n = select(select(24, 32, g.atm.z > 2.5), 14, SLIM); let dt = (b - a) / f32(n); let fade = exp(-a * 0.00042); var Td = 1.0; var Ld = vec3f(0.0); let deep = g.atm.z > 2.5;
     // The deck stands high: the sun it sees is its own (g.glow), redder and later than the land's, and when that sun is down its light comes from a little below and catches the undersides.
     // Light that goes on through a cloud from drop to drop is reckoned as three generations, each weaker, less turned aside and reaching deeper than the one before (after Wrenninge)
     let byDay = g.sunDir.w < 0.5; let hl = select(l, normalize(vec3f(g.sunT.x, max(g.sunT.y, -0.10), g.sunT.z)), byDay); let hm = dot(rd, hl); let paler = 0.55 * smoothstep(0.2, -0.8, hm) * smoothstep(0.07, -0.02, g.sunT.y); let highSun = select(g.sunCol.rgb, mix(g.glow.rgb, dot(g.glow.rgb, vec3f(0.35, 0.50, 0.15)) * vec3f(1.20, 0.92, 1.04), paler), byDay);
@@ -158,7 +144,10 @@ fn hg(mu: f32, k: f32) -> f32 { return (1.0 - k * k) / pow(1.0 + k * k - 2.0 * k
       let c = (highSun * beer * mix(powder, 1.0, 0.55) + highAmb * (0.40 + 0.70 * h)) * (1.0 - 0.72 * g.sunDir.w); Ld += Td * (1.0 - e) * c; Td *= e; if (Td < 0.03) { break; } }
     Td = mix(1.0, Td, fade); L += T * Ld * fade; T *= Td; }
   { let lum = dot(L, vec3f(0.30, 0.55, 0.15)); L = mix(L / (1.0 + L * 0.62), L / (1.0 + lum * 1.02), 0.78); }      // (taken down by the light as a whole more than colour by colour: a fire-red bank stays red)
-  return vec4f(L * flash, T);
+  // the frame before, brought to where this one looks. What has changed too much is not believed
+  var o = vec4f(L * flash, T); let at = ro + rd * min(dist, 700.0); let c = g.prevVP * vec4f(at, 1.0); let uv = c.xy / max(c.w, 0.01) * vec2f(0.5, -0.5) + 0.5;
+  if (c.w > 0.0 && all(uv > vec2f(0.0)) && all(uv < vec2f(1.0))) { let was = textureSampleLevel(before, linSmp, uv, 0.0); if (was.a > 0.0005) { o = mix(o, clamp(was, o * 0.55 - 0.05, o * 1.7 + 0.05), select(0.88, 0.93, dist > 1500.0)); } }
+  return o;
 }`;
 
 // Erosion: from the height of the ground, once, a map of what the rain would have done to it. rg how the slope is turned, b hollows dark and ridges light, a rock laid bare.

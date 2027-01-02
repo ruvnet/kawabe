@@ -47,7 +47,7 @@ fn heat(t: f32) -> vec3f { return mix(mix(vec3f(0.30, 0.028, 0.005), vec3f(0.92,
     o = vec4f(heat(0.12 + glow * 0.62) * k * 1.35, smoothstep(1.0, 0.7, r) * 0.35 * v.p.w);
   }
   ${soft ? 'let gap = textureLoad(sceneT, vec2i(v.pos.xy), 0).a - distance(v.wpos, g.camPos.xyz); if (gap < -0.02) { discard; } if (v.kind < 1.5) { o *= clamp(gap * 5.0 + 0.1, 0.0, 1.0); }' : ''}
-  let mist = exp(-pow(distance(v.wpos, g.camPos.xyz) * g.fog.a, 2.0)); return o * mist;
+  let mist = exp(-distance(v.wpos, g.camPos.xyz) * g.fog.a * 0.8); return o * mist;
 }`;
 export function createFlames({ device, GSTRUCT, HDR, SAMPLES, bglG, bglS, see, buffer }) {
   const inst = new Float32Array(CAP * STRIDE), sparks = [], F = { list: [], n: 0, heat: new Float32Array(28) }; let buf = null, pSoft = null, pPlain = null, empty = null, last = 0, seedN = 1;

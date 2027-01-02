@@ -129,7 +129,9 @@ export function spurAt(x, z) {
   return d < SPUR.w * 3 ? (1 - sstep(0.15, 1.1, t)) * Math.exp(-d * d / (2 * SPUR.w * SPUR.w)) : 0;
 }
 const hillAt = (x, z) => { let k = 0; for (const [hx, hz, , sg] of HILLS) { const dx = x - hx, dz = z - hz, q = dx * dx + dz * dz; if (q < sg * sg * 12) k = Math.max(k, Math.min(1, 1.35 * Math.exp(-q / (2 * sg * sg)))); } return k; };
-const rimAt = (x, z) => { const out = Math.hypot(Math.max(0, -x, x - N), Math.max(0, -z, z - N)), r = 1 - Math.abs(2 * vnoise(x * 0.018 + 31, z * 0.018 + 17) - 1); return sstep(6, 100, out) * (9 + 50 * r * r + 9 * vnoise(x * 0.07 + 2, z * 0.07 + 9)); };
+// the mountains round the valley as the eye has them: long crests that wander, rounded where the rain has been, with lesser spurs leaning on them. (An upright tooth every fifty metres is what the old, plain rule gave; what is planted still goes by that one)
+const crestAt = (x, z) => { const a = (vnoise(x * 0.013 + 71, z * 0.013 + 5) - 0.5) * 62, b = (vnoise(x * 0.013 + 9, z * 0.013 + 83) - 0.5) * 62, soft = (v, k) => { const t = 2 * v - 1; return 1.02 - Math.sqrt(t * t + k); }, r = Math.max(0, soft(vnoise((x + a) * 0.0098 + 31, (z + b) * 0.0098 + 17), 0.016)), q = Math.max(0, soft(vnoise((x - b) * 0.027 + 3, (z + a) * 0.027 + 41), 0.03)); return 7 + 47 * r * Math.sqrt(r) + 15 * q * (0.25 + 0.75 * r) + 7 * vnoise(x * 0.034 + 2, z * 0.034 + 9); };
+const rimAt = (x, z) => { const out = Math.hypot(Math.max(0, -x, x - N), Math.max(0, -z, z - N)); return sstep(6, 100, out) * crestAt(x, z); };
 // (worn = false: the mountains before the rain. What is planted where is decided on that, so the valley's own trees and stones stay where they always were.)
 // The marshes and the grain fields: found once from the lie of the land (level, clear of road and hills, the marshes low and near water). heightAt levels the marshes a
 // little, so that pools can stand in them; nothing else moves.
@@ -161,7 +163,7 @@ export function homeHeight(x, z, worn = true) {
     const m = sstep(6, 100, out), r = 1 - Math.abs(2 * vnoise(x * 0.018 + 31, z * 0.018 + 17) - 1);
     const open = worn ? Math.max(0, Math.min(1, (out - 14) / 96)) : 0, wind = open * 17 * (vnoise(z * 0.021 + 5, x * 0.004 + 9) - 0.5), wide = open * (0.75 + 0.6 * vnoise(x * 0.03 + 61, z * 0.03 + 7));      // (what is planted goes by the old, narrow lie)
     const pass = sstep(5 + 5 * wide, 34 + 26 * wide, Math.abs(x - riverX(z))) * (z > N ? sstep(4 + 9 * wide, 26 + 40 * wide, Math.abs(x - roadX(z) - wind)) : 1);
-    base += m * (9 + 50 * r * r + 9 * vnoise(x * 0.07 + 2, z * 0.07 + 9)) * pass;
+    base += m * (worn ? crestAt(x, z) : 9 + 50 * r * r + 9 * vnoise(x * 0.07 + 2, z * 0.07 + 9)) * pass;
     if (worn && out > 10 && pass > 0) base += eroded(rimAt, x, z, 6.5) * sstep(10, 42, out) * pass * Math.min(1, rimAt(x, z) / 16);      // what rain has cut into it: gullies down every slope, spurs between them
   }
   if (!finding) for (const p of patches().swamps) { const k = 1 - sstep(p.r * 0.55, p.r * 1.35, Math.hypot(x - p.x, z - p.z)); if (k > 0) base = lerp(base, p.y - 0.12, k * 0.92); }
@@ -191,7 +193,7 @@ export function terrainColor(x, z, y, ny) {
   { const r = riseAt(x, z, hillAt(x, z)); if (r > STEP * 0.5 && out < 4) { const f = r / STEP - Math.floor(r / STEP); c = mix3(c, mix3([0.47, 0.42, 0.33], [0.56, 0.53, 0.46], n2), sstep(0.5, 0.62, f) * (1 - sstep(0.9, 1, f)) * 0.7); } }      // the bank of each terrace: earth and field stone
   c = mix3(rock, c, Math.max(sstep(0.52, 0.68, ny), 1 - sstep(13, 22, y + n3 * 6)));   // rock on cliffs, and everywhere above the tree line
   { const sp = spurAt(x, z); if (sp > 0.12) c = mix3(c, rock, sstep(0.16, 0.5, sp + (n2 - 0.5) * 0.2) * 0.85); }                          // bare rock along the spur
-  c = mix3(c, [0.96, 0.97, 1.0], sstep(36, 44, y + n3 * 10) * sstep(0.45, 0.7, ny + 0.2));                              // snow caps
+  c = mix3(c, [0.96, 0.97, 1.0], sstep(46, 62, y + n3 * 14) * sstep(0.60, 0.88, ny + 0.12));                              // snow caps
   return c;
 }
 

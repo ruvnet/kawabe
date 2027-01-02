@@ -354,7 +354,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
   }
   const turned = (x, z, p) => Math.abs(Math.atan2(Math.sin(Math.atan2(z - p.z, x - p.x) - p.gap), Math.cos(Math.atan2(z - p.z, x - p.x) - p.gap)));
   // how much snow lies here the whole year round: in the snow country everywhere, elsewhere on the heights
-  const snowLine = (y, w, n3) => ss(33 - 26 * w[SNOW], 43 - 27 * w[SNOW], y + n3 * 10) * (1 - w[EMBER]);
+  const snowLine = (y, w, n3) => ss(44 - 37 * w[SNOW], 70 - 54 * w[SNOW], y + n3 * 16) * (1 - w[EMBER]);
   const snowy = (x, z, y) => { const w = R.at(x, z, W2), k = weight(x, z); return k <= 0 ? 0 : Math.min(1, w[SNOW] + snowLine(y, w, noise(x * 0.05 + 12, z * 0.05 + 44, 131))) * k; };
   // crags: on the high ground the smooth hills break into ribs, steps and gullies
   function crags(x, z, h) {
@@ -441,7 +441,7 @@ export function createBeyond(seed, { WATER_Y, riverDist, homeHeight }) {
     c = mix3(mix3([0.44, 0.36, 0.25], [0.52, 0.45, 0.31], n2), c, ss(0.62, 0.80, ny));
     const rock = mix3(mix3([0.43, 0.43, 0.45], [0.61, 0.58, 0.53], n1 * 0.6 + n2 * 0.4), [0.20, 0.16, 0.15], w[EMBER]);
     c = mix3(rock, c, Math.max(ss(0.52, 0.68, ny), 1 - ss(17, 30, y + n3 * 8)));
-    c = mix3(c, [0.80, 0.86, 0.95], Math.max(snowLine(y, w, n3), ss(0.45, 0.85, w[SNOW])) * (d < 2.2 ? 0.45 : 1) * (1 - den(x, z)));
+    c = mix3(c, [0.80, 0.86, 0.95], Math.max(snowLine(y, w, n3) * Math.max(w[SNOW], ss(0.56, 0.86, ny + (n1 - 0.5) * 0.35)), ss(0.45, 0.85, w[SNOW])) * (d < 2.2 ? 0.45 : 1) * (1 - den(x, z)));
     const lair = den(x, z); if (lair > 0) c = mix3(c, mix3([0.40, 0.34, 0.26], [0.33, 0.28, 0.22], n2), lair);
     return c;
   }

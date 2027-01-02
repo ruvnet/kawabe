@@ -1,7 +1,6 @@
 import { patches, inPatch, STONES, N, LAND, ROAD_F, WATER_Y, M, MB, heightAt, riverDist, riverX, rng, buildTerrain, buildScenery, KIT, buildStructure, buildScaffold, buildStones, buildMarker, bridgeArc, buildWater, buildPetals, roadDist, buildTuft, buildGrass, setDetail, HILLS, BIOME, GROUND, POND, POND2, FLORA, vnoise, setBeyond, homeHeight } from './geo.js';
 import { createBeyond, WOODS } from './beyond.js';
 import { createRoam } from './roam.js';
-import { buildPeaks } from './heights.js';
 import { TRADES } from './tradekit.js';
 import { solveFlow, findFalls, buildFalls, buildFallsRocks } from './water.js';
 import { buildFigure, FIG } from './people.js';
@@ -98,7 +97,7 @@ const worldSeed = (() => { try { const d = JSON.parse(localStorage.getItem('kawa
 const beyond = createBeyond(LAND?.shared ? LAND.seed || 7 : LAND ? (worldSeed ^ (LAND.seed || 7)) : worldSeed, { WATER_Y, riverDist, homeHeight }); setBeyond(beyond); beyond.holds.push(...savedPlots(beyond.seed)); let roam = null;
 let terrain = R.mesh(buildTerrain(), 30); R.setGround(GROUND);
 // (a plot has been levelled within reach of the valley's own ground: it is made again)
-function reterrain() { const old = terrain; terrain = R.mesh(buildTerrain(), 30); old.destroy(); R.setGround(GROUND); } const peaks = R.mesh(buildPeaks()), objPeaks = R.object(); objPeaks.set(null, null, 1);
+function reterrain() { const old = terrain; terrain = R.mesh(buildTerrain(), 30); old.destroy(); R.setGround(GROUND); } 
 const surfacesSoon = loadSurfaces(R.device, () => new Promise(r => setTimeout(r, 0)), LOW).then(v => { R.setSurfaces(v); if (v.bark) R.bark(v.bark); return loadArch(R.device, () => new Promise(r => setTimeout(r, 0)), LOW || !(R.chip.desk || /nvidia|amd/.test(R.chip.vendor || ''))).then(a => { window.__arch = a.arch; R.setSurfaces({ ...v, ...a }); }); }).catch(e => console.warn('surfaces', e.message));      // the scans of turf, rock and timber follow while the rest is built; without them the colours are plain
 await loading.stage(0.45, 'Planting the woods…', 0.69, 1100);
 const scen = buildScenery();
@@ -378,7 +377,9 @@ function siteVec(x, z) {
 const IDEAL = { house: [1, 0.75, 0.3, 0.4, 1, 0.7, 0.8, 0], store: [1, 0.25, 0.35, 0.1, 1, 0.8, 0.7, 0], tower: [0.7, 0.3, 1, 0.1, 1, 0.3, 0.3, 0], bridge: [0.5, 1, 0, 0.3, 0.2, 0.7, 0.6, 1],
   field: [1, 0.6, 0.1, 0, 1, 0.5, 0.5, 0], workshop: [1, 0.3, 0.3, 0.1, 1, 0.7, 0.8, 0], market: [1, 0.3, 0.3, 0, 1, 0.9, 0.8, 0], school: [1, 0.3, 0.4, 0.3, 1, 0.6, 0.7, 0], mill: [0.9, 0.8, 0.05, 0.1, 0.8, 0.5, 0.5, 0],
   shop: [1, 0.3, 0.3, 0.1, 1, 0.9, 0.9, 0], hall: [1, 0.2, 0.5, 0.2, 1, 0.7, 0.8, 0], jail: [1, 0.2, 0.3, 0.1, 1, 0.6, 0.5, 0], grave: [0.9, 0.1, 0.8, 0.7, 0.9, 0.3, 0.3, 0], post: [1, 0.2, 0.3, 0.1, 1, 1, 0.5, 0] }; for (const k in TRADES) IDEAL[k] = k === 'bath' ? [1, 0.6, 0.3, 0.3, 1, 0.6, 0.6, 0] : IDEAL.shop;
-function reindexSites() {
+let indexing = null; const stepIndex = () => { if (!indexing) return; const { rows, to } = indexing, t = performance.now(); while (performance.now() - t < 1.2) { const s = rows.next(); if (s.done) { to.done(); indexing = null; return; } } };
+function reindexSites(now) {
+  if (!now) { indexing?.to.drop(); const to = brain.siteIndex(); indexing = { to, rows: (function* () { for (let j = 3; j <= N - 3; j += 2.5) for (let i = 3; i <= N - 3; i += 2.5) { to.put(siteVec(i, j), `${i}_${j}`); yield; } })() }; return; }      // (by a few places a picture: all at once held the picture up for a third of a second)
   const sites = [];
   for (let j = 3; j <= N - 3; j += 2.5) for (let i = 3; i <= N - 3; i += 2.5) sites.push({ id: `${i}_${j}`, vec: siteVec(i, j) });
   brain.indexSites(sites);
@@ -1132,7 +1133,7 @@ let booted = false, restored = false;
 try { restored = restore(await carried); } catch (e) { console.warn('restore failed', e); brain.reset(); }
 if (!restored) seed();
 booted = true; refreshGround(); layRoads(); refreshTools();
-reindexSites(); renderRes(); renderEvo();
+reindexSites(true); renderRes(); renderEvo();
 if (S.buildings[0] && restored) { cam.tx = S.buildings[0].x - 2; cam.tz = S.buildings[0].z - 1; }
 
 // ------------------------------------------------------------------ the adventure: a wayfarer, four shrines, one bell
@@ -1180,7 +1181,7 @@ quest = createQuest({
 pathCost = (k) => (quest.steer ? quest.steer.cost(k) : 1);
 roam = createRoam({ R, beyond, flora, low: LOW, homeGrass: () => rebuildGrass(), setChunks: (list) => { grassChunks = list; },
   homeBlocked: (x, z) => { const i = Math.floor(x), j = Math.floor(z); return i >= 0 && j >= 0 && i < N && j < N && !!(occ[ci(i, j)] || roadCell[ci(i, j)] || bare[ci(i, j)]); } });
-roam.onBlock = (list) => quest.quarry.add(list); roam.onFree = (list) => quest.quarry.remove(list); window.__roam = roam;
+roam.onBlock = (list) => quest.quarry.add(list); roam.onFree = (list) => quest.quarry.remove(list); window.__roam = roam; roam.onFar = (w) => R.ranges.land(w, beyond.seed);
 await loading.stage(0.94, 'Finding the old places…', 0.955, 300);
 quest.load(restored ? brain.extra?.adv : null, restored);
 if (quest.sites.placedNow) S.dirtyRoads = true;             // old places have just taken ground: the village's paths are laid again round them
@@ -1276,9 +1277,9 @@ function step(now) {
   if (quest.U.mindsOpen && (S.mindsT = (S.mindsT || 0) + dt) > 0.7) { S.mindsT = 0; showcase.refresh(); }      // the Minds panel shows live numbers
   if ((S.stoneT = (S.stoneT || 0) - dt) < 0) { S.stoneT = 1.5; layStones(); }
   S.dirtyT = (S.dirtyT || 0) + dt;
-  if (S.dirtyT > (S.speed >= 16 ? 4 : 1.5) && (S.dirtyRoads || S.dirtyGround || S.dirtySites)) {     // batched follow-up for fast evolution
+  stepIndex(); if (S.dirtyT > (S.speed >= 16 ? 4 : 1.5) && (S.dirtyRoads || S.dirtyGround || S.dirtySites)) {     // batched follow-up for fast evolution
     S.dirtyT = 0;
-    if (S.dirtySites) { S.dirtySites = false; reindexSites(); }
+    if (S.dirtySites && !indexing) { S.dirtySites = false; reindexSites(); }
     if (S.dirtyRoads) { S.dirtyRoads = false; S.dirtyGround = false; layRoads(); rebuildAO(); }
     else if (S.dirtyGround) { S.dirtyGround = false; refreshGround(); }
   }
@@ -1318,7 +1319,7 @@ function step(now) {
   // where the low ground lies about the wayfarer, and how far this is mountain country: fog settles to the one, and a sea of cloud gathers in the other (most at dawn, after rain and in fog)
   if ((fogWait -= dt) <= 0) {
     fogWait = 0.4; let lo = 1e9; for (let k = 0; k < 16; k++) { const a = k * 2.4, far = 4 + k * 3.4; lo = Math.min(lo, heightAt(cam.tx + Math.cos(a) * far, cam.tz + Math.sin(a) * far, false)); }
-    fogAim = Math.max(WATER_Y, lo); const when = 0.34 + 0.66 * Math.exp(-(((S.hv - 6.6) / 2.2) ** 2)) + 0.20 * Math.exp(-(((S.hv - 19) / 2.0) ** 2)) + 0.28 * (moon ? 1 : 0) + 0.7 * wx.fog + 0.3 * wx.wet;
+    fogAim = Math.max(WATER_Y, lo); const when = 0.80 * Math.exp(-(((S.hv - 6.6) / 2.2) ** 2)) + 0.10 * Math.exp(-(((S.hv - 19) / 2.0) ** 2)) + 0.5 * wx.fog + 0.35 * Math.max(0, wx.wet - wx.rain);
     { let most = 0, by = 0; if (!quest?.room) for (let k = 0; k < 13; k++) { const a = k * 1.05, far = k === 0 ? 0 : k < 7 ? 45 : 150, c = beyond.parts(cam.tx + Math.cos(a) * far, cam.tz + Math.sin(a) * far, seaParts)[1]; if (k === 0) seaAbout.length = 0; if (c > 0.02) seaAbout.push(k === 0 ? null : a); most = Math.max(most, c); if (far < 50) by = Math.max(by, c); } const a = 0.9 + 0.5 * Math.sin(S.day * 1.7); seaNow = most > 0.12 ? { near: by > 0.12, force: clamp(1.2 + wx.wind * 2.1, 1, 6.5), dir: [Math.cos(a), Math.sin(a)] } : null; if (seaNow && window.__sea) seaNow.force = window.__sea; }      // is there a sea within sight, and how hard does it blow (js/waveworks.js)
     peaksAim = quest?.room ? 0 : clamp(beyond.weight(cam.tx, cam.tz) * beyond.mount(cam.tx, cam.tz) * 1.5, 0, 1) * clamp(when, 0, 1);
   }
@@ -1328,28 +1329,26 @@ function step(now) {
   const G = {
     sea: seaNow, viewProj: VP, lightVP, sunDir: [...sun, 1 - amb], sunCol: [...(moon ? [0.30, 0.38, 0.58].map(v => v * nightL) : mixv(mixv([1.10, 0.98, 0.81], [1.2, 0.60, 0.34], warm), [1.30, 0.50, 0.24], 0.75 * (1 - sstep(0.0, 0.20, el))).map(v => v * dayL)), snow],
     sky: [...c3([0.115, 0.15, 0.27], [0.52, 0.58, 0.62], mixv([0.90, 0.74, 0.86], [0.44, 0.48, 0.82], after)), autumn], ground: [...mixv(c3([0.05, 0.06, 0.10], [0.36, 0.37, 0.28], [0.62, 0.48, 0.47]), c3([0.10, 0.12, 0.18], [0.54, 0.60, 0.68], [0.70, 0.60, 0.68]), snow * 0.85), bloom],      // (snow throws back far more than turf does, and it throws it back white)
-    fires: fallsMist && (qv.ice || 0) < 0.5 ? [...(quest?.fires.filter(f => !f.gone) || []), fallsMist] : quest?.fires.filter(f => !f.gone), camPos: [...eye, qv.ice], lamp: qv.lamp, lampCol: qv.lampCol, hero: qv.hero, fog: [...c3([0.04, 0.06, 0.12], [0.78, 0.86, 0.84], mixv([1.00, 0.74, 0.50], [0.34, 0.34, 0.54], after)), 0.0042], time: S.time, dt, hidden: cam.pitch < 0.75 ? behindHill : null, grassThick: grassQ, look0: target, night: S.nightF, dusk: d, fov: cam.fov, dist: cam.dist, quality: quality.level, scale: quality.scale, sunTrue: high, glow: [...onClouds(high[1]), el > -0.42 ? eyeOpen(high[1]) * sstep(-0.42, -0.24, el) : 0], cover: clamp(0.42 + 0.22 * Math.sin(S.time * 0.004 + S.day * 2.1) + 0.12 * autumn + 0.25 * snow, 0, 1),
-    mist: clamp(0.16 + 0.95 * Math.exp(-(((S.hv - 6.4) / 1.7) ** 2)) + 0.16 * Math.exp(-(((S.hv - 20) / 1.8) ** 2)) + 0.18 * autumn + 0.10 * snow, 0, 1) * (reduceMotion.matches ? 0.6 : 1),
+    fires: fallsMist && (qv.ice || 0) < 0.5 ? [...(quest?.fires.filter(f => !f.gone) || []), fallsMist] : quest?.fires.filter(f => !f.gone), camPos: [...eye, qv.ice], lamp: qv.lamp, lampCol: qv.lampCol, hero: qv.hero, fog: [...c3([0.04, 0.06, 0.12], [0.78, 0.86, 0.84], mixv([1.00, 0.74, 0.50], [0.34, 0.34, 0.54], after)), 0.00021], time: S.time, dt, hidden: cam.pitch < 0.75 ? behindHill : null, grassThick: grassQ, look0: target, night: S.nightF, dusk: d, fov: cam.fov, dist: cam.dist, quality: quality.level, scale: quality.scale, sunTrue: high, glow: [...onClouds(high[1]), el > -0.42 ? eyeOpen(high[1]) * sstep(-0.42, -0.24, el) : 0], cover: clamp(0.42 + 0.22 * Math.sin(S.time * 0.004 + S.day * 2.1) + 0.12 * autumn + 0.25 * snow, 0, 1),
+    mist: clamp(0.60 * Math.exp(-(((S.hv - 6.2) / 1.35) ** 2)) + 0.12 * Math.exp(-(((S.hv - 20) / 1.8) ** 2)) + 0.07 * autumn * (S.hv < 11 ? 1 : 0.3), 0, 1) * (reduceMotion.matches ? 0.6 : 1),
     base: fogBase, peaks: peaksNow, lies: wx.lie, under: camUnder && !quest?.room && !film?.on,
     blur: window.__hold ? window.__blur || 0 : reduceMotion.matches ? 0 : Math.min(1, 0.016 / Math.max(dt, 0.004)) * 0.55, look: gradeFor({ warm, amb, morning: S.hv < 12, low: 1 - sstep(-0.02, 0.20, el), autumn, snow, bloom }),
     shadowSoft: 0.17 / (2 * r), dof: S.mode === 'adv' ? 2.4 : 4, bloom: (0.55 + 0.08 * d) * (1 - 0.6 * snow), grassDraws: grassChunks.filter(c => Math.hypot(c.x - cam.tx, c.z - cam.tz) < cam.dist * 0.95 + 34).map(c => ({ first: c.first, count: Math.floor(c.count * grassQ * (quest.air?.thin ?? 1)) })), sway: reduceMotion.matches ? 0 : wx.wind,
   };
   weatherLight(G, weather, reduceMotion.matches);
-  if (filming) film.grade(G);
+  if (filming) film.grade(G); if (window.__haze != null) G.fog[3] = window.__haze; G.landFar = roam && roam.covers ? [cam.tx, cam.tz, roam.covers()] : null;
 
   if (quest.room) {                                        // indoors the valley is not drawn at all, only the room (js/rooms.js)
     const op = [], bl = [], rr = 9, tg = [quest.room.cx, quest.room.y + 0.5, quest.room.cz]; G.lightVP = M.mul(M.ortho(-rr, rr, -rr, rr, 1, 220), M.lookAt([tg[0] + sun[0] * 110, tg[1] + sun[1] * 110, tg[2] + sun[2] * 110], tg, [0, 1, 0])); G.shadowSoft = 0.17 / (2 * rr); G.wx = [0, 0, 0, 0]; G.fog[3] = 0.005; G.look = gradeFor({ warm: 0.35, amb: 1, morning: false, low: 0, autumn: 0, snow: 0, bloom: 0 }); quest.rooms.frame(G, dt, op, bl);
     const snap = window.__snap; window.__snap = null; if (!window.__hold || snap || (window.__step > 0 && window.__step--)) R.frame(G, op, [], bl, snap); for (const m of S.marks) m.el.style.display = 'none'; insp.hidden = true; return;
   }
   objSky.set(M.trs(eye[0], eye[1], eye[2], 0), null, 1, 2);
-  // the far mountains keep their distance: past the valley's own ground they go with the wayfarer, a skyline and no wall
-  { const dx = target[0] - clamp(target[0], 0, N), dz = target[2] - clamp(target[2], 0, N); objPeaks.set(M.trs(dx, -Math.min(22, Math.hypot(dx, dz) * 0.09), dz, 0), null, 1); }
-  G.last = [{ mesh: terrain, obj: objTerrain, count: terrain.count, kind: 3 }, { mesh: peaks, obj: objPeaks, count: peaks.count, noShadow: true }, { mesh: sky, obj: objSky, count: sky.count, noShadow: true, kind: 2 }];      // drawn after everything that stands on it or before it, so that what is hidden is never shaded
+  G.last = [{ mesh: terrain, obj: objTerrain, count: terrain.count, kind: 3 }, { mesh: sky, obj: objSky, count: sky.count, noShadow: true, kind: 2 }];      // drawn after everything that stands on it or before it, so that what is hidden is never shaded
   const opaque = [{ mesh: scenery, obj: objStatic, count: scenery.count }, { mesh: marker, obj: objMarker, count: marker.count }];
   if (falls) opaque.push({ mesh: fallsRocks, obj: objStatic, count: fallsRocks.count, still: true });
   const blended = [], wet = [{ mesh: water, obj: objStatic, count: water.count }];
   if (roam && !filming) roam.collect(G.last, wet, opaque, objStatic);
-  G.last.push(G.last.splice(2, 1)[0]);      // (the sky is painted last of all, where nothing else has been)
+  G.last.push(G.last.splice(1, 1)[0]);      // (the sky is painted last of all, where nothing else has been)
   for (const b of S.buildings) {
     const st = clockState(b, b.t);
     opaque.push({ mesh: b.mesh, obj: b.obj, count: st.settled, still: b.done });

@@ -49,6 +49,8 @@ export async function initBrain() {
     get siteCount() { return siteCount; },
   };
   B.wasmMB = () => ({ ruvector: rvMem ? Math.round(rvMem.buffer.byteLength / 1048576) : 0, rvlite: rlMem ? Math.round(rlMem.buffer.byteLength / 1048576) : 0 });
+  // the same, a little at a time: put(vec, id) as they come, then done(). Until then the one before answers
+  B.siteIndex = () => { const t = performance.now(), L = []; let next = null; if (rv) next = new rv.VectorDB(DIM, 'euclidean', true); return { put(vec, id) { if (next) next.insert(vec, id); else L.push({ id, vec }); siteNew++; }, drop() { try { next?.free(); } catch { /* already freed */ } next = null; siteNew = 0; }, done() { if (next) { try { db?.free(); } catch { /* already freed */ } db = next; } else jsSites = L; siteCount = siteNew; siteNew = 0; B.lastIndexMs = performance.now() - t; } }; }; let siteNew = 0;
   B.indexSites = (sites) => {                           // sites: [{id, vec:Float32Array}]
     const t = performance.now();
     if (rv) {

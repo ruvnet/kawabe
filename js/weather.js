@@ -70,7 +70,7 @@ export function createWeather({ start = 0.06, rnd = Math.random } = {}) {
 export function weatherLight(G, W, reduce) {
   const n = W.now, d = n.dark, f = n.flash * (reduce ? 0.25 : 1), grey = (c, k) => { const m = c[0] * 0.32 + c[1] * 0.52 + c[2] * 0.16; for (let i = 0; i < 3; i++) c[i] += (m * [0.94, 1.0, 1.07][i] - c[i]) * k; };
   grey(G.sunCol, d * 0.8); for (let i = 0; i < 3; i++) G.sunCol[i] *= 1 - 0.86 * d - 0.35 * n.fog; grey(G.sky, d * 0.75); grey(G.ground, d * 0.5); for (let i = 0; i < 3; i++) { G.sky[i] = G.sky[i] * (1 + 0.10 * d) + f * [0.9, 1.0, 1.25][i]; G.ground[i] = G.ground[i] * (1 - 0.05 * d) + f * 0.3; }
-  grey(G.fog, d); for (let i = 0; i < 3; i++) G.fog[i] *= 1 - 0.30 * d; G.fog[3] += n.fog * 0.030 + n.rain * 0.0045 + n.snow * 0.006;
+  grey(G.fog, d); for (let i = 0; i < 3; i++) G.fog[i] *= 1 - 0.30 * d; G.fog[3] += n.fog * 0.0095 + n.rain * 0.0013 + n.snow * 0.0019; G.airHigh = 170 - 105 * n.fog;
   if (!G.indoor) { const up = n.lie * 0.5; for (let i = 0; i < 3; i++) G.ground[i] += Math.max(0, G.sky[i] * 0.80 + G.sunCol[i] * 0.20 - G.ground[i]) * up; }      // snow on the ground throws the sky's light back up: everything is lit from below as well
-  G.cover = n.cover; G.mist = clamp(G.mist * (1 - 0.6 * n.rain) + n.fog * 0.85 + n.snow * 0.34); /* falling snow hangs in the air: lamps and the low sun show in it */ G.wx = [n.rain, n.wet, n.snow, n.flash]; G.drift = [n.drift, n.fallen, n.wind, d];
+  G.cover = n.cover; G.mist = clamp(G.mist * (1 - 0.6 * n.rain) + n.fog * 0.62 + n.snow * 0.08 + Math.max(0, n.wet - n.rain) * 0.22); /* falling snow hangs in the air: lamps and the low sun show in it */ G.wx = [n.rain, n.wet, n.snow, n.flash]; G.drift = [n.drift, n.fallen, n.wind, d];
 }
