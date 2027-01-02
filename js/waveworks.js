@@ -126,6 +126,12 @@ fn dd(x: i32, y: i32) -> vec3f { let m = i32(N) - 1; let i = u32(((y + i32(N)) &
   let uv = (vec2f(id.xy) + 0.5) / f32(N); let o = l.foam.y; var f = 0.0; for (var k = 0; k < 4; k++) { let e = (f32(k) - 1.5) * 1.333 * o; f += textureSampleLevel(was, smp, uv + vec2f(e, 0.0), 0, 0.0).w + textureSampleLevel(was, smp, uv + vec2f(0.0, e), 0, 0.0).w; } f = f * 0.125 * l.foam.x + max(0.0, 1.0 - max(J, 0.0) - l.foam.z) * l.foam.w;
   textureStore(img, id.xy, 0, vec4f(g, J, min(f, 1.0))); textureStore(img, id.xy, 1, vec4f(dd(x, y), 0.0)); }`;
 
+// How high the sea stands at up to eight places: the point of the surface that has been shifted to lie over each is found by going back and forth four times
+export const TOPS = /* wgsl */`
+@group(0) @binding(0) var disp: texture_2d_array<f32>; @group(0) @binding(1) var smp: sampler; @group(0) @binding(2) var<storage, read> at: array<vec2f, 8>; @group(0) @binding(3) var<storage, read_write> out: array<f32, 8>;
+fn shift(p: vec2f) -> vec3f { var d = vec3f(0.0); var L = ${PERIOD}.0; for (var k = 0; k < 3; k++) { d += textureSampleLevel(disp, smp, p / L, k, 0.0).xyz; L /= ${STEP}; } return d; }
+@compute @workgroup_size(8) fn main(@builtin(local_invocation_index) i: u32) { let p = at[i]; var q = p; for (var k = 0; k < 4; k++) { q = p - shift(q).xy; } out[i] = shift(q).z; }`;
+
 // Everything on the card. tex: the texture of waves (SEA.layers layers, with its smaller copies). lively: local waves too
 export function createSea(device, { N, tex, levels, repeat, comp, mod, local }) {
   const F = GPUBufferUsage, buf = (size, usage) => device.createBuffer({ size, usage }), layer = (base, count, mip = 0) => tex.createView({ dimension: '2d-array', baseArrayLayer: base, arrayLayerCount: count, baseMipLevel: mip, mipLevelCount: 1 });
@@ -145,11 +151,15 @@ export function createSea(device, { N, tex, levels, repeat, comp, mod, local }) 
   const Lc = { on: !!local, d: new Float32Array(12 + 64) }; if (local) { Lc.u = buf(Lc.d.byteLength + 16, F.UNIFORM | F.COPY_DST); Lc.s = buf(N * N * 16, F.STORAGE); Lc.q = buf(N * N * 16, F.STORAGE); const pipe = (name, code, use, more = []) => { const p = comp(mod('sea: ' + name, code), 'main'), all = [b(Lc.u), b(Lc.s), b(Lc.q), ...more]; return [p, bind(p, all.map((r, k) => (use.includes(k) ? r : null)))]; };      // (use: the bindings this one reads, for the others are not in its layout)
     Lc.run = [[...pipe('touch', LTOUCH(N), [0, 1]), N / 8, N / 8], [...pipe('there, rows', LLINES(N, false, false), [1, 2]), N, 1], [...pipe('there, columns', LLINES(N, false, true), [1, 2]), N, 1], [...pipe('step', LSTEP(N), [0, 1, 2]), N / 8, N / 8], [...pipe('back, rows', LLINES(N, true, false), [1, 2]), N, 1], [...pipe('back, columns', LLINES(N, true, true), [1, 2]), N, 1], [...pipe('near', LOUT(N), [0, 1, 2, 3, 4, 5], [oldV(CASCADES, 1), layer(SEA.lgrad, 2), repeat]), N / 8, N / 8]]; }
   S.local = Lc;
+  // what floats asks where the surface is. points: [x, z, ...] up to eight; tops: the heights, a frame or three old
+  S.points = []; S.tops = new Float32Array(8); const pT = comp(mod('sea: heights', TOPS), 'main'), ptB = buf(64, F.STORAGE | F.COPY_DST), outB = buf(32, F.STORAGE | F.COPY_SRC), back = [0, 1, 2].map(() => ({ b: buf(32, F.MAP_READ | F.COPY_DST), busy: false })), bT = bind(pT, [layer(SEA.disp, CASCADES), repeat, b(ptB), b(outB)]); let sent = null;
+  S.after = () => { const r = sent; sent = null; if (r) r.b.mapAsync(1).then(() => { S.tops.set(new Float32Array(r.b.getMappedRange())); r.b.unmap(); r.busy = false; S.known = performance.now(); }, () => { /* the card is gone */ }); };
   S.step = (enc, time, step, eye, drops, near, tw) => {
     if (S.wind < 0) S.set(3, 0.6, 0.8); step = Math.min(0.05, Math.max(0.001, step)); fill(time, step); const p = enc.beginComputePass(tw ? { timestampWrites: tw } : undefined), go = (k, x, y, z = 1) => { p.setPipeline(P[k]); p.setBindGroup(0, Bd[k]); p.dispatchWorkgroups(x, y, z); };
     if (S.fresh) { S.fresh = false; go('h0', N / 64, N, CASCADES); } go('rows', N / 2 + 1, CASCADES); go('cols', N, CASCADES); go('grads', N / 8, N / 8, CASCADES); p.setPipeline(P.halve); for (let m = 0; m < levels - 1; m++) { const n = Math.max(1, Math.ceil((N >> m + 1) / 8)); p.setBindGroup(0, Bd.halve[m]); p.dispatchWorkgroups(n, n, CASCADES); }
     const many = drops.length / 4; if (Lc.on && (near || Lc.hot > 0)) { Lc.hot = many ? 14 : Math.max(0, (Lc.hot || 0) - step); const d = Lc.d; d.fill(0); d.set([step, Math.min(16, many), 1, 0.8, eye[0], eye[2], 0, 0, Math.pow(0.6, step), Math.min(0.5, 0.3 * step / (LOCAL / N)) / N, 0.45, 8 * step]); d.set(drops.slice(0, 64), 12); device.queue.writeBuffer(Lc.u, 0, d); for (const [pipe, group, x, y] of Lc.run) { p.setPipeline(pipe); p.setBindGroup(0, group); p.dispatchWorkgroups(x, y); } }
-    p.end(); enc.copyTextureToTexture({ texture: tex, origin: [0, 0, SEA.grad] }, { texture: old }, [N, N, CASCADES]); if (Lc.on) enc.copyTextureToTexture({ texture: tex, origin: [0, 0, SEA.lgrad] }, { texture: old, origin: [0, 0, CASCADES] }, [N, N, 1]);
+    const r = S.points.length && back.find(q => !q.busy); if (r) { const a = new Float32Array(16); a.set(S.points.slice(0, 16)); device.queue.writeBuffer(ptB, 0, a); p.setPipeline(pT); p.setBindGroup(0, bT); p.dispatchWorkgroups(1); }
+    p.end(); if (r) { r.busy = true; enc.copyBufferToBuffer(outB, 0, r.b, 0, 32); sent = r; } enc.copyTextureToTexture({ texture: tex, origin: [0, 0, SEA.grad] }, { texture: old }, [N, N, CASCADES]); if (Lc.on) enc.copyTextureToTexture({ texture: tex, origin: [0, 0, SEA.lgrad] }, { texture: old, origin: [0, 0, CASCADES] }, [N, N, 1]);
   };
   return S;
 }

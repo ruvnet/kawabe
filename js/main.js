@@ -804,7 +804,7 @@ const snapshot = () => { if (wiping) return { v: 1 }; const ok = performance.now
 const offerSnapshot = () => { try { window.claude?.hot?.snapshot?.(snapshot); } catch { /* no such hook here */ } };
 
 // ------------------------------------------------------------------ camera + input
-const seaParts = new Float32Array(16); let camUnder = false, seaNow = null, camKick = null, fogWait = 0, fogBase = 0, fogAim = 0, peaksNow = 0, peaksAim = 0, fogSet = false;
+const seaParts = new Float32Array(16); let camUnder = false, seaNow = null, seaAbout = [], camKick = null, fogWait = 0, fogBase = 0, fogAim = 0, peaksNow = 0, peaksAim = 0, fogSet = false;
 function camVectors() {
   if (film?.on) { const c = film.camera(film.aspect || pane.w / Math.max(1, pane.h)), [ex, ey, ez] = c.eye, [tx, ty, tz] = c.target, h = Math.hypot(ex - tx, ez - tz); cam.tx = tx; cam.tz = tz; cam.ty = ty; cam.dist = c.cull; cam.pitch = Math.atan2(ey - ty, h); cam.yaw = Math.atan2(ex - tx, ez - tz); cam.fov = c.fov; return { eye: [ex, ey, ez], target: [tx, ty, tz] }; }
   const adv = S.mode === 'adv', pitch = cam.pitch + (adv ? cam.rise || 0 : 0), dist = cam.dist * (adv ? cam.pull || 1 : 1), cp = Math.cos(pitch), sp = Math.sin(pitch), ty = cam.ty ?? 0.9, k = camKick || [0, 0, 0];
@@ -1226,6 +1226,7 @@ let riverSeen = true, riverIn = 0;
 function riverInView() { if (--riverIn > 0) return riverSeen; riverIn = 6; return riverSeen = lookForRiver(); }
 function lookForRiver() {                                   // is any water before the camera? (the mirror picture is only made when it is)
   const W = pane.w, H = pane.h, see = (x, z) => { const p = project([x, WATER_Y, z]); return p && p[0] > -W * 0.3 && p[0] < W * 1.3 && p[1] > -H * 0.2 && p[1] < H * 1.25; };
+  if (seaNow) { const fx = cam.tx - eyeNow[0], fz = cam.tz - eyeNow[2], l = Math.hypot(fx, fz) || 1; if (seaAbout.some(a => a === null || (Math.cos(a) * fx + Math.sin(a) * fz) / l > 0.25)) return true; }      // the sea, in the bearings where it lies
   for (let z = cam.tz - 60; z <= cam.tz + 60; z += 5) if (see(riverX(z), z)) return true; return see(POND.x, POND.z) || see(POND2.x, POND2.z);
 }
 let cpuAvg = 0; const bench = createBench({ R, quality, cpu: () => cpuAvg, toast });
@@ -1318,7 +1319,7 @@ function step(now) {
   if ((fogWait -= dt) <= 0) {
     fogWait = 0.4; let lo = 1e9; for (let k = 0; k < 16; k++) { const a = k * 2.4, far = 4 + k * 3.4; lo = Math.min(lo, heightAt(cam.tx + Math.cos(a) * far, cam.tz + Math.sin(a) * far, false)); }
     fogAim = Math.max(WATER_Y, lo); const when = 0.34 + 0.66 * Math.exp(-(((S.hv - 6.6) / 2.2) ** 2)) + 0.20 * Math.exp(-(((S.hv - 19) / 2.0) ** 2)) + 0.28 * (moon ? 1 : 0) + 0.7 * wx.fog + 0.3 * wx.wet;
-    { let most = 0, by = 0; if (!quest?.room) for (let k = 0; k < 13; k++) { const a = k * 1.05, far = k === 0 ? 0 : k < 7 ? 45 : 150, c = beyond.parts(cam.tx + Math.cos(a) * far, cam.tz + Math.sin(a) * far, seaParts)[1]; most = Math.max(most, c); if (far < 50) by = Math.max(by, c); } const a = 0.9 + 0.5 * Math.sin(S.day * 1.7); seaNow = most > 0.12 ? { near: by > 0.12, force: clamp(1.2 + wx.wind * 2.1, 1, 6.5), dir: [Math.cos(a), Math.sin(a)] } : null; if (seaNow && window.__sea) seaNow.force = window.__sea; }      // is there a sea within sight, and how hard does it blow (js/waveworks.js)
+    { let most = 0, by = 0; if (!quest?.room) for (let k = 0; k < 13; k++) { const a = k * 1.05, far = k === 0 ? 0 : k < 7 ? 45 : 150, c = beyond.parts(cam.tx + Math.cos(a) * far, cam.tz + Math.sin(a) * far, seaParts)[1]; if (k === 0) seaAbout.length = 0; if (c > 0.02) seaAbout.push(k === 0 ? null : a); most = Math.max(most, c); if (far < 50) by = Math.max(by, c); } const a = 0.9 + 0.5 * Math.sin(S.day * 1.7); seaNow = most > 0.12 ? { near: by > 0.12, force: clamp(1.2 + wx.wind * 2.1, 1, 6.5), dir: [Math.cos(a), Math.sin(a)] } : null; if (seaNow && window.__sea) seaNow.force = window.__sea; }      // is there a sea within sight, and how hard does it blow (js/waveworks.js)
     peaksAim = quest?.room ? 0 : clamp(beyond.weight(cam.tx, cam.tz) * beyond.mount(cam.tx, cam.tz) * 1.5, 0, 1) * clamp(when, 0, 1);
   }
   { const k = fogSet ? Math.min(1, dt * 0.7) : 1; fogSet = true; fogBase += (fogAim - fogBase) * k; peaksNow += (peaksAim - peaksNow) * k; }

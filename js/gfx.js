@@ -1354,12 +1354,12 @@ export async function createRenderer(canvas, opts = {}) {
     device.queue.writeBuffer(W.uT, 0, new Float32Array([t, 0, 0, 0]));
     const far = Math.hypot(ox - W.was[0], oz - W.was[1]) > S; uR.set([ox, oz, far ? -1e4 : W.was[0], far ? -1e4 : W.was[1], dt, W.drops.length / 4, t, G.camPos[3], W.fall[0], W.fall[2], W.fall2[0] * 1.5, W.fall[3]]); uR.fill(0, 12); uR.set(W.drops.slice(0, 64), 12); device.queue.writeBuffer(W.uR, 0, uR); W.was = [ox, oz];
     if (!W.bRip) W.bRip = [0, 1].map(k => bindOf(W.pRip, [[0, { buffer: W.uR }], [1, W.rip[k]], [2, W.rip[1 - k]], [3, W.flow], [4, linear]]));
-    uF.set([ox, oz, S, 0, rich > 2 && G.waterSeen !== false ? 1 : 0, 14, W.sea.local.on && G.sea ? 1 : 0, WN]); device.queue.writeBuffer(W.uF, 0, uF);
+    uF.set([ox, oz, S, G.sea ? G.sea.force : 2, rich > 2 && G.waterSeen !== false ? 1 : 0, 14, W.sea.local.on && G.sea ? 1 : 0, WN]); device.queue.writeBuffer(W.uF, 0, uF);
     setParts(rich > 2 ? 9000 : 4000); const E = W.emits, first = Math.ceil(0.82 * W.parts) + 1, room = Math.floor(W.parts * 0.17), P = G.petals || { col: [1, 1, 1], many: 0 }; let run = W.ptr;
     uP.fill(0); uP.set([t % 97, dt, W.parts, W.trees.length, G.look0[0], G.look0[1], G.look0[2], G.sway, G.sunDir[3], P.many, G.fireflies || 0, E.length, ...W.fall, ...W.fall2, ...P.col, 0]);
     E.forEach((e, k) => { const n = Math.min(e.n, room); if (run + n > room) run = 0; uP.set([e.x, e.y, e.z, n, e.speed ?? 2, e.size ?? 1, 0, e.dust ? 1 : 0, ...(e.col || [1, 1, 1]), run], 24 + k * 12); run += n; }); W.ptr = run;
     const near = W.trees.length > 48 ? W.near(G.look0) : W.trees; near.slice(0, 48).forEach((k, i) => uP.set(k, 120 + i * 4)); uP[3] = Math.min(near.length, 48); device.queue.writeBuffer(W.uP, 0, uP);
-    if (G.sea) { const q = G.sea, s = W.sea; if (Math.abs(q.force - s.wind) > 0.24 || q.dir[0] * s.dir[0] + q.dir[1] * s.dir[1] < 0.97) s.set(q.force, q.dir[0], q.dir[1]); s.step(enc, G.time, dt, G.look0, W.drops, q.near, tw('sea')); }      // (only where there is a sea to be seen)
+    if (G.sea && G.waterSeen !== false) { const q = G.sea, s = W.sea; if (Math.abs(q.force - s.wind) > 0.24 || q.dir[0] * s.dir[0] + q.dir[1] * s.dir[1] < 0.97) s.set(q.force, q.dir[0], q.dir[1]); s.step(enc, G.time, dt, G.look0, W.drops, q.near, tw('sea')); }      // (only where there is a sea to be seen)
     const p = enc.beginComputePass({ timestampWrites: tw('compute') }); p.setPipeline(W.rows); p.setBindGroup(0, W.bRows); p.dispatchWorkgroups(WN, WAVE_TILES.length); p.setPipeline(W.cols); p.setBindGroup(0, W.bCols); p.dispatchWorkgroups(WN, WAVE_TILES.length);
     p.setPipeline(W.pRip); p.setBindGroup(0, W.bRip[W.flip]); p.dispatchWorkgroups(RIP_N / 8, RIP_N / 8); W.flip = 1 - W.flip;
     p.setPipeline(W.env); p.setBindGroup(0, W.bEnv); p.dispatchWorkgroups(1); if (W.bSim) { p.setPipeline(W.pSim); p.setBindGroup(0, W.bSim); p.dispatchWorkgroups(Math.ceil(W.parts / 64)); } p.end();
@@ -1506,7 +1506,7 @@ export async function createRenderer(canvas, opts = {}) {
     if (cap) {
       const cw = ow, ch = oh, bpr = Math.ceil(cw * 4 / 256) * 256, buf = device.createBuffer({ size: bpr * ch, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
       enc.copyTextureToBuffer({ texture: cap }, { buffer: buf, bytesPerRow: bpr }, [cw, ch]);
-      sendShelves(); device.queue.submit([enc.finish()]); clock?.read();
+      sendShelves(); device.queue.submit([enc.finish()]); W.sea?.after(); clock?.read();
       buf.mapAsync(GPUMapMode.READ).then(() => {
         const src = new Uint8Array(buf.getMappedRange()), c2 = document.createElement('canvas'); c2.width = cw; c2.height = ch;
         const x = c2.getContext('2d'), im = x.createImageData(cw, ch), bgra = format.startsWith('bgra');
@@ -1515,7 +1515,7 @@ export async function createRenderer(canvas, opts = {}) {
       });
       return;
     }
-    sendShelves(); device.queue.submit([enc.finish()]); clock?.read();
+    sendShelves(); device.queue.submit([enc.finish()]); W.sea?.after(); clock?.read();
     if (clock) { const t = performance.now(); device.queue.onSubmittedWorkDone().then(() => { const v = performance.now() - t; if (v < 500) stats.done = (stats.done ?? v) * 0.8 + v * 0.2; }, () => {}); }      // how long until the chip says this frame is finished
   }
   // a real device can fail in ways a test machine does not: say so on screen instead of showing an empty valley
@@ -1525,5 +1525,5 @@ export async function createRenderer(canvas, opts = {}) {
   const slips = []; stats.slips = 0; device.addEventListener?.('uncapturederror', e => { const m = e.error?.message || String(e), t = performance.now(); stats.slips++; console.error('WebGPU:', m); slips.push(t); while (slips.length && t - slips[0] > 4000) slips.shift(); if (slips.length >= 8) tell(m); });
   device.lost?.then((info) => { if (info.reason !== 'destroyed' && !(opts.onLost && opts.onLost())) tell('the graphics device was lost' + (info.message ? ': ' + info.message : '')); });
   for (const [name, mod] of [['scene', lit], ['shadow', sh], ['grass', grassMod], ['post', postMod], ...extra.map((m, i) => [['sky', 'clouds', 'combine', 'erosion'][i] || 'extra', m])]) mod.getCompilationInfo?.().then((ci) => { const er = ci.messages.filter(x => x.type === 'error'); if (er.length) tell(`${name} shader, line ${er[0].lineNum}: ${er[0].message}`); }).catch(() => {});
-  return { props: Pr, bin, api, device, warm, bark: (img) => grainsAll.lay('bark', img, 6.5), mesh, skinned, object, frame, again, resize, fix, done, matsynth, fires: Fi, grass, setAO, setSurfaces, setGround, setMeadow, tufts, setWater, get leaves() { return Fl.ready; }, setLeaves, setFlora, disturb, emit, setPrints, stats, chip, lean: lean > 0, timed, info: adapter.info || {}, get size() { return [cw, ch]; }, get full() { return [ow, oh]; } };
+  return { sea: () => W.sea, props: Pr, bin, api, device, warm, bark: (img) => grainsAll.lay('bark', img, 6.5), mesh, skinned, object, frame, again, resize, fix, done, matsynth, fires: Fi, grass, setAO, setSurfaces, setGround, setMeadow, tufts, setWater, get leaves() { return Fl.ready; }, setLeaves, setFlora, disturb, emit, setPrints, stats, chip, lean: lean > 0, timed, info: adapter.info || {}, get size() { return [cw, ch]; }, get full() { return [ow, oh]; } };
 }

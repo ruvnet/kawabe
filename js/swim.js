@@ -8,7 +8,7 @@ export function createSwim(Q) {
   const { X, H, U, sound } = Q, { R, toast } = X, W = { on: false, under: false, deep: 0, breath: 1, vy: 0, prone: 0, pitch: 0, t: 0, ph: 0, lung: 1, dash: 0, dives: 0, low: 0, eye: false };
   const bed = (x, z) => X.groundY(x, z), can = () => !Q.room && !Q.cage && !H.ride && !Q.air.aloft && Q.ice < 0.6 && H.st !== 'dead';
   const onDeck = (x, z, y) => { for (const d of Q.decks) if (Math.abs(x - d.x) < d.hw && Math.abs(z - d.z) < d.hd && d.y > bed(x, z) + 0.1 && y > d.y - 0.7) return d; return null; };
-  const top = () => WATER_Y - 1.34 + 0.32 * W.prone + 0.03 * Math.sin(W.t * 1.7);      // where his feet are when his head is out
+  const top = () => WATER_Y + (Q.boat?.lift(H.x, H.z) || 0) - 1.34 + 0.32 * W.prone + 0.03 * Math.sin(W.t * 1.7);      // where his feet are when his head is out
   const drops = (n, s, y = WATER_Y + 0.08) => { if (X.level() > 1) R.emit({ x: H.x, y, z: H.z, n, speed: s, col: [0.85, 0.97, 1.05] }); };
   function enter() { W.on = true; W.vy = H.hop ? Math.min(0, H.vy || 0) * 0.35 : 0; H.y = Math.max(H.y, WATER_Y - 1.75); W.prone = 0; W.t = 0; H.hop = false; H.high = 0; H.guard = false; H.wind = 0; H.st = 'free'; H.fire = 0; U.afloat?.(true); sound.sfx('splash'); drops(14, 2.4); R.disturb?.(H.x, H.z, 0.9, 0.6); if (!Q.toldSwim) { Q.toldSwim = true; toast('Deep water. Hold Dive to go under, and Rise to come up.'); } }
   function leave() { if (!W.on) return; W.on = W.under = false; W.vy = 0; U.afloat?.(false); H.vy = 0; U.breath?.(null); }
@@ -36,7 +36,7 @@ export function createSwim(Q) {
     if (!sunk && !down) { W.vy += ((y0 - H.y) * 7 - W.vy) * Math.min(1, dt * 6); } else W.vy += (want - W.vy) * Math.min(1, dt * 3.2);
     H.y += W.vy * dt; if (H.y > y0 && W.vy > 0 && sunk) { H.y = y0; W.vy = 0; } const floor = g + 0.12 - 0.62 * W.prone; if (H.y < floor) { H.y += (floor - H.y) * Math.min(1, dt * 14); W.vy = Math.max(0, W.vy); }
     // under, or not
-    const head = H.y + 1.5 - 0.42 * W.prone, was = W.under; W.under = head < WATER_Y - 0.12;
+    const head = H.y + 1.5 - 0.42 * W.prone, was = W.under; W.under = head < WATER_Y + (Q.boat?.lift(H.x, H.z) || 0) - 0.12;
     if (W.under && !was) { W.dives++; sound.sfx('splash'); drops(12, 1.8); R.disturb?.(H.x, H.z, 0.8, 0.5); W.low = 0; }
     if (!W.under && was) { sound.sfx('splash'); drops(16, 2.4); R.disturb?.(H.x, H.z, 0.9, 0.6); if (W.breath < 0.3) sound.sfx('gasp'); }
     if (W.under) {

@@ -168,6 +168,11 @@ fn seaFace(p: vec2f, away: f32) -> Sea {
   let n = nearSea(p); if (n > 0.0) { let t = textureSampleLevel(waveTex, repSmp, p / ${LOCAL}.0, ${SEA.lgrad}, 0.0); s.slope += t.xy * n; s.fold += max(0.0, 1.0 - t.z) * n; s.foam += t.w * n; }
   return s;
 }
+// waves that come up a beach: lines of white that run from deep to shallow, none of them quite straight, each dragging a lace of foam behind it. deep: metres. Returns how high the front stands, and the foam
+fn surf(p: vec2f, deep: f32, coast: f32) -> vec2f {
+  let band = coast * smoothstep(0.02, 0.10, deep) * (1.0 - smoothstep(0.7, 2.1, deep)); if (band < 0.01) { return vec2f(0.0); } let f = fract(deep * 0.95 + g.misc.x * 0.13 + vn(p * 0.045) * 2.3 + vn(p * 0.21) * 0.35); let force = face.rip.w;
+  let front = smoothstep(0.74, 0.95, f) * (1.0 - smoothstep(0.975, 1.0, f)); let some = smoothstep(0.25, 0.60, vn(p * 0.08 + g.misc.x * 0.02) + 0.18 * force); return band * vec2f(front * (0.05 + 0.06 * force), (front * 1.15 + 0.50 * f * f * f) * some * clamp(0.35 + 0.22 * force, 0.0, 1.2));
+}
 struct Hit { col: vec3f, w: f32, way: f32 };
 fn traceUp(P: vec3f, r: vec3f, jit: f32) -> Hit {                                // what a ray thrown back from the water meets, found by walking it over the drawn scene
   var d = 0.10; var s = 0.22; let n = i32(face.opt.y);
@@ -188,7 +193,7 @@ fn traceDown(P: vec3f, r: vec3f, uv0: vec2f, own: f32, jit: f32) -> Hit {       
   let e = min(min(end.x, end.y), min(1.0 - end.x, 1.0 - end.y)); let w = smoothstep(0.0, 0.10, e); return Hit(mix(base.rgb, c, w), 1.0, mix(thick, way, w));      // (near the picture's edge there is nothing beyond to bend in)
 }
 @vertex fn vsFace(@location(0) p: vec3f, @location(1) flat_: vec3f, @location(2) c: vec3f, @location(3) a: f32) -> VO {
-  var v: VO; v.wpos = (o.model * vec4f(p, 1.0)).xyz; let calm = smoothstep(0.1, 0.6, c.r) * (1.0 - g.camPos.w); let sw = c.b * smoothstep(0.03, 0.45, c.g) * (1.0 - g.camPos.w); v.wpos.y += (wv(v.wpos.xz, 0).x * 0.8 + ripple(v.wpos.xz).x * 0.6) * calm * (1.0 - 0.8 * sw); v.n = vec3f(0.0);
+  var v: VO; v.wpos = (o.model * vec4f(p, 1.0)).xyz; let calm = smoothstep(0.1, 0.6, c.r) * (1.0 - g.camPos.w); let sw = c.b * smoothstep(0.03, 0.45, c.g) * (1.0 - g.camPos.w); v.wpos.y += (wv(v.wpos.xz, 0).x * 0.8 + ripple(v.wpos.xz).x * 0.6) * calm * (1.0 - 0.8 * sw); v.n = vec3f(0.0); if (c.b > 0.01) { v.wpos.y += surf(v.wpos.xz, c.g * 7.0, c.b * (1.0 - g.camPos.w)).x; }
   if (sw > 0.0) { let far = distance(v.wpos.xz, g.camPos.xz); var d = seaMoved(v.wpos.xz, far) * sw * (1.0 - smoothstep(110.0, 190.0, far)); let m = nearSea(v.wpos.xz); if (m > 0.0) { let t = textureSampleLevel(waveTex, repSmp, v.wpos.xz / ${LOCAL}.0, ${SEA.ldisp}, 0.0); d += t.xzy * m * sw; } v.wpos += d; v.n = d; } v.pos = g.viewProj * vec4f(v.wpos, 1.0); v.col = c; v.a = a; return v;
 }
 @fragment fn fsFace(i: VO) -> @location(0) vec4f {
@@ -214,7 +219,7 @@ fn traceDown(P: vec3f, r: vec3f, uv0: vec2f, own: f32, jit: f32) -> Hit {       
   var hot = min(glint(n, v, l, 0.16 + 0.20 * smoothstep(20.0, 140.0, away) * (1.0 - sw) + sqrt(big.lost * sw) * 1.1, vec3f(0.02)), vec3f(3.0)) * g.sunCol.rgb * sh * 2.0; hot += lampsOn(P, n, v, vec3f(0.03), 0.16, vec3f(0.06)); col += hot;
   // foam: where the ripples carry it, along the stones and the banks. Its lace moves with the current
   let T = 1.8; let pa = fract(t / T); let pb = fract(t / T + 0.5); let wa = 1.0 - abs(2.0 * pa - 1.0); let la = lace(p - fl.xy * (pa - 0.5) * T); let lb = lace(p - fl.xy * (pb - 0.5) * T + 5.3); let web = la * wa + lb * (1.0 - wa);
-  let much = clamp(rp.w * 1.30 + (1.0 - smoothstep(0.03, 0.34, select(fl.z, deep, fl.z > 1.45) + 0.05 * sin(t * 1.3 + p.y * 0.8))) * 0.55 * (1.0 - 0.6 * sw) + fl.w * 0.55 + clamp(big.foam * 1.25 + max(0.0, big.fold - 0.62) * 0.9, 0.0, 0.92), 0.0, 1.0); let foam = smoothstep(1.02 - much * 0.95, 1.30 - much * 0.85, web) * smoothstep(0.02, 0.25, much) * (1.0 - ice);
+  let much = clamp(rp.w * 1.30 + (1.0 - smoothstep(0.03, 0.34, select(fl.z, deep, fl.z > 1.45) + 0.05 * sin(t * 1.3 + p.y * 0.8))) * 0.55 * (1.0 - 0.6 * sw) + fl.w * 0.55 + clamp(big.foam * 1.25 + max(0.0, big.fold - 0.62) * 0.9, 0.0, 0.92) + surf(p, i.col.g * 7.0, i.col.b * (1.0 - ice)).y, 0.0, 1.0); let foam = smoothstep(1.02 - much * 0.95, 1.30 - much * 0.85, web) * smoothstep(0.02, 0.25, much) * (1.0 - ice);
   col = mix(col, grade((g.sky.rgb * 0.90 + g.ground.rgb * 0.2 + g.sunCol.rgb * sh * 0.72) * (0.80 + 0.20 * web)), foam * 0.86);
   if (ice > 0.0) { let f = frozen(P, v, l, sh, ice); col = mix(col, f.rgb, f.a); }
   col = mix(here.rgb, col, smoothstep(0.0, 0.05, here.a - away + 0.012));                       // no hard line where it meets the shore

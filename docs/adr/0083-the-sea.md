@@ -17,10 +17,17 @@ WaveWorks is open source under the MIT licence since this version (`docs/wavewor
 - Foam is blurred both ways in one pass, not two.
 - The local waves lie on a torus, so the patch can follow the player without moving the waves.
 
+- **Heights read back.** A small shader finds how high the sea stands at eight places and sends the numbers to the processor, a frame or two late. A boat and a swimmer ride the very waves that are drawn.
+
+## At the edge, and on it
+
+- **Surf** (`js/water.js`) is ours, not WaveWorks': lines of white that run in from two metres of water to none, higher and whiter as the wind rises, each dragging a lace of foam.
+- **A boat** (`js/boat.js`) lies along each stretch of coast, drawn up in knee-deep water. Step in, steer as you walk, come ashore where it is shallow. She leans with the waves, leaves a wake and stays where you left her. In open country only, not in the home valley.
+
 ## How hard it blows
 
 The Beaufort table is WaveWorks' own. Clear weather gives 2 to 3, a high wind or a storm nearly 6. Checked by reading the surface back: waves of 0.6 m (significant height) at force 2, 1.6 m at 5.8. They die away in the shallows, and the river, ponds and tarns are as they were.
 
 ## Cost
 
-A computer gets 256 x 256 for each cascade and the local waves; a phone 128 x 128 and no local waves. Nothing at all is worked out unless there is sea within 150 metres.
+A computer gets 256 x 256 for each cascade and the local waves; a phone 128 x 128 and no local waves. Nothing at all is worked out unless there is sea within 150 metres, and nothing while it is behind you. `tools/sea/index.html` measures the waves and draws a wake without the game. Not yet timed on a real PC's graphics card: the settings page's GPU timer has a line of its own for it.
