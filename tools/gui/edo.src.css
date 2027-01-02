@@ -50,6 +50,7 @@
 #mapbox { top: 14px; right: 14px; gap: 12px; }
 #mini { width: 96px; height: 96px; border-radius: 50%; background: #d8c698; box-shadow: var(--rim), 0 7px 16px rgba(0, 0, 0, .42); }
 #b-menu { width: 40px; height: 40px; background: radial-gradient(circle at 50% 28%, #2c2e35, #131418 70%); box-shadow: var(--rim), 0 4px 10px rgba(0, 0, 0, .4); } #b-menu svg { width: 21px; height: 21px; stroke-width: 2.1; }
+#b-eye { position: absolute; right: calc(100% + 8px); top: 2px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--gold); background: radial-gradient(circle at 50% 28%, #2c2e35, #131418 70%); box-shadow: var(--rim), 0 4px 10px rgba(0, 0, 0, .4); border: 0; } #b-eye svg { width: 22px; height: 22px; } body.talk #b-eye, body.build #b-eye { visibility: hidden; }
 #sky { top: 126px; right: 66px; padding: 5px 14px 5px 10px; font-size: 15.5px; gap: 6px; box-shadow: inset 0 0 0 1px rgba(238, 193, 111, .5), 0 4px 10px rgba(0, 0, 0, .35); } #sky svg { width: 18px; height: 18px; color: var(--gold); } #sky.cold { color: #cfe6ff; }
 @media (max-width: 520px) { #mini { width: 92px; height: 92px; } body.adv #toast { top: 156px !important; } }
 
@@ -243,3 +244,10 @@ body.music #toast, body.music #pad, body.music #joy, body.music #card { visibili
 #mindsp > h2 { background: #15181d; } #mindsp h3 { color: var(--ink); background: none; } #mindsp h3::after { display: none; } #mindsp p { color: var(--ink-2); } #mindsp .btn { color: var(--ink); background: rgba(255, 240, 214, .08); box-shadow: inset 0 0 0 1px rgba(238, 193, 111, .34); }
 #trouble { border-radius: 8px; background: rgba(96, 26, 16, .96); }
 #ledger { background: linear-gradient(180deg, rgba(34, 36, 42, .97), rgba(17, 18, 22, .98)); border-radius: 8px; } #ledger h3 { color: var(--gold); } #insp { border-radius: 8px; } #res, #goal, #clock, #tools { box-shadow: inset 0 0 0 1px rgba(238, 193, 111, .5), 0 6px 16px rgba(6, 8, 10, .4); }
+
+/* ---- where one asks for something new (js/wonders.js) */
+#maker { display: block; } #maker[hidden] { display: none; } #maker .kinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; } #maker .kinds .btn[aria-pressed="true"] { background: var(--indigo); color: var(--paper); }
+#maker form { display: block; } #maker label { display: block; font: 600 15px/1.3 var(--serif); margin: 0 0 6px; } #maker textarea { width: 100%; box-sizing: border-box; font: 500 17px/1.4 var(--serif); padding: 10px 12px; border: 1px solid #c9b184; border-radius: 8px; background: rgba(255, 251, 240, .7); color: var(--ink); resize: none; } #maker .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; } #maker .fine { font-size: 14px; opacity: .8; margin: 12px 0 0; }
+
+/* a low screen: what one may answer stands in two columns, so that the country stays in sight */
+@media (max-height: 500px) { #dlg:not(.chat) #dopt:has(> .btn:nth-child(2)) { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 9px; } #dlg:not(.chat) #dopt > .btn { margin: 0; min-height: 42px; padding-top: 7px; padding-bottom: 7px; } }

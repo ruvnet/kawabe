@@ -47,7 +47,7 @@ export function createTalk(Q) {
   const hour = () => { const h = S.hv; return h < 5 || h > 21 ? 'night' : h < 8 ? 'early morning' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'; };
   const village = () => { const hs = S.buildings.filter(b => b.kind === 'house' && b.done).length, br = S.buildings.some(b => b.kind === 'bridge' && b.done), news = S.chronicle.slice(0, 2).map(e => e.text).join('. '); return `The village: ${S.villagers.length} people in ${hs} house${hs === 1 ? '' : 's'}${br ? ', and a new bridge over the river' : ''}.${news ? ' Lately: ' + news + '.' : ''}`; };
   const wayfarer = () => { const g = Q.story.goal(); return `The wayfarer${Q.look2?.called ? `, whose name is ${Q.look2.called} (people who know them use it)` : ''}: ${H.hp / 2} of ${H.max / 2} blossoms of health; known hereabouts as ${Q.path.samurai() ? 'a samurai, and treated with respect' : 'a ' + Q.path.view().rank.name.toLowerCase()}${Q.gear.worn('body') ? `, wearing ${Q.gear.kind(Q.gear.worn('body')).toLowerCase()}` : ', in a straw hat and cape'}; carries a pilgrim's staff${H.lantern ? ', an ember lantern' : ''}${H.bell ? ', a waking bell' : ''}; in the pack: ${Q.pack.words()}; ${H.mon} mon in the purse.${g ? ' The wayfarer\'s task now: ' + g.text + '.' : ''}${company()}`; };
-  const company = () => { try { return (Q.company?.parley.lore() || '') + (Q.band?.brief() || ''); } catch { return ''; } };
+  const company = () => { try { return (Q.company?.parley.lore() || '') + (Q.band?.brief() || '') + (Q.wonders?.brief() || ''); } catch { return ''; } };
   const where = () => `Where things lie from where they stand: ${Q.story.places()}.`;
 
   // ---- memory: what this speaker and the wayfarer said before, and village talk that sounds like the matter in hand

@@ -8,7 +8,7 @@ import { lettering } from './kanji.js';
 import { pics, paint } from './pics.js';
 export function createHud({ sound, onPress, onMenu }) {
   const $ = (s) => document.querySelector(s);
-  const U = { active: true, keys: new Set(), held: { a: false }, lookDX: 0, lookDY: 0, zoom: 1, dlg: null, menuOpen: false, journalOpen: false, mindsOpen: false, helpOpen: false, musicOpen: false, get paused() { return U.lookOpen || U.menuOpen || U.shopsOpen || U.helpOpen || U.journalOpen || U.mindsOpen || U.musicOpen || U.atlasOpen; }, touch: matchMedia('(pointer: coarse)').matches };
+  const U = { active: true, keys: new Set(), held: { a: false }, lookDX: 0, lookDY: 0, zoom: 1, dlg: null, menuOpen: false, journalOpen: false, mindsOpen: false, helpOpen: false, musicOpen: false, get paused() { return U.makerOpen || U.lookOpen || U.menuOpen || U.shopsOpen || U.helpOpen || U.journalOpen || U.mindsOpen || U.musicOpen || U.atlasOpen; }, touch: matchMedia('(pointer: coarse)').matches };
   const JR = 54, joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, looks = new Map();
   let pinchD = 0, cardT = 0;
   const joyEl = $('#joy'), knob = joyEl.firstElementChild;

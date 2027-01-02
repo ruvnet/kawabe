@@ -93,3 +93,4 @@ Why the engine is built as it is. Newest numbers are measured on a machine witho
 - [0089](0089-a-monastery-in-the-clouds.md) A monastery in the clouds
 - [0090](0090-the-company-you-keep.md) The company you keep
 - [0091](0091-what-am-i-looking-at.md) What am I looking at?
+- [0092](0092-made-while-you-play.md) Made while you play
