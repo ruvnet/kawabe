@@ -94,3 +94,4 @@ Why the engine is built as it is. Newest numbers are measured on a machine witho
 - [0090](0090-the-company-you-keep.md) The company you keep
 - [0091](0091-what-am-i-looking-at.md) What am I looking at?
 - [0092](0092-made-while-you-play.md) Made while you play
+- [0093](0093-weight-rock-water-and-lightning.md) Weight, rock, water and lightning

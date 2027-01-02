@@ -59,11 +59,11 @@ export function createMoves(t) {
     note(id); sound.sfx('charge');
     t.swing(2, w); H.lunge = w.lunge ? Math.max(1, H.lunge) : H.lunge;
     if (id === 'falling') H.vy = -11; else if (id === 'dive') H.vy = Math.min(H.vy || 0, -6);
-    if (w.lift) t.ring({ x: H.x, y: H.y + 0.1, z: H.z, life: 0.4, r0: 0.4, r1: 1.6, col: [1.6, 1.3, 0.8], a: 0.45 });
+    t.began?.(id); if (w.lift) t.ring({ x: H.x, y: H.y + 0.1, z: H.z, life: 0.4, r0: 0.4, r1: 1.6, col: [1.6, 1.3, 0.8], a: 0.45 });
   }
   // at once if the hands are free, otherwise as soon as this swing is over
   const start = (id) => { if (H.st === 'attack') { const w = make(id); w.id = id; H.queued = w; } else if (H.st === 'free') run(id); };
-  M.queued = (w) => { note(w.id); sound.sfx('charge'); t.swing(2, w); };
+  M.queued = (w) => { note(w.id); sound.sfx('charge'); t.swing(2, w); t.began?.(w.id); };
 
   // a button has gone down: true if it has been taken for a move, so that the plain blow is not wanted
   M.press = (a) => {

@@ -133,7 +133,7 @@ fn near(p: vec2f, own: f32) -> f32 { return select(at(p).r, own, flowAt(p).z < 0
   let up = p - fl.xy * r.p.x; let s = at(up); let e = vec2f(CELL, 0.0);
   let lap = near(up + e, s.r) + near(up - e, s.r) + near(up + e.yx, s.r) + near(up - e.yx, s.r) - 4.0 * s.r;
   var h = (2.0 * s.r - s.g + lap * 0.16) * 0.988; var foam = s.b * (1.0 - r.p.x * 0.55);
-  for (var k = 0; k < i32(r.p.y); k++) { let d = r.d[k]; let q = length(p - d.xy) / d.z; if (q < 1.0) { let b = 1.0 - q * q; h -= b * b * d.w; foam += b * b * abs(d.w) * 2.2; } }
+  for (var k = 0; k < i32(r.p.y); k++) { let d = r.d[k]; let q = length(p - d.xy) / d.z; if (q < 1.0) { let b = 1.0 - q * q; h -= b * b * d.w / (1.0 + 2.2 * abs(d.w)); foam = max(foam, min(foam + b * b * abs(d.w) * 1.0, 0.50)); } }      // (a hard splash does not dig a pit, and its foam stays a lace: only falls and rapids make it solid)
   if (r.fall.w > 0.0) { let q = length(p - r.fall.xy) / r.fall.z; if (q < 1.0) { h += (hash(p * 31.0 + r.p.z) - 0.5) * 0.10 * (1.0 - q) ; foam += (1.0 - q) * r.p.x * 5.0; } }                       // the falls never let it rest
   foam += fl.w * fl.w * r.p.x * 1.5 * (0.4 + 1.2 * hash(floor(p * 5.0) + floor(r.p.z * 3.0))) + (1.0 - smoothstep(0.02, 0.22, fl.z)) * r.p.x * 0.20;
   textureStore(now, id.xy, vec4f(clamp(h, -0.4, 0.4) * (1.0 - r.p.w), s.r * (1.0 - r.p.w), clamp(foam, 0.0, 1.0), 0.0));

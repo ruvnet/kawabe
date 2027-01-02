@@ -37,14 +37,20 @@ export function createHazards(Q, weather) {
   const thunder = (d) => Q.after(0.15 + d * 0.012, () => sound.sfx('thunder', d));
   function strike(x, z) {
     const y = Q.floorY(x, z); for (const d of [0, 0.4, 0.8]) Q.fxAdd('ring', { x, y: y + 0.08, z, delay: d, life: 0.6, r0: 2.6, r1: 0.4, col: [0.7, 1.3, 2.4], a: 0.9 }); Q.fxAdd('disc', { x, y: y + 0.06, z, life: 1.35, r0: 1.9, r1: 1.9, col: [0.4, 0.9, 2.0], a: 0.30 }); sound.sfx('spark');
-    Q.after(1.3, () => {
-      T.bolt = { x, y, z, t: 0.26, k: (Math.random() * bolts.length) | 0, yaw: Math.random() * 6 }; n.flash = 1; T.struck++; Q.shake = Math.max(Q.shake, 0.45); sound.sfx('thunder', 0); Q.burst(x, y + 0.3, z, 16, [1.4, 1.8, 2.6], 6);
-      if (!Q.room && Math.hypot(H.x - x, H.z - z) < 1.9) Q.hurt(2, x, z, 7);
-      for (const e of Q.E) if (!e.dead && Math.hypot(e.x - x, e.z - z) < 2.6 + (e.rad || 0)) { e.stun = Math.max(e.stun || 0, 1.6); Q.harm(e, 5, 6, { x, z }); }
-    });
+    Q.after(1.3, () => { if (near3(x, z)) { x = H.x; z = H.z; } bolt(x, z, 5, false); });
   }
+  const near3 = (x, z) => Q.storm?.drawing() && Math.hypot(H.x - x, H.z - z) < 4;      // (a staff held up draws it the last few paces)
+  // down it comes. mine: called by the wayfarer himself, so it spares him
+  function bolt(x, z, dmg, mine) {
+    const near = !Q.room && Math.hypot(H.x - x, H.z - z) < 1.9, up = near && !mine && Q.storm?.raise, tip = up ? Q.storm.ends()?.sort((a, b) => b[1] - a[1])[0] : null, y = tip ? tip[1] : Q.floorY(x, z); if (tip) { x = tip[0]; z = tip[2]; }
+    T.bolt = { x, y, z, t: 0.26, k: (Math.random() * bolts.length) | 0, yaw: Math.random() * 6 }; n.flash = 1; T.struck++; Q.shake = Math.max(Q.shake, 0.45); sound.sfx('thunder', 0); Q.burst(x, y + 0.3, z, 16, [1.4, 1.8, 2.6], 6);
+    if (!mine && !Q.storm?.take(up ? H.x : x, up ? H.z : z) && near) Q.hurt(2, x, z, 7);
+    for (const e of Q.E) if (!e.dead && Math.hypot(e.x - x, e.z - z) < 2.6 + (e.rad || 0)) { e.stun = Math.max(e.stun || 0, 1.6); Q.harm(e, dmg, 6, { x, z }); if (mine) Q.storm.gain(0.6); }
+  }
+  T.bolt2 = bolt; T.strike = (x, z) => strike(x, z);
   function storm(dt) {
-    if (n.storm < 0.5 || (gap -= dt) > 0) return; gap = 3.5 + Math.random() * 6; const near = adv() && !Q.room && !U.dlg && Q.cut <= 0 && !Q.story.safe(H.x, H.z) && Math.random() < 0.55;
+    { const d = !!Q.storm?.drawing(); if (d && !T.drawn && gap > 1.4 && Q.t - (T.drawnAt ?? -9) > 6) { gap = 1.4; T.drawnAt = Q.t; } T.drawn = d; }      // (a staff newly raised has not long to wait)
+    if (n.storm < 0.5 || (gap -= dt) > 0) return; const drawn = Q.storm?.drawing(); gap = drawn ? 4.6 + Math.random() * 2.6 : 3.5 + Math.random() * 6; if (drawn && adv() && !Q.room) return strike(H.x, H.z); const near = adv() && !Q.room && !U.dlg && Q.cut <= 0 && !Q.story.safe(H.x, H.z) && Math.random() < 0.55;
     if (!near) { const d = 20 + Math.random() * 90; n.flash = Math.max(n.flash, 1 - d * 0.007); Q.after(0.12, () => { n.flash = Math.max(n.flash, 0.5 - d * 0.003); }); return thunder(d); }
     const foes = Q.E.filter(e => !e.dead && Math.hypot(e.x - H.x, e.z - H.z) < 12), e = foes.length && Math.random() < 0.6 ? foes[(Math.random() * foes.length) | 0] : null, a = Math.random() * 6.28, r = 1 + Math.random() * 5; let x = e ? e.x : H.x + H.vx * 0.9 + Math.cos(a) * r, z = e ? e.z : H.z + H.vz * 0.9 + Math.sin(a) * r;
     if (S.villagers.some(v => !v.inn && Math.hypot(v.x - x, v.z - z) < 4) || S.buildings.some(b => Math.hypot(b.x - x, b.z - z) < 4.5)) return; strike(x, z);      // never on a neighbour or a roof
@@ -61,7 +67,7 @@ export function createHazards(Q, weather) {
     if (news !== weather.kind) { const was = news; news = weather.kind; if (was !== null && NEWS[news] && !U.dlg && !Q.room) toast(NEWS[news]); }
     U.weather(weather.info.icon, weather.season, `${weather.season}. ${weather.info.name}. Next: ${weather.KINDS[weather.next].name.toLowerCase()}`, T.chill);
   };
-  T.draw = (opaque) => { const b = T.bolt; if (!b) return; const f = b.t > 0.18 || b.t < 0.10 ? 1 : 0.35, c = Math.cos(b.yaw), s = Math.sin(b.yaw); objBolt.set([c * f, 0, -s * f, 0, 0, 1, 0, 0, s * f, 0, c * f, 0, b.x, b.y, b.z, 1], [2.4, 2.8, 3.6, 1]); opaque.push({ mesh: bolts[b.k], obj: objBolt, count: bolts[b.k].count, noShadow: true }); };
+  T.draw = (opaque) => { Q.storm?.draw(opaque, bolts, R); const b = T.bolt; if (!b) return; const f = b.t > 0.18 || b.t < 0.10 ? 1 : 0.35, c = Math.cos(b.yaw), s = Math.sin(b.yaw); objBolt.set([c * f * 0.62, 0, -s * f * 0.62, 0, 0, 1, 0, 0, s * f * 0.62, 0, c * f * 0.62, 0, b.x, b.y, b.z, 1], [2.4, 2.8, 3.6, 1]); opaque.push({ mesh: bolts[b.k], obj: objBolt, count: bolts[b.k].count, noShadow: true }); };
   T.sight = () => (1 - 0.5 * n.fog - 0.15 * n.snow) * (Q.path ? Q.path.quiet() : 1);                          // how much of its usual distance anything can see
   // ---- a woken shrine will turn the year to its own season, or change the sky, for the asking
   T.shrine = (i, rest) => {

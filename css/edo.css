@@ -84,6 +84,12 @@ body.aloft :is(#bg, #bb, #bj, #bk, #bfan, #fan) { display: none !important; }
 body.aloft #bf:not([hidden]) { display: grid; right: 111px; bottom: 22px; width: 62px; height: 62px; } body.aloft #be:not([hidden]) { display: grid; right: 13px; bottom: 124px; }
 body.afloat :is(#bg, #bk) { display: none !important; }
 /* breath: a ring drawn with one stroke, that runs dry */
+body.gripped :is(#bg, #bk, #bw) { display: none !important; }
+#storm { position: fixed; left: max(14px, calc(env(safe-area-inset-left) + 10px)); top: max(118px, calc(env(safe-area-inset-top) + 106px)); width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; pointer-events: none; color: #e9f2ff; filter: drop-shadow(0 2px 4px rgba(8, 20, 40, .6)); }
+#storm[hidden] { display: none; }
+#storm::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, #9fd0ff 0 var(--b), rgba(10, 22, 44, .5) var(--b) 100%); -webkit-mask: radial-gradient(closest-side, transparent 74%, #000 77%); mask: radial-gradient(closest-side, transparent 74%, #000 77%); }
+#storm::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: rgba(12, 24, 48, .55); z-index: -1; }
+#storm b { font: 700 18px/1 var(--jp); } #storm.full { color: #fff6c8; } #storm.full::before { background: #ffe58a; }
 #breath { position: fixed; left: 50%; top: max(136px, calc(env(safe-area-inset-top) + 124px)); width: 58px; height: 58px; margin-left: -29px; display: grid; place-items: center; border-radius: 50%; pointer-events: none; color: #f6ecd2; filter: drop-shadow(0 2px 5px rgba(8, 26, 34, .55)); }
 #breath[hidden] { display: none; }
 #breath::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, #bfe9ef 0 var(--b), rgba(10, 34, 44, .42) var(--b) 100%); -webkit-mask: radial-gradient(closest-side, transparent 76%, #000 78%); mask: radial-gradient(closest-side, transparent 76%, #000 78%); }

@@ -40,7 +40,7 @@ export function createCompany(Q) {
   function tellValley() {
     const a = Q.heroNow || {}, w = Q.armSay(), hurry = C.mates.size > 0, o = { u: P.D.me, n: C.name(), t0, k: Math.floor(Date.now() / 2000), p: [r2(H.x), r2(H.y), r2(H.z), r2(((H.ride ? H.ride.yaw : H.yaw) % 6.2832))], a: [a.act || 0, a.u == null ? -1 : r2(a.u), r2(a.amp || 0), (a.lan ? 1 : 0) | (a.wet ? 2 : 0) | (a.hang ? 4 : 0) | (H.ride ? 8 : 0) | (Q.room ? 16 : 0) | (U.paused || U.journalOpen || U.dlg || Q.mode !== 'adv' ? 32 : 0) | (H.st === 'dead' ? 64 : 0), r2(a.twist || 0)], h: [Math.max(0, Math.ceil(H.hp)), H.max], l: look(), g: wearing(), w, s: P.out(false) };
     if (H.ride) { const r = H.ride.rec; o.r = [typeof r?.coat === 'string' ? r.coat : 'bay', r?.build || 'sturdy', r1(H.ride.v || 0)]; } else o.r = null;
-    o.j = a.wet ? [r2(Q.swim.prone), r2(Q.swim.pitch)] : null; if (a.hang) o.i = [Q.air.paint | 0, r2(Q.air.bank || 0)]; else o.i = null;
+    o.j = a.wet ? [r2(Q.swim.prone), r2(Q.swim.pitch), r2(Q.swim.crawl)] : null; if (a.hang) o.i = [Q.air.paint | 0, r2(Q.air.bank || 0)]; else o.i = null;
     if (hurry) { const f = foes(); o.f = f.length ? f : null; o.d = slain.length ? slain.slice(-6) : null; o.x = blows.length ? blows.slice(-6) : null; } else o.f = o.d = o.x = null;
     if (C.host) { o.c = [S.day | 0, Math.floor(S.min), +X.weather.p.toFixed(4), X.weather.kind]; o.q = null; if (hurry && town.parts.length) { town.at = (town.at + 1) % town.parts.length; o.b = [town.rev, town.at, town.parts.length, town.parts[town.at]]; } else o.b = null; } else { o.c = o.b = null; o.q = asks.length ? asks.slice(-4) : null; }
     wire.say(o);
@@ -62,7 +62,7 @@ export function createCompany(Q) {
     const g = JSON.stringify(d.g || 0) + m.look; if (g !== m.g) { m.g = g; const on = {}; if (Array.isArray(d.g)) SLOT.forEach((s, i) => { const v = d.g[i]; if (Array.isArray(v)) on[s] = { set: num(v[0], 1, 7, 1) | 0, hue: num(v[1], 0, 15, 0) | 0 }; }); m.fit = { on: Q.look2.dressAs(m.L, on), nohat: !!on.head || m.L.hat > 0, nocape: !!on.body || m.L.cape > 0 }; }
     const w = JSON.stringify(d.w || 0); if (w !== m.w) { m.w = w; try { m.mesh = Q.mateMesh(armOf(d.w), m); } catch { m.mesh = Q.mateMesh({ r: 0 }, m); } }
     m.ride = Array.isArray(d.r) ? { coat: typeof d.r[0] === 'string' && Object.hasOwn(Q.stable.COATS, d.r[0]) ? d.r[0] : 'bay', build: Object.hasOwn(Q.stable.BUILDS, d.r[1]) ? d.r[1] : 'sturdy', v: num(d.r[2], 0, 20) } : null; m.air = Array.isArray(d.i) ? [num(d.i[0], 0, 20) | 0, num(d.i[1], -1.5, 1.5)] : null;
-    m.wet = m.fl & 2 ? [num(d.j?.[0], 0, 1), num(d.j?.[1], -1.6, 3)] : null; m.busy = !!(m.fl & 32); m.room = !!(m.fl & 16); P.hear(m, d.s, false); if (!m.busy) mirror(m, d); struck(m, d.x); C.clock = d.c;
+    m.wet = m.fl & 2 ? [num(d.j?.[0], 0, 1), num(d.j?.[1], -1.6, 3), num(d.j?.[2] ?? 0, 0, 1)] : null; m.busy = !!(m.fl & 32); m.room = !!(m.fl & 16); P.hear(m, d.s, false); if (!m.busy) mirror(m, d); struck(m, d.x); C.clock = d.c;
   }
   const paint = (m) => { if (!m.paint || !m.own || !m.body.mesh?.own) return; m.paint = false; Q.look2.paintAs(m.body.mesh, m.L); };
 
@@ -133,7 +133,7 @@ export function createCompany(Q) {
     for (const m of C.mates.values()) {
       if (m.room || Q.room || !m.mesh || !m.born) continue; const d = Math.hypot(m.x - X.cam.tx, m.z - X.cam.tz); if (d > 130) continue; paint(m); const L = m.L, wide = [0.94, 1, 1.06, 1.12][L.build] || 1, tall = [0.95, 1, 1.05][L.height] || 1, F = Q.FIG; let mat, y = m.y, swim = null;
       if (m.ride) { const h = m.horse || (m.horse = { x: 0, y: 0, z: 0, yaw: 0, v: 0, cr: createCritter(Math.random() * 90), obj: R.object() }); h.x = m.x; h.z = m.z; h.y = m.y; h.yaw = m.yaw; Q.stable.show(h, { id: 'm' + m.ride.coat, coat: m.ride.coat, build: m.ride.build, cloth: 0 }, false, { v: m.ride.v, act: 'stand' }, opaque, dt); const b = m.body.mesh, hip = b ? b.joints[1] : 0.92; y = m.y + 1.42 - hip * F * 0.94; }
-      if (m.wet) { m.prone = (m.prone || 0) + (m.wet[0] - (m.prone || 0)) * Math.min(1, dt * 6); m.pitch = (m.pitch || 0) + (m.wet[1] - (m.pitch || 0)) * Math.min(1, dt * 6); m.stroke = ((m.stroke || 0) + dt * (2.6 + 2.6 * m.prone)) % 6.28318; swim = { k: m.prone, ph: m.stroke }; mat = Q.swim.bodyAt(m.x, y, m.z, m.yaw, m.pitch, F * wide, F * tall); }
+      if (m.wet) { m.prone = (m.prone || 0) + (m.wet[0] - (m.prone || 0)) * Math.min(1, dt * 6); m.pitch = (m.pitch || 0) + (m.wet[1] - (m.pitch || 0)) * Math.min(1, dt * 6); m.stroke = ((m.stroke || 0) + dt * (2.6 + 2.6 * m.prone)) % 6.28318; m.crawl = (m.crawl || 0) + ((m.wet[2] || 0) - (m.crawl || 0)) * Math.min(1, dt * 3); swim = { k: m.prone, ph: m.stroke, c: m.crawl, g: 0 }; mat = Q.swim.bodyAt(m.x, y, m.z, m.yaw, m.pitch, F * wide, F * tall, m.crawl * 0.5 * Math.cos(m.stroke - 4.4)); }
       else mat = Q.scaled(X.trs(m.x, y, m.z, m.yaw), F * wide, F * tall, F * wide);
       const j = m.anim.pose(dt, { act: m.act, u: m.u < 0 ? undefined : m.u, amp: m.ride ? 0 : m.amp, phase: m.ph, ride: !!m.ride, twist: m.ride ? m.twist : 0, hang: m.air ? 1 : 0, swim, fade: 0.08, props: m.fl & 1 && !m.air && !swim ? LAN_L : 0 }); m.obj.set(mat, null, 0, 4, m.amp, 0, j); opaque.push({ mesh: m.mesh, obj: m.obj, count: m.mesh.count }); if (m.air) { m.sail = m.sail || R.object(); Q.air.sail(m.air[0], m.yaw, m.air[1], m.x, m.y, m.z, m.sail, opaque); }
     }

@@ -10,6 +10,13 @@
 // Its result is a turn and a place for each joint, which js/gfx.js bends the body with (centres of rotation, see SKEL there). (docs/adr/0013)
 import { importAgain } from './again.js';
 const SWIM = [[0.12, 0.97, 0.20, -0.04, 0.99, 0.12], [0.93, 0.10, 0.30, 0.55, -0.62, 0.52], [0.36, -0.52, 0.66, -0.34, 0.62, 0.70]];      // the stroke: upper arm and forearm, reaching, pulled, gathered in
+/* The crawl, one arm through one turn: [when, upper arm x y z, forearm x y z], in the chest's own frame (x outwards, y towards the head, z ahead, which is down when he lies on the water):
+   in ahead of him, catch, pull under the chest with a high elbow, push past the hip, out, and over the water with the elbow leading */
+const CRAWL = [[0, 0.12, 0.97, 0.16, -0.02, 0.97, 0.22], [0.14, 0.26, 0.80, 0.50, 0.02, 0.45, 0.88], [0.30, 0.50, 0.18, 0.76, -0.34, -0.42, 0.84], [0.46, 0.34, -0.80, 0.34, 0.02, -0.96, 0.24], [0.56, 0.48, -0.66, -0.50, 0.12, -0.86, -0.10], [0.70, 0.84, 0.08, -0.54, 0.42, 0.10, 0.62], [0.85, 0.50, 0.84, -0.20, 0.06, 0.74, 0.58]];
+const around = (K, u, o) => { let i = K.length - 1; while (i > 0 && K[i][0] > u) i--; const n = K.length, at = (k) => K[((k % n) + n) % n], b = at(i), c = at(i + 1), a = at(i - 1), d = at(i + 2), t0 = b[0], t1 = c[0] > t0 ? c[0] : c[0] + 1, t = (u - t0) / (t1 - t0), t2 = t * t, t3 = t2 * t; for (let k = 1; k < 7; k++) o[k - 1] = 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t2 + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t3); return o; }, ARM6 = new Float32Array(6);      // (a smooth line through the keys, round and round)
+/* A climber's four holds: which limb, where it rests (in hip heights: out, up) and when in the turn it lets go. A hand and the other foot go together */
+const HOLDS = [['R', 1, 0.40, 1.80, 0], ['L', 0, 0.30, 0.36, 0.06], ['L', 1, 0.40, 1.80, 0.5], ['R', 0, 0.30, 0.36, 0.56]];
+export const REACH = 0.62, STAY = 0.66;      // how far a hold passes the body before it is let go, and the part of a turn it is held for (js/grip.js turns the wheel by these, so that a hand does not slide on the rock)
 export const NB = 22, NX = 26, PAL = NX * 8;
 const PA = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 0, 14, 15, 16, 0, 18, 19, 20, 9, 22, 13, 24];
 const HIPS = 0, SP2 = 1, SP1 = 2, SP = 3, NECK = 4, HEAD = 5, L = { sh: 6, arm: 7, fore: 8, hand: 9, up: 14, leg: 15, foot: 16, toe: 17, fin: 22, x: 1 }, R = { sh: 10, arm: 11, fore: 12, hand: 13, up: 18, leg: 19, foot: 20, toe: 21, fin: 24, x: -1 };
@@ -100,6 +107,9 @@ export function createPuppet() {
   }
   const place = (J, b) => { const p = PA[b]; rot(V0, D, p * 4, J[b * 3] - J[p * 3], J[b * 3 + 1] - J[p * 3 + 1], J[b * 3 + 2] - J[p * 3 + 2]); X[b * 3] = X[p * 3] + V0[0]; X[b * 3 + 1] = X[p * 3 + 1] + V0[1]; X[b * 3 + 2] = X[p * 3 + 2] + V0[2]; };
 
+  // the knee turned outwards about the line from hip to ankle
+  const knee = (J, s, a) => { const h = s.up * 3, b = s.leg * 3, c = s.foot * 3; let ux = X[c] - X[h], uy = X[c + 1] - X[h + 1], uz = X[c + 2] - X[h + 2]; const l = 1 / Math.max(1e-5, Math.hypot(ux, uy, uz)); axis(add, ux * l, uy * l, uz * l, -s.x * a); pre(D, s.up * 4, add); pre(D, s.leg * 4, add); rot(V0, add, 0, X[b] - X[h], X[b + 1] - X[h + 1], X[b + 2] - X[h + 2]); for (let k = 0; k < 3; k++) X[b + k] = X[h + k] + V0[k]; };
+
   // req: what js/anim.js was last asked for; body: { joints, grip, tall }; m: the person's own matrix; o: { ground(x, z), detail 0..2, style, items }
   P.solve = (req, body, m, o) => {
     if (!CL) return false; const J = body.joints, st = o.style, dt = Math.min(0.1, req.dt || 0); req.dt = 0; if (P.solved && dt === 0 && req.act === P.lastAct && req.u === P.lastU && m[12] === P.px && m[14] === P.pz && Math.atan2(m[8], m[10]) === P.yaw) return true; P.lastAct = req.act; P.lastU = req.u;
@@ -115,7 +125,7 @@ export function createPuppet() {
     } else P.at += dt * (req.rate || 1);
     if (clip) { const u = req.u != null ? req.u : act.every ? (P.at / act.every) % 1 : null; sample(clip, act.keys ? warp(act.keys, u != null ? u : Math.min(1, P.at / (act.over || clip.secs))) : u != null ? u * (clip.n - 1) : P.at * clip.fps, q, h, 1); }
     else {
-      const W = CL[st.walk] || CL.walk, N = CL.run, I = (!req.ride && CL[st.idle]) || CL.idle, vw = W.gait * high, vr = N.gait * high, v = req.ride ? 0 : P.speed, wr = clamp((v - vw * 1.15) / (vr - vw * 1.15), 0, 1), wm = step(0.05, 0.45 * Math.min(1, vw), v), pace = vw * 1.15 + (vr - vw * 1.15) * wr, secs = 1 / ((1 - wr) / W.secs * 1.15 + wr / N.secs);
+      const W = CL[st.walk] || CL.walk, N = CL.run, I = (!req.ride && CL[st.idle]) || CL.idle, vw = W.gait * high, vr = N.gait * high, v = req.ride || req.swim || req.climb || req.hang ? 0 : P.speed, wr = clamp((v - vw * 1.15) / (vr - vw * 1.15), 0, 1), wm = step(0.05, 0.45 * Math.min(1, vw), v), pace = vw * 1.15 + (vr - vw * 1.15) * wr, secs = 1 / ((1 - wr) / W.secs * 1.15 + wr / N.secs);
       const sd = st.stride || 1;      /* (a kimono or a long robe: the step is that much shorter, and so that much quicker, or the hem is pulled wide) */
       P.turn = (P.turn + dt / secs * (v / Math.max(0.05, pace)) / sd) % 1; sample(I, P.t * I.fps * (st.heavy ? 0.6 : 1), q, h, 1); if (wm > 0) { if (wr < 1) sample(W, P.turn * W.n, q, h, wm * sd); if (wr > 0) sample(N, P.turn * N.n, q, h, wr * wm * sd); }
     }
@@ -129,15 +139,25 @@ export function createPuppet() {
     if (req.ride) armTo(L, 0.10, -0.66, 0.50 + sway * 2, -0.42, 0.06 + sway * 2, 0.90, 0.5, 0.9 * free * (1 - P.lanL));
     P.hang = (P.hang || 0) + ((req.hang || 0) - (P.hang || 0)) * Math.min(1, dt * 12); if (P.hang > 0.02) for (const s of [L, R]) armTo(s, 0.34, 0.90, 0.24 + sway, 0.02, 0.98, 0.14, 0.2, Math.min(1, P.hang * 1.1));      // both hands on the bar overhead
     // in the water: arms reach ahead, sweep out and down, and gather in; upright, they stroke to and fro
-    if (req.swim) { const w = req.swim.k, a = (req.swim.ph / 6.28318) % 1, S3 = SWIM, i = a < 0.38 ? 0 : a < 0.70 ? 1 : 2, u0 = [0, 0.38, 0.70, 1][i], t0 = (a - u0) / ([0.38, 0.70, 1][i] - u0), t = t0 * t0 * (3 - 2 * t0), A = S3[i], B = S3[(i + 1) % 3], c = Math.sin(req.swim.ph) * 0.3, f = [0.72, -0.42, 0.34 + c, 0.42, -0.05 - c * 0.4, 0.86], v = A.map((x, k) => { const y = x + (B[k] - x) * t; return f[k] + (y - f[k]) * w; }); for (const s of [L, R]) armTo(s, ...v, 0.3, 0.96); }
+    // (k: lying flat; c: how much of it is the crawl; g: stretched out like an arrow, in a dive or after a hard kick)
+    if (req.swim) {
+      const sw = req.swim, w = sw.k, cr = w * (sw.c || 0), g = sw.g || 0, a = (sw.ph / 6.28318) % 1, i = a < 0.16 ? 2 : a < 0.44 ? 0 : a < 0.66 ? 1 : 2, u0 = i === 2 ? (a < 0.16 ? -0.34 : 0.66) : i ? 0.44 : 0.16, t0 = clamp((a - u0) / (i === 2 ? 0.34 : i ? 0.22 : 0.28), 0, 1), t = smooth(t0), A = SWIM[i], B = SWIM[(i + 1) % 3], c = Math.sin(sw.ph) * 0.3, f = [0.72, -0.42, 0.34 + c, 0.42, -0.05 - c * 0.4, 0.86], v = A.map((x, k) => { const y = x + (B[k] - x) * t; return f[k] + (y - f[k]) * w; });
+      for (const s of [L, R]) { armTo(s, ...v, 0.3, 0.96); if (cr > 0.01) { const o = around(CRAWL, (a + (s.x > 0 ? 0 : 0.5)) % 1, ARM6); armTo(s, o[0], o[1], o[2], o[3], o[4], o[5], 0.2, cr); } if (g > 0.01) armTo(s, 0.10, 0.99, 0.10, -0.16, 0.98, 0.08, 0.2, g); }
+    }
+    // in the air: arms thrown up with the leap, spread in the fall, wheeling if it is a long one; and the staff held up to the sky (js/storm.js)
+    { const A = req.air; P.air = (P.air || 0) + ((A ? 1 : 0) - (P.air || 0)) * Math.min(1, dt * (A ? 16 : 12)); if (A) { P.airV = A.v; P.airT = A.t; P.airS = A.side; } P.diveK = A ? clamp((A.dive || 0) / 1.1, 0, 1) : 0; P.dip = (P.dip || 0) + ((req.dip || 0) - (P.dip || 0)) * Math.min(1, dt * 24);
+      if (P.air > 0.02 && !(act && act.air && name !== 'leap')) { const V = P.airV, up = step(1.5, 5.5, V), dn = step(-2.5, -8, V), top = 1 - up - dn, far = step(0.75, 1.5, P.airT) * dn; for (const s of [L, R]) { const lead = s.x * P.airS < 0, c = Math.cos(P.t * 9 + s.x), d = Math.sin(P.t * 9 + s.x); armTo(s, 0.42 * up + 0.72 * top + 0.90 * dn, (lead ? 0.30 : -0.72) * up - 0.30 * top + (0.22 + 0.5 * c * far) * dn, (lead ? 0.80 : -0.36) * up + 0.30 * top + (-0.14 + 0.6 * d * far) * dn, 0.16 * up + 0.40 * top + 0.80 * dn, (lead ? 0.86 : -0.20) * up + 0.20 * top + (0.58 + 0.3 * c * far) * dn, (lead ? 0.42 : 0.50) * up + 0.76 * top + 0.20 * dn, 0.4, P.air * 0.9 * (1 - P.diveK)); if (P.diveK > 0.01) armTo(s, 0.12, 0.99, 0.12, -0.16, 0.98, 0.10, 0.2, P.diveK); } }
+      P.raise = (P.raise || 0) + ((req.raise ? 1 : 0) - (P.raise || 0)) * Math.min(1, dt * 11); if (P.raise > 0.01) { armTo(R, 0.24, 0.66, 0.66, 0.02, 0.62, 0.78, 1, P.raise * 0.97); armTo(L, 0.66, -0.50, -0.20 + sway, 0.50, -0.70, 0.26, 0.3, P.raise * 0.7); } }
     if (P.lanL > 0.01) armTo(L, 0.32, -0.80, 0.42 + sway, 0.02, 0.10 + sway, 0.98, 0.5, P.lanL * (name === 'lantern_out' ? 1 : 0.95)); if (P.lanR > 0.01) armTo(R, 0.32, -0.80, 0.42 + sway, 0.02, 0.10 + sway, 0.98, 0.5, P.lanR * 0.95);
     if (name === 'lantern_out') armTo(L, 0.18, 0.16, 0.95, 0.0, 0.36, 0.93, 0.5, e < 1 ? step(0, 0.15, P.at) : 1); if (P.bell > 0.01) { const r = Math.sin(P.t * 26) * 0.22; armTo(L, 0.30, 0.05, 0.92, 0.05 + r, 0.70, 0.70, 1, P.bell); }
     // ---- joint by joint from the hips out, with the small turns added
     P.look += ((req.look == null ? 0 : clamp(req.look, -1.2, 1.2)) - P.look) * Math.min(1, dt * 5); P.stoop += ((req.stoop || 0) - P.stoop) * e; P.twist = (P.twist || 0) + (clamp(req.twist || 0, -1.5, 1.5) - (P.twist || 0)) * Math.min(1, dt * 14); const tw = Math.abs(P.twist) > 0.01 ? P.twist / 3 : 0; const br = Math.sin(P.t * (st.heavy ? 0.9 : 1.6) + P.seed) * 0.012, idleTurn = !clip && req.look == null && P.speed < 0.2 ? 0.22 * Math.sin(P.t * 0.5 + P.seed * 5) : 0, lk = P.look + idleTurn, chest = P.stoop * 0.42 + br;
     const rise = Math.max(0, P.speed / high - 2) * 0.02;
-    if (req.ride || req.hang || req.swim) { X[0] = X[2] = 0; X[1] = J[1]; } else { X[0] = h[0] * J[1]; X[1] = h[1] * J[1]; X[2] = h[2] * J[1]; }
+    if (req.climb) { X[0] = Math.sin(req.climb.ph) * 0.06 * J[1] * req.climb.go; X[1] = J[1] * (1 - 0.03 * Math.abs(Math.cos(req.climb.ph))); X[2] = 0; } else if (req.ride || req.hang || req.swim) { X[0] = X[2] = 0; X[1] = J[1]; } else { X[0] = h[0] * J[1]; X[1] = h[1] * J[1]; X[2] = h[2] * J[1]; }
+    // (in the water and on the rock the back is long and the face looks the way he is going, whatever stance the body had before)
+    const long = req.swim ? 0.35 + 0.6 * req.swim.k : req.climb ? 0.85 : req.hang ? 0 : P.diveK || 0; if (long > 0.01) for (const b of [SP2, SP1, SP, NECK, HEAD]) { const i = b * 4, r = 1 - long; q[i] *= r; q[i + 1] *= r; q[i + 2] *= r; norm(q, i); const a = req.swim ? (b === NECK ? -0.24 : b === HEAD ? -0.30 : -0.05) * req.swim.k * (1 - 0.9 * (req.swim.g || 0)) : req.climb ? (b === NECK ? -0.20 : b === HEAD ? -0.24 : -0.03) : 0; if (a) { axis(T0, 1, 0, 0, a); mul(T1, 0, q, i, T0, 0); q[i] = T1[0]; q[i + 1] = T1[1]; q[i + 2] = T1[2]; q[i + 3] = T1[3]; } }
     for (let b = 0; b < NB; b++) {
-      if (b === 0) { D[0] = q[0]; D[1] = q[1]; D[2] = q[2]; D[3] = q[3]; if (req.ride || req.hang || req.swim) { const s = D[3] < 0 ? -1 : 1; D[0] *= s * 0.2; D[1] *= s * 0.15; D[2] *= s * 0.2; D[3] = D[3] * s * 0.2 + 0.8; norm(D, 0); }      /* in the saddle: square to the horse, whatever stance the feet would have taken */ if (P.lean) pre(D, 0, axis(add, 0, 0, 1, P.lean)); if (act?.turn) pre(D, 0, axis(add, 0, 1, 0, act.turn)); continue; }
+      if (b === 0) { D[0] = q[0]; D[1] = q[1]; D[2] = q[2]; D[3] = q[3]; if (req.ride || req.hang || req.swim || req.climb) { const s = D[3] < 0 ? -1 : 1; D[0] *= s * 0.2; D[1] *= s * 0.15; D[2] *= s * 0.2; D[3] = D[3] * s * 0.2 + 0.8; norm(D, 0); }      /* in the saddle: square to the horse, whatever stance the feet would have taken */ if (P.lean && !req.climb && !req.swim) pre(D, 0, axis(add, 0, 0, 1, P.lean)); if (req.climb) pre(D, 0, axis(add, 0, 0, 1, Math.sin(req.climb.ph) * -0.09 * req.climb.go)); if (act?.turn) pre(D, 0, axis(add, 0, 1, 0, act.turn)); continue; }
       mul(D, b * 4, D, PA[b] * 4, q, b * 4); place(J, b);
       if (tw && (b === SP || b === SP1 || b === SP2)) pre(D, b * 4, axis(add, 0, 1, 0, tw));      // in the saddle the hips stay with the horse, and only what is above them turns
       if (b === SP2 || b === SP1) pre(D, b * 4, axis(add, 1, 0, 0, chest * 0.8 + rise)); else if (b === SP) { pre(D, b * 4, axis(add, 1, 0, 0, chest)); if (lk) pre(D, b * 4, axis(add, 0, 1, 0, lk * 0.16)); } else if (b === NECK) { pre(D, b * 4, axis(add, 1, 0, 0, -P.stoop * 0.5 - rise)); if (lk) pre(D, b * 4, axis(add, 0, 1, 0, lk * 0.34)); } else if (b === HEAD) { if (P.stoop) pre(D, b * 4, axis(add, 1, 0, 0, -P.stoop * 0.55)); if (lk) pre(D, b * 4, axis(add, 0, 1, 0, lk * 0.5)); }
@@ -153,11 +173,42 @@ export function createPuppet() {
     // ---- in the saddle: the thighs lie along her sides, the feet hang where the stirrups would be, and the left hand has the reins
     if (req.ride) { const T = J[1]; for (const s of [L, R]) { limb(J, s.up, s.leg, s.foot, X[0] + s.x * 0.41 * T, X[1] - 0.66 * T, X[2] + 0.10 * T); const a = s.up * 3, b = s.leg * 3, c = s.foot * 3; let ux = X[c] - X[a], uy = X[c + 1] - X[a + 1], uz = X[c + 2] - X[a + 2]; const ul = 1 / Math.hypot(ux, uy, uz); ux *= ul; uy *= ul; uz *= ul; axis(add, ux, uy, uz, -s.x * 0.62); pre(D, s.up * 4, add); pre(D, s.leg * 4, add); rot(V0, add, 0, X[b] - X[a], X[b + 1] - X[a + 1], X[b + 2] - X[a + 2]); for (let k = 0; k < 3; k++) X[b + k] = X[a + k] + V0[k]; place(J, s.toe); } }
     // ---- in the water: the legs beat, straight behind him, or tread
-    if (req.swim) { const T = J[1], w = req.swim.k; X[0] = X[2] = 0; for (const s of [L, R]) { const b = Math.sin(req.swim.ph * 2 + (s.x > 0 ? 0 : Math.PI)), c = Math.cos(req.swim.ph * 2 + (s.x > 0 ? 0 : Math.PI)); limb(J, s.up, s.leg, s.foot, X[0] + s.x * (0.13 + 0.07 * (1 - w)) * T, X[1] - (0.90 - (1 - w) * (0.16 + 0.10 * c)) * T, X[2] + (b * 0.15 * w + (0.10 + 0.16 * b) * (1 - w)) * T); axis(add, 1, 0, 0, 0.35 + 0.75 * w); pre(D, s.foot * 4, add); place(J, s.toe); } }
+    if (req.swim) {
+      const T = J[1], sw = req.swim, w = sw.k, cr = sw.c || 0, g = sw.g || 0, a = (sw.ph / 6.28318) % 1; X[0] = X[2] = 0;
+      for (const s of [L, R]) {
+        const o = s.x > 0 ? 0 : Math.PI, b = Math.sin(sw.ph * 2 + o), q2 = Math.cos(sw.ph * 2 + o);
+        // treading: each foot goes round its own small wheel
+        let x = 0.22 + 0.07 * q2, y = 0.72 + 0.07 * b, z = 0.07 + 0.14 * q2 * s.x, toe = 0.35;
+        // the breast stroke: heels drawn up, feet out and round and snapped together, and then a long still glide
+        const up = step(0.30, 0.52, a) * (1 - step(0.56, 0.74, a)), wide = step(0.42, 0.60, a) * (1 - step(0.64, 0.80, a)), fx = 0.07 + 0.34 * wide + 0.08 * up, fy = 0.94 - 0.36 * up, fz = -0.16 * up;
+        // the crawl: six quick beats to a turn, from the hip. Stretched out, both legs go as one
+        const k6 = Math.sin(sw.ph * 3 + o) * 0.13, kd = Math.sin(sw.ph * 2) * 0.16, lx = fx + (0.08 - fx) * cr, ly = fy + (0.93 - fy) * cr, lz = fz + (k6 - fz) * cr;
+        x += (lx + (0.05 - lx) * g - x) * w; y += (ly + (0.94 - ly) * g - y) * w; z += (lz + (kd - lz) * g - z) * w; toe += (1.15 - 0.9 * wide * (1 - cr) * (1 - g) - toe) * w;
+        limb(J, s.up, s.leg, s.foot, X[0] + s.x * x * T, X[1] - y * T, X[2] + z * T);
+        const out = 0.8 * Math.max(up, wide) * w * (1 - cr) * (1 - g) + 0.35 * (1 - w); if (out > 0.02) knee(J, s, out);
+        axis(add, 1, 0, 0, toe); pre(D, s.foot * 4, add); place(J, s.toe);
+      }
+    }
+    // ---- on a face of rock: each hand and foot stays on its hold while the body goes by it, then lets go and finds the next
+    if (req.climb) {
+      const T = J[1], C = req.climb, u0 = C.ph / 6.28318, z = C.z * T;
+      for (const [side, hand, hx, hy, off] of HOLDS) {
+        const s = side === 'L' ? L : R, u = (((u0 - off) % 1) + 1) % 1, held = u > 1 - STAY, p = held ? (u - 1 + STAY) / STAY : smooth(u / (1 - STAY)), e = held ? 0.5 - p : p - 0.5, lift = held ? 0 : Math.sin(Math.PI * u / (1 - STAY)) * C.go, d = e * REACH * (C.range ?? 1), x = s.x * hx + C.dx * d * 0.8, y = hy + C.dy * d + (hand ? 0.04 * Math.sin(P.t * 1.3 + s.x) * (1 - C.go) * 0.3 : 0);
+        if (hand) { limb(J, s.arm, s.fore, s.hand, X[0] + x * T, y * T, z - 0.03 * T - lift * 0.16 * T); axis(add, 1, 0, 0, -0.9); D[s.hand * 4] = D[s.fore * 4]; D[s.hand * 4 + 1] = D[s.fore * 4 + 1]; D[s.hand * 4 + 2] = D[s.fore * 4 + 2]; D[s.hand * 4 + 3] = D[s.fore * 4 + 3]; }
+        else { limb(J, s.up, s.leg, s.foot, X[0] + x * T, (y + 0.07) * T, z - 0.13 * T - lift * 0.12 * T); knee(J, s, 0.95); axis(add, 1, 0, 0, -0.25); pre(D, s.foot * 4, add); place(J, s.toe); }
+      }
+    }
+    // ---- in the air: going up one knee leads; at the top he gathers himself; coming down the legs reach for the ground, and in a long fall they search for it
+    if (P.air > 0.01) {
+      const T = J[1], V = P.airV, up = step(1.5, 5.5, V), dn = step(-2.5, -8, V), top = 1 - up - dn, far = step(0.75, 1.5, P.airT) * dn, w = P.air * (act && act.air && name !== 'leap' ? 0 : 1);
+      if (w > 0.01) for (const s of [L, R]) { const lead = s.x * P.airS > 0, c = Math.sin(P.t * 8 + s.x * 1.57) * far, f = s.foot * 3, e = P.diveK, r = 1 - e, x = (0.11 + 0.03 * top + 0.06 * dn) * r + 0.06 * e, y = ((lead ? 0.58 : 0.88) * up + (lead ? 0.60 : 0.68) * top + ((lead ? 0.74 : 0.86) - 0.12 * Math.abs(c)) * dn) * r + 0.95 * e, z = ((lead ? 0.26 : -0.30) * up + (lead ? 0.12 : -0.14) * top + ((lead ? 0.20 : -0.10) + c * 0.24) * dn) * r; limb(J, s.up, s.leg, s.foot, X[f] + (X[0] + s.x * x * T - X[f]) * w, X[f + 1] + (X[1] - y * T - X[f + 1]) * w, X[f + 2] + (X[2] + z * T - X[f + 2]) * w); axis(add, 1, 0, 0, (0.55 * up + 0.25 * top - 0.05 * dn) * w); pre(D, s.foot * 4, add); place(J, s.toe); }
+    }
+    // ---- coming down hard: the knees take it
+    if (P.dip > 0.01 && !req.ride && !req.hang && !req.swim && !req.climb && P.air < 0.5) { const T = J[1], k = P.dip, was3 = [L, R].map((s) => [X[s.foot * 3], X[s.foot * 3 + 1], X[s.foot * 3 + 2]]); for (let b = 0; b < NB; b++) { X[b * 3 + 1] -= k * 0.40 * T; X[b * 3 + 2] -= k * 0.10 * T; } [L, R].forEach((s, i) => { const [x, y, z] = was3[i], m = k * (1 - Math.min(1, P.speed * 0.25)); limb(J, s.up, s.leg, s.foot, x + (s.x * 0.17 * T - x) * m, y + (J[s.foot * 3 + 1] - y) * m, z + (s.x * 0.06 * T - z) * m); place(J, s.toe); }); }
     // ---- hanging: the legs trail, one a little behind the other, and swing
     if (req.hang) { const T = J[1], w = req.hang; for (const s of [L, R]) { const k = Math.sin(P.t * 2.3 + s.x) * 0.045, f = s.foot * 3; limb(J, s.up, s.leg, s.foot, X[f] + (X[0] + s.x * 0.11 * T - X[f]) * w, X[f + 1] + (X[1] - (0.86 + s.x * 0.05) * T - X[f + 1]) * w, X[f + 2] + (X[2] - (0.24 + s.x * 0.09 + k) * T - X[f + 2]) * w); axis(add, 1, 0, 0, 0.75 * w); pre(D, s.foot * 4, add); place(J, s.toe); } }
     // ---- the feet
-    if (o.detail > 0 && o.ground && !req.ride && !req.hang && !req.swim && !(act && act.air)) {
+    if (o.detail > 0 && o.ground && !req.ride && !req.hang && !req.swim && !req.climb && P.air < 0.5 && !(act && act.air)) {
       const cs = m[0] / sc, sn = m[2] / sc, at = (b) => { const x = X[b * 3] * sc, z = X[b * 3 + 2] * sc; return clamp((o.ground(m[12] + x * m[0] / sc + z * m[8] / sc, m[14] + x * m[2] / sc + z * m[10] / sc) - m[13]) / sc, -0.45, 0.45); };
       const e2 = P.solved ? Math.min(1, dt * 14) : 1; P.gl += (at(L.foot) - P.gl) * e2; P.gr += (at(R.foot) - P.gr) * e2; const drop = Math.min(P.gl, P.gr, 0); P.sink += (drop - P.sink) * e2;
       if (Math.abs(P.gl) + Math.abs(P.gr) + Math.abs(P.sink) > 0.004) { for (let b = 0; b < NB; b++) X[b * 3 + 1] += P.sink; for (const [s, g] of [[L, P.gl], [R, P.gr]]) { const f = s.foot, ty = X[f * 3 + 1] - P.sink + g; limb(J, s.up, s.leg, f, X[f * 3], ty, X[f * 3 + 2]); place(J, s.toe); } }

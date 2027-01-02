@@ -1,6 +1,8 @@
 // The adventure engine: a wayfarer you steer, a camera that follows, staff, lantern and bell,
 // the still things that hunt you, pickups, effects, and the save. The tale itself lives in story.js.
 import { createSwim } from './swim.js';
+import { createGrip } from './grip.js';
+import { createStorm } from './storm.js';
 import { createBoat } from './boat.js';
 import { createSeabed } from './seabed.js';
 import { OUT, N, WATER_Y, M, heightAt, riverDist, riverX } from './geo.js';
@@ -104,10 +106,10 @@ export function createQuest(X) {
     let ax = LF.tx, ay = LF.ty; if (U.lookOpen || Q.photo) { const p = pal0(), d = Math.atan2(Math.sin(cam.yaw - H.yaw - p), Math.cos(cam.yaw - H.yaw - p)); if (Math.abs(d) < 1.1) ax += clamp(d, -0.42, 0.42); } const k = Math.min(1, h * 26); LF.gx += (ax - LF.gx) * k; LF.gy += (ay - LF.gy) * k;
     const fight = H.st === 'attack' || H.guard, hurt = H.st === 'hurt' || H.st === 'down', sm = hurt ? -0.9 : fight ? -0.5 : own[0], br = hurt ? -1 : fight ? -0.9 : own[1], e = Math.min(1, h * 7); LF.smile += (sm - LF.smile) * e; LF.brow += (br - LF.brow) * e;
     o[0] = clamp(Math.max(shut, hurt ? 0.5 : fight ? 0.16 : own[2]) + Math.max(0, -LF.gy) * 0.5, 0, 1); o[1] = LF.smile; o[2] = LF.brow; o[3] = 0; o[4] = f[0]; o[5] = f[1]; o[6] = LF.gx; o[7] = LF.gy; o[8] = f[2]; o[9] = f[3]; o[10] = f[4]; o[11] = 0; if (window.__face) for (const q in window.__face) o[q] = window.__face[q]; return o; };
-  const heroMesh = () => { const w = Q.air?.aloft || Q.swim?.on ? Q.pack.stats('fists') : arms(), own = H.hand ? H.hand.kind : w.made || (w.base === 'fists' ? 'fists' : null); if (own) return armed[own] || (armed[own] = X.cast.dress({ ...mesh.hero }, 'hero', { body: who, more: worn2, hold: PLAIN, outfit, made: own === 'fists' ? null : own, style: { idle: own === 'fists' ? 'stand' : 'stand' } }));
+  const heroMesh = () => { const w = Q.air?.aloft || Q.swim?.on || Q.grip?.on ? Q.pack.stats('fists') : arms(), own = H.hand ? H.hand.kind : w.made || (w.base === 'fists' ? 'fists' : null); if (own) return armed[own] || (armed[own] = X.cast.dress({ ...mesh.hero }, 'hero', { body: who, more: worn2, hold: PLAIN, outfit, made: own === 'fists' ? null : own, style: { idle: own === 'fists' ? 'stand' : 'stand' } }));
     const key = w.model ? `${w.model}/${w.len || 1}/${w.temper || ''}` : H.rings ? 'staff3' : 'staff'; return armed[key] || (armed[key] = X.cast.dress(w.model ? R.mesh(P.buildHero(false, w.model, { steel: w.steel, wlen: w.len })) : H.rings ? mesh.hero2 : mesh.hero, 'hero', { body: who, more: worn2, hold: w.model ? { weapon: w.model, steel: w.steel || undefined, wlen: w.len || 1, heroLantern: true, heroBell: true } : { staff: { rings: H.rings ? 3 : 1 }, heroLantern: true, heroBell: true }, outfit, style: { idle: 'stand' } })); };
   // what is in his hand, in a few plain words, and a figure for another traveller who holds that (js/company.js)
-  Q.armSay = () => { const w = Q.air?.aloft || Q.swim?.on ? Q.pack.stats('fists') : arms(), own = H.hand ? H.hand.kind : w.made || (w.base === 'fists' ? 'fists' : null); return own ? ['o', own] : w.model ? ['m', w.model, +(w.len || 1).toFixed(2), w.temper || 0] : ['r', H.rings ? 1 : 0]; };
+  Q.armSay = () => { const w = Q.air?.aloft || Q.swim?.on || Q.grip?.on ? Q.pack.stats('fists') : arms(), own = H.hand ? H.hand.kind : w.made || (w.base === 'fists' ? 'fists' : null); return own ? ['o', own] : w.model ? ['m', w.model, +(w.len || 1).toFixed(2), w.temper || 0] : ['r', H.rings ? 1 : 0]; };
   Q.mateMesh = (a, m) => { const st = a.model && a.temper ? TEMPERS[a.temper].steel || undefined : undefined, base = { body: m.body, outfit: () => m.fit, style: { idle: 'stand' } }; if (a.own) return X.cast.dress({ ...mesh.hero }, 'hero', { ...base, hold: PLAIN, made: a.own === 'fists' ? null : a.own }); return X.cast.dress({ ...(a.r ? mesh.hero2 : mesh.hero) }, 'hero', { ...base, hold: a.model ? { weapon: a.model, steel: st, wlen: a.len || 1, heroLantern: true, heroBell: true } : { staff: { rings: a.r ? 3 : 1 }, heroLantern: true, heroBell: true } }); };
   X.cast.dress(mesh.still, 'still', { hold: { staff: { long: true, col: [0.17, 0.16, 0.20] } }, style: { idle: 'idle', walk: 'walk_heavy', heavy: true } });
   // the still things: boulders that stand up, hollow robes, and thorn (js/../cast/golem.js, wraith.js, briar.js: made by tools/skeleton/beast.py)
@@ -238,10 +240,10 @@ export function createQuest(X) {
     if (U.dlg) { if (a === 'a' || a === 'jump') U.advance(); return; }
     if (U.paused || Q.mode !== 'adv' || Q.cut > 0 || H.st === 'dead') return;
     if (a === 'wheel') { if (H.hand) a = 'x'; else { Q.wheel.show('arms'); return; } }
-    if (Q.boat.on && a !== 'a') { if (a === 'jump') Q.boat.leave(); return; } if (Q.air.aloft && a === 'jump') a = 'a'; if (Q.air.aloft && Q.air.press(a)) return; if (Q.swim.on) { if (a === 'jump') { Q.swim.climb(); return; } if (a === 'b' || a === 'k' || a === 'g' || a === 'wing' || a === 'eagle' || a === 'l' || a === 'n') return; if (a === 'a' && !Q.near) return Q.swim.surge(); } if (a === 'jump') return leap(); if (a === 'wing') return Q.air.wing(); if (a === 'eagle') return Q.air.call();
+    if (Q.boat.on && a !== 'a') { if (a === 'jump') Q.boat.leave(); return; } if (Q.air.aloft && a === 'jump') a = 'a'; if (Q.air.aloft && Q.air.press(a)) return; if (Q.swim.on) { if (a === 'jump') { if (!Q.swim.climb() && !Q.swim.under) Q.grip.haul(); return; } if (a === 'b' || a === 'k' || a === 'g' || a === 'wing' || a === 'eagle' || a === 'l' || a === 'n') return; if (a === 'a' && !Q.near) return Q.swim.surge(); } if (Q.grip.on && Q.grip.press(a)) return; if (a === 'jump') return leap(); if (a === 'wing') return Q.air.wing(); if (a === 'eagle') return Q.air.call();
     if ((a === 'a' || a === 'k') && Q.combat.finish()) return;
     if (Q.moves.press(a)) return;
-    if (a === 'a') { const it = Q.near; if (it && H.st === 'free' && (it.person || it.loose)) Q.press1 = { t: 0, it }; else if (it && H.st === 'free') { U.held.a = false; it.use.act(it); } else if (it && H.st === 'free' && H.guard && !it.use.quiet) attack(); else attack(); }
+    if (a === 'a') { const it = Q.near; if (it && H.st === 'free' && !Q.room && !Q.boat.on && !Q.swim.on) Q.press1 = { t: 0, it }; else if (it && H.st === 'free') { U.held.a = false; it.use.act(it); } else if (it && H.st === 'free' && H.guard && !it.use.quiet) attack(); else attack(); }
     else if (a === 'h') Q.horse.call(); else if (a === 'k' && H.ride) Q.horse.kick(); else if (a === 'b' && H.ride) Q.horse.down(); else if (a === 'k') kick(); else if (a === 'x') { if (H.hand) Q.wilds.throw(); else if (H.st === 'free' && Q.pack.swap(1)) X.persist(); } else if (a === 'z') { if (H.st === 'free' && !Q.wilds.drop() && Q.pack.swap(-1)) X.persist(); } else if (/^w\d$/.test(a)) { const id = Q.pack.owned()[+a[1]]; if (id && H.st === 'free' && !H.hand && Q.pack.wield(id)) X.persist(); }
     else if (a === 'b') roll(); else if (a === 'l') flare(); else if (a === 'n') ring(); else if (a === 'q') { if (Q.pack.use(Q.pack.quick)) X.persist(); }
   }
@@ -260,7 +262,7 @@ export function createQuest(X) {
   }
   Q.fightKit = { kick, heavy, using, arms, kicks: KICKS, start: (k, w) => startSwing(k, w) };
   Q.combat = createCombat(Q);
-  Q.moves = createMoves({ H, U, sound, arms, kicks: KICKS, swing: (k, w) => startSwing(k, w), burst: (...a) => burst(...a), ring: (o) => addFx('ring', o), blocked: () => !!U.dlg || Q.cut > 0 || U.paused || Q.mode !== 'adv' || !!Q.room || Q.air.aloft || Q.swim?.on || (H.deep || 0) > 0.6 });
+  Q.moves = createMoves({ H, U, sound, arms, kicks: KICKS, swing: (k, w) => startSwing(k, w), burst: (...a) => burst(...a), ring: (o) => addFx('ring', o), blocked: () => !!U.dlg || Q.cut > 0 || U.paused || Q.mode !== 'adv' || !!Q.room || Q.air.aloft || Q.swim?.on || Q.grip?.on || (H.deep || 0) > 0.6, began: (id) => Q.storm?.moved(id) });
   const slideMove = () => ({ ...KICKS, heavy: true, acts: ['kick3', 'kick3', 'kick3'], dur: [0.55, 0.55, 0.55], reach: KICKS.reach.map(v => v * 1.2), arc: [2.4, 2.4, 2.4], add: [1, 1, 1], trip: [1.7, 1.7, 1.7], lunge: 7.5, hitAt: 0.4 });
   const quake = (r) => { for (const d of [0, 0.12]) addFx('ring', { x: H.x, y: floorY(H.x, H.z) + 0.12, z: H.z, life: 0.55, delay: d, r0: 0.5, r1: r, col: [1.7, 1.3, 0.8], a: 0.5 }); if (!Q.room) dust(10, 0.18); sound.sfx('slam'); };
   function startSwing(k, move, rush) {
@@ -311,9 +313,9 @@ export function createQuest(X) {
       if (w.temper === 'ember' || w.burn || Q.gear.trait('ember')) e.burn = Math.max(e.burn || 0, w.burn || 3);
       if (w.temper === 'frost') { e.slow = 2.6; if (!e.boss && Math.random() < 0.3) e.stun = Math.max(e.stun || 0, 1.1); }
     }
-    if (w && w.temper === 'thunder' && !w.leapt) {                      // it leaps on to one more, a little weaker
+    const arcs = w && !w.leapt && Q.storm.arcs(w); if (w && (w.temper === 'thunder' || arcs) && !w.leapt) {                      // it leaps on to one more, a little weaker
       let nx = null, nd = 4.6; for (const q of Q.E) { if (q.dead || q === e) continue; const dd = Math.hypot(q.x - e.x, q.z - e.z); if (dd < nd) { nd = dd; nx = q; } }
-      if (nx) { const a = { x: e.x, z: e.z }, b = nx; for (let i = 1; i < 6; i++) addFx('puff', { x: lerp(a.x, b.x, i / 6), y: e.y + 1 + Math.sin(i * 2.1) * 0.25, z: lerp(a.z, b.z, i / 6), vx: 0, vz: 0, vy: 0.4, g: 0, life: 0.22, delay: i * 0.015, s: 0.11, col: [2.0, 1.8, 0.6] });
+      if (arcs) Q.storm.hitOne(nx || e, nx ? { x: e.x, y: e.y, z: e.z } : { x: H.x, y: H.y, z: H.z }); if (nx) { const a = { x: e.x, z: e.z }, b = nx; if (!arcs) for (let i = 1; i < 6; i++) addFx('puff', { x: lerp(a.x, b.x, i / 6), y: e.y + 1 + Math.sin(i * 2.1) * 0.25, z: lerp(a.z, b.z, i / 6), vx: 0, vz: 0, vy: 0.4, g: 0, life: 0.22, delay: i * 0.015, s: 0.11, col: [2.0, 1.8, 0.6] });
         Q.after(0.1, () => { if (!b.dead) hurtEnemy(b, Math.max(1, dmg - 1), 1.2, false, { ...w, leapt: true }, a); }); }
     }
     if (e.hp <= 0) killEnemy(e);
@@ -333,17 +335,25 @@ export function createQuest(X) {
   /* A leap: up at 7.6, and higher while the button is held; running, it carries some five metres. In the air he passes over whatever is no taller than his knee (fences, stones, stools), a low sweep or a slam
      passes under him, and a blow struck on the way is a heavier one (docs/adr/0033) */
   const leap = Q.leap = () => {
-    if (H.ride) return Q.horse.leap(); if (H.hop || H.st !== 'free' || U.dlg || Q.cut > 0 || Q.air.aloft || Q.cage && !Q.room) return; const wet = (H.deep || 0) > 0.5;
-    H.hop = true; H.hopT = 0; H.high = 0.01; H.guard = false; H.vy = Q.room ? 4.4 : (wet ? 4.8 : 7.6) * (Q.gear.trait('leaping') ? 1.2 : 1) * (H.slow > 0 ? 0.8 : 1); H.air = 2 * H.vy / 21; sound.sfx('leap'); if (!Q.room) dust(4, 0.1); if (wet) X.R.disturb?.(H.x, H.z, 0.8, 0.5);
+    if (H.ride) return Q.horse.leap(); if (H.hop && H.st === 'free' && !Q.room && !(H.edge > 0)) { H.again = 0.16; return; }      // (pressed a moment too soon: he leaps the instant he lands)
+    if ((H.hop && !(H.edge > 0)) || H.st !== 'free' || U.dlg || Q.cut > 0 || Q.air.aloft || Q.cage && !Q.room) return; const wet = (H.deep || 0) > 0.5, skid = Q.grip.skid > 0;
+    H.hop = true; H.hopT = 0; H.edge = 0; H.again = 0; H.high = Math.max(0.01, H.high || 0); H.guard = false; H.vy = Q.room ? 4.4 : (wet ? 4.8 : 7.9) * (Q.gear.trait('leaping') || Q.storm.body > 0 ? 1.2 : 1) * (H.slow > 0 ? 0.8 : 1); H.air = 2 * H.vy / 21; H.side = -(H.side || 1); H.top = H.y; if (skid) { H.vx *= 1.25; H.vz *= 1.25; } sound.sfx('leap'); if (!Q.room) dust(4, 0.1); if (wet) X.R.disturb?.(H.x, H.z, 0.8, 0.5);
   };
+  /* What he weighs. Going up with the button held he floats a little; let it go and the leap is cut short; at the top he hangs for a moment; and coming down he falls half as hard again as he rose,
+     up to the speed a body reaches and no faster. (docs/adr/0093) */
+  const weightOf = (vy) => (Math.abs(vy) < 1.5 ? 14.5 : vy > 0 ? (U.held.j ? 18 : 32) : 27), FASTEST = -27;
   function soar(dt, floor) {                                              // (called with the ground beneath him, once he has been moved)
-    H.hopT += dt; H.vy -= (H.vy > 0 && U.held.j ? 17 : 23) * dt; H.y += H.vy * dt; H.high = H.y - floor; if (H.high > 0 || H.vy > 0) { if (H.high < 0) { H.y = floor; H.high = 0; } return; }
-    H.hop = false; H.y = floor; H.high = 0; const hard = H.vy < -9.5; H.vy = 0; sound.sfx('land', hard ? 1 : 0.5); if (floor < WATER_Y - 0.1 && Q.ice < 0.6) { X.R.disturb?.(H.x, H.z, 1.0, 0.8); burst(H.x, WATER_Y + 0.1, H.z, 8, [0.85, 0.97, 1.05], 3); } else if (!Q.room) dust(hard ? 7 : 4, 0.12); if (hard) Q.shake = Math.max(Q.shake, 0.07);
+    H.hopT += dt; H.edge = Math.max(0, (H.edge || 0) - dt); H.again = Math.max(0, (H.again || 0) - dt); const v0 = H.vy; H.vy = Math.max(FASTEST, H.vy - weightOf(H.vy) * dt); H.y += (v0 + H.vy) / 2 * dt; H.top = Math.max(H.top ?? H.y, H.y); H.high = H.y - floor; if (H.high > 0 || H.vy > 0) { if (H.high < 0) { H.y = floor; H.high = 0; } return; }
+    const v = -H.vy, sea = floor < WATER_Y - 0.1 && Q.ice < 0.6, sp = Math.hypot(H.vx, H.vz), soft = X.weather.now.lie > 0.5 && !Q.room && !sea ? 4 : 0, roll2 = !Q.room && !sea && H.st === 'free' && v > 12.5 && (sp > 3.4 || U.held.b); H.hop = false; H.y = floor; H.high = 0; H.top = null; H.vy = 0; const hard = v > 10; sound.sfx('land', hard ? 1 : 0.5); H.dip = Math.max(H.dip || 0, clamp((v - 3) / 15, 0.08, 1));
+    if (sea) { X.R.disturb?.(H.x, H.z, 1.0, 0.8); burst(H.x, WATER_Y + 0.1, H.z, 8, [0.85, 0.97, 1.05], 3); } else if (!Q.room) dust(hard ? 8 : 4, hard ? 0.15 : 0.11); if (hard) Q.shake = Math.max(Q.shake, Math.min(0.34, (v - 7) * 0.02));
+    // a long fall hurts, less if he rolls out of it or the snow is deep; it never kills
+    if (!sea && !Q.room && v > 19 + soft + (roll2 ? 3.5 : 0) && !(Q.storm.body > 0)) { const n = Math.ceil((v - 19 - soft - (roll2 ? 3.5 : 0)) / 2.6); H.hp = Math.max(1, H.hp - n); H.calm = 0; sound.sfx('hurt'); try { navigator.vibrate?.(40); } catch { /* no haptics */ } if (!roll2) { H.st = 'hurt'; H.t = 0; H.dur = 0.7; H.kx = H.kz = 0; } if (!Q.toldFall) { Q.toldFall = true; toast('A long way down. Keep moving as you land, and you roll out of it.'); } }
+    if (roll2) { H.st = 'roll'; H.rush = false; H.t = 0; H.dur = 0.5; H.inv = Math.max(H.inv, 0.3); H.cdR = 0.3; if (sp > 1) H.yaw = Math.atan2(H.vx, H.vz); H.dip = 0; sound.sfx('roll'); } else if (H.again > 0 && H.st === 'free') { H.again = 0; leap(); }
   }
   function roll() {
     if (H.cdR > 0 || !(H.st === 'free' || (H.st === 'attack' && H.t > H.dur * 0.5))) return;
     const [mx, my] = U.move(); if (mx || my) H.yaw = moveYaw(mx, my);
-    H.st = 'roll'; H.rush = false; H.guard = false; H.t = 0; H.dur = Q.path.has('tumble') ? 0.55 : 0.44; H.inv = Math.max(H.inv, 0.36); H.cdR = Q.path.has('tumble') ? 0.5 : 0.62; sound.sfx('roll'); dust(5, 0.11);
+    H.st = 'roll'; H.rush = false; H.guard = false; H.t = 0; H.dur = Q.path.has('tumble') ? 0.55 : 0.44; H.inv = Math.max(H.inv, 0.36); H.cdR = Q.path.has('tumble') ? 0.5 : 0.62; if (!Q.storm.step2()) sound.sfx('roll'); dust(5, 0.11);
   }
   const DUST = [0.82, 0.78, 0.66];
   function dust(count, size) { for (let i = 0; i < count; i++) { const a = Math.random() * 6.28; addFx('puff', { x: H.x + Math.cos(a) * 0.18, y: H.y + 0.08, z: H.z + Math.sin(a) * 0.18, vx: Math.cos(a) * 0.9 - H.vx * 0.12, vz: Math.sin(a) * 0.9 - H.vz * 0.12, vy: 0.7, g: 1.2, life: 0.38 + Math.random() * 0.2, s: size * (0.7 + Math.random() * 0.6), col: DUST }); } }
@@ -383,7 +393,7 @@ export function createQuest(X) {
     return true;
   };
   Q.pose = (sec) => { H.st = 'pose'; H.t = 0; H.dur = sec; H.vx = H.vz = 0; };
-  Q.moveYaw = moveYaw; Q.place = (x, z, yaw) => { if (Q.boat?.on) Q.boat.on = false; Q.swim?.leave(); const w = heroStand(x, z) ? null : X.nearestWalkable(x, z); H.x = w ? w.i + 0.5 : x; H.z = w ? w.j + 0.5 : z; H.y = floorY(H.x, H.z); H.vx = H.vz = 0; if (yaw != null) H.yaw = yaw; cam.tx = H.x; cam.tz = H.z; cam.ty = H.y + 1; };
+  Q.moveYaw = moveYaw; Q.place = (x, z, yaw) => { if (Q.boat?.on) Q.boat.on = false; Q.swim?.leave(); Q.grip?.leave(); H.hop = false; H.dip = 0; const w = heroStand(x, z) ? null : X.nearestWalkable(x, z); H.x = w ? w.i + 0.5 : x; H.z = w ? w.j + 0.5 : z; H.y = floorY(H.x, H.z); H.vx = H.vz = 0; if (yaw != null) H.yaw = yaw; cam.tx = H.x; cam.tz = H.z; cam.ty = H.y + 1; };
   function respawn() {
     if (Q.street.taken()) return;
     for (const e of Q.E) { e.dead = true; e.gone = true; }
@@ -403,6 +413,7 @@ export function createQuest(X) {
     const [mx, my] = U.dlg || Q.cut > 0 ? [0, 0] : U.move(), mag = Math.min(1, Math.hypot(mx, my)); let tvx = 0, tvz = 0;
     if (Q.boat.step(dt, mag, mag > 0.01 ? moveYaw(mx, my) : H.yaw)) { Q.press1 = null; return; }
     if (Q.swim.step(dt, mag, mag > 0.01 ? moveYaw(mx, my) : H.yaw)) { Q.press1 = null; return; }
+    H.dip = Math.max(0, (H.dip || 0) - dt * (1.1 + 2.6 * (H.dip || 0))); if (Q.grip.step(dt, mag, mag > 0.01 ? moveYaw(mx, my) : H.yaw)) { Q.press1 = null; if (Q.fadeOut > 0) { Q.fadeOut = Math.max(0, Q.fadeOut - dt * 1.5); U.fade(Q.fadeOut); } return; }
     if (Q.air.aloft) { H.deep = 0; Q.press1 = null; Q.air.fly(dt, mag, mag > 0.01 ? moveYaw(mx, my) : H.yaw); return; }
     if (H.st === 'free') {
       if (mag > 0.01 && !H.ride) { const yw = moveYaw(mx, my), ahead = floorY(H.x + Math.sin(yw) * 0.8, H.z + Math.cos(yw) * 0.8), here = floorY(H.x, H.z), steep = clamp((ahead - here) / 0.8 - 0.35, 0, 1.6), deep = Q.ice > 0.6 ? 0 : clamp((WATER_Y - here) / 0.85, 0, 1);
@@ -421,17 +432,19 @@ export function createQuest(X) {
         if (w.fin) [tvx, tvz] = Q.combat.glide(w, u);
         if (w.hits) { while (H.hitN < w.hits.length && u >= w.hits[H.hitN]) { H.hitN++; H.hitDone = true; swingHit(); } } else if (!H.hitDone && u >= (w.hitAt || 0.32)) { H.hitDone = true; swingHit(); if (w.quake) quake(w.quake); }
         if (u >= 1) { const q = H.queued; if (q && q.acts) Q.moves.queued(q); else if (q === 'k' && !(w === KICKS && H.combo > 1)) startSwing(w === KICKS ? H.combo + 1 : 0, KICKS); else if (q && H.combo < 2 && w !== KICKS && !w.heavy) startSwing(H.combo + 1); else { H.st = 'free'; H.comboT = H.combo < 2 ? 0.34 : 0; H.cdA = H.combo < 2 ? 0.03 : 0.2; } }
-      } else if (H.st === 'roll') { const v = lerp(11, 4.5, u); tvx = Math.sin(H.yaw) * v; tvz = Math.cos(H.yaw) * v; if (u >= 1) { H.st = 'free'; Q.path.rolled(); if (H.slide) { H.slide = false; H.rush = false; Q.moves.queued({ ...slideMove(), id: 'slide' }); } else if (H.rush) { H.rush = false; startSwing(2, null, true); } } }
+      } else if (H.st === 'roll') { const v = lerp(11, 4.5, u) * (Q.storm.flash ? 2.3 : 1); tvx = Math.sin(H.yaw) * v; tvz = Math.cos(H.yaw) * v; if (u >= 1) { H.st = 'free'; Q.path.rolled(); if (H.slide) { H.slide = false; H.rush = false; Q.moves.queued({ ...slideMove(), id: 'slide' }); } else if (H.rush) { H.rush = false; startSwing(2, null, true); } } }
       else if (H.st === 'hurt') { tvx = H.kx * (1 - u); tvz = H.kz * (1 - u); if (u >= 1) H.st = 'free'; }
       else if (H.st === 'dead') { if (H.t > 1.3) U.fade(Math.min(1, (H.t - 1.3) * 1.6)); if (H.t > 2.1) respawn(); }
       else if (u >= 1) H.st = 'free';
     }
     if (H.ride) { [tvx, tvz] = Q.horse.drive(dt, mx, my, mag, mag > 0.01 ? moveYaw(mx, my) : H.yaw); }      // on horseback it is she who goes; he strikes, guards and is struck as ever
-    const k = H.st === 'free' || H.ride ? Math.min(1, dt * 16) : 1; H.vx += (tvx - H.vx) * k; H.vz += (tvz - H.vz) * k;
+    const k = H.hop && H.st === 'free' && !Q.room ? Math.min(1, dt * (mag > 0.01 ? 4.5 : 0.8)) : H.st === 'free' || H.ride ? Math.min(1, dt * 16) : 1;      /* (in the air he keeps the way he had, and can only bend it) */ H.vx += (tvx - H.vx) * k; H.vz += (tvz - H.vz) * k;
+    const gx0 = H.x, gz0 = H.z, gy0 = H.hop || H.ride || Q.room ? null : floorY(H.x, H.z);
     if (H.st !== 'dead') moveBody(H, H.vx * dt, H.vz * dt);
     if (!Q.cage && !heroStand(H.x, H.z, 0.05)) { const w = X.nearestWalkable(H.x, H.z); if (w) { H.x = w.i + 0.5; H.z = w.j + 0.5; } }
     if (!H.hop && !H.ride && !Q.room && Q.city?.near(H.x, H.z, 8) && H.y - floorY(H.x, H.z) > 0.75) { H.hop = true; H.hopT = 0.25; H.vy = 0; H.high = H.y - floorY(H.x, H.z); H.air = Math.sqrt(H.high / 10) + 0.5; }      // (off the edge of a roof he falls)
-    if (H.hop && H.st !== 'dead' && !H.ride) soar(dt, floorY(H.x, H.z)); else { H.hop = false; H.high = 0; H.y += (floorY(H.x, H.z) - H.y) * Math.min(1, dt * 18); }
+    if (gy0 != null && !H.hop && H.st !== 'dead' && H.y > gy0 - 0.3) { const mx1 = H.x - gx0, mz1 = H.z - gz0, l = Math.hypot(mx1, mz1); if (l > 0.02 && l < 2) { const d = gy0 - floorY(H.x, H.z); if (d > 0.5 || (d / l > 1.5 && gy0 - floorY(H.x + mx1 / l * 1.1, H.z + mz1 / l * 1.1) > 2.1)) { H.hop = true; H.hopT = 0.05; H.edge = 0.13; H.vy = 0; H.top = H.y; H.air = 0.7; H.y = Math.max(H.y, gy0); H.high = H.y - floorY(H.x, H.z); } } }      // (over the edge of something: for an instant he can still leap from it)
+    Q.swim.header(dt, mag); if (H.hop && H.st !== 'dead' && !H.ride) soar(dt, floorY(H.x, H.z)); else { H.hop = false; H.high = 0; H.y += (floorY(H.x, H.z) - H.y) * Math.min(1, dt * 18); }
     const sp = Math.hypot(H.vx, H.vz); H.amp += clamp((H.st === 'free' && !H.ride ? Math.min(1.3, sp / 4) : 0) - H.amp, -dt * 7, dt * 7); if (sp > 0.3) H.phase += dt * (6 + sp * 1.9);
     if (H.st === 'free' && !H.ride && !H.hop && sp > 2 && (H.stepT -= dt) <= 0) { H.stepT = 0.3; sound.sfx('step'); if (Q.ice < 0.6) dust(1, 0.07); }
     if (Q.fadeOut > 0) { Q.fadeOut = Math.max(0, Q.fadeOut - dt * 1.5); U.fade(Q.fadeOut); }
@@ -441,19 +454,20 @@ export function createQuest(X) {
   function drawHero(dt, opaque) {
     if (Q.cage && !Q.room) return;
     let act = null, u, fade, at = H; if (H.ride) { const s = H.ride.seat(), b = heroMesh().as?.body, hip = b ? b.joints[1] : 0.92; at = { x: s.x, y: s.y - hip * FIG * 0.94, z: s.z }; } let m = scaled(M.trs(at.x, at.y, at.z, H.ride ? H.ride.yaw : H.yaw), FIG * look2.wide, FIG * look2.tall, FIG * look2.wide);
-    const fly = Q.air.hero(); if (fly) m = fly; const wet = Q.swim.on; if (wet) m = Q.swim.body(FIG, look2.wide, look2.tall); else if (Q.boat.on) m = Q.boat.body(FIG * look2.wide, FIG * look2.tall);
+    const fly = Q.air.hero(); if (fly) m = fly; const wet = Q.swim.on; if (wet) m = Q.swim.body(FIG, look2.wide, look2.tall); else if (Q.boat.on) m = Q.boat.body(FIG * look2.wide, FIG * look2.tall); const rock = !wet && !fly && Q.grip.body(FIG * look2.wide, FIG * look2.tall); if (rock) m = rock; else if (H.hop && Q.swim.diving) m = M.mul(m, pitchAbout(0.98, Q.swim.diving));
     if (H.st === 'attack') { act = using().acts[H.combo] || using().acts[0]; u = clamp(H.t / H.dur * 1.2, 0, 1); fade = 0.05; const w = H.w, f = clamp(H.t / H.dur, 0, 1); if (w?.spin) u = (f * w.spin) % 1 * 0.8 + 0.15; if (w?.spin || w?.lift) { const up = (w.lift || 0) * Math.sin(Math.PI * f); m = scaled(M.trs(at.x, at.y + up, at.z, H.yaw + (w.spin || 0) * 6.2832 * f), FIG * look2.wide, FIG * look2.tall, FIG * look2.wide); } }
     else if (H.st === 'roll') { act = 'roll'; fade = 0.06; if (whole()) u = H.t / H.dur; else m = M.mul(m, pitchAbout(0.50, H.t / H.dur * 6.2832)); }
     else if (H.st === 'hurt') { act = 'hurt'; fade = 0.05; }
     else if (H.st === 'dead') if (whole()) { act = 'down'; u = Math.min(1, H.t / 1.5); } else { act = 'hurt'; m = M.mul(m, pitchAbout(0.1, -Math.min(1, H.t * 2.5) * 1.45)); }
     else if (H.st === 'item') act = H.item === 'l' ? 'lantern_out' : 'bell';
-    else if (H.st === 'pose') act = 'receive'; else if (H.hop && !H.ride) { act = 'leap'; u = clamp(H.hopT / Math.max(0.2, H.air), 0, 1); if (u > 0.82 && H.high > 0.7) u = 0.82; fade = 0.09; } else if (H.guard && H.amp < 0.25) { act = 'brace'; fade = 0.08; }
+    else if (H.st === 'pose') act = 'receive'; else if (rock || Q.storm.raise) { /* (no movement beneath: js/puppet.js puts the hands and the feet) */ } else if (H.hop && !H.ride) { act = 'leap'; u = clamp(H.hopT / Math.max(0.2, H.air), 0, 1); if (u > 0.82 && H.high > 0.7) u = 0.82; fade = 0.09; } else if (H.guard && H.amp < 0.25) { act = 'brace'; fade = 0.08; }
     let amp = H.amp, phase = H.phase; if (U.lookOpen && !look2.show && look2.zoom()) { act = 'bow'; u = 0; fade = 0.25; }      /* (for the face and the hair he stands straight and still, looking ahead: the first moment of a bow, before it begins) */
     if (U.lookOpen && look2.show) { const s = look2.show; if (s.act) { act = s.act; u = s.dur > 1e6 ? undefined : ((Q.t - s.t0) / s.dur) % 1; fade = 0.1; } else { amp = s.amp; phase = (Q.t - s.t0) * s.rate; } }      // (the builder's page shows a move on the spot)
     const lan = !fly && !wet && H.lantern && H.st !== 'attack' && H.st !== 'roll' && (S.nightF > 0.45 || H.lit > 0 || (H.st === 'item' && H.item === 'l')), ms = U.lookOpen && !look2.show && look2.zoom() ? (armed.fists || (armed.fists = X.cast.dress({ ...mesh.hero }, 'hero', { body: who, more: worn2, hold: PLAIN, outfit, made: null, style: { idle: 'stand' } }))) : heroMesh();      /* (for the face and the hair his hands are empty: a staff would stand before his face) */
-    const j = heroAnim.pose(dt, { swim: Q.swim.pose(), hang: fly ? (Q.air.mode === 'drop' ? 0.35 : 1) : 0, ride: !!H.ride, twist: H.ride ? angDiff(H.yaw, H.ride.yaw) : 0, stoop: H.ride ? 0.10 + 0.22 * clamp((H.ride.v - 6) / 8, 0, 1) : 0, amp, phase, act, u, fade, props: lan ? LAN_L : 0 });
+    const j = heroAnim.pose(dt, { swim: Q.swim.pose(), hang: fly ? (Q.air.mode === 'drop' ? 0.35 : 1) : 0, ride: !!H.ride, twist: H.ride ? angDiff(H.yaw, H.ride.yaw) : 0, stoop: H.ride ? 0.10 + 0.22 * clamp((H.ride.v - 6) / 8, 0, 1) : rock ? -0.10 : (H.dip || 0) * 0.75, climb: Q.grip.pose(), air: H.hop && !H.ride && !fly && !wet && !rock ? { v: H.vy || 0, t: H.hopT || 0, side: H.side || 1, dive: Q.swim.diving } : null, dip: rock ? 0 : H.dip || 0, raise: Q.storm.raise, look: wet ? Q.swim.look : undefined, amp, phase, act, u, fade, props: lan ? LAN_L : 0 });
     Q.heroNow = { act, u, amp, lan, wet: !!wet, hang: !!fly, twist: H.ride ? angDiff(H.yaw, H.ride.yaw) : 0 };      // (what other travellers are told: js/company.js)
-    if (H.inv > 0 && H.st !== 'roll' && H.st !== 'dead' && Math.floor(Q.t * 18) % 2 === 0) return;      // blink while untouchable
+    if (Q.storm.flash && H.st === 'roll') return;      // (gone, for as long as the step lasts)
+    if (H.inv > 0 && !Q.storm.raise && Q.storm.body <= 0 && H.st !== 'roll' && H.st !== 'dead' && Math.floor(Q.t * 18) % 2 === 0) return;      // blink while untouchable
     H.obj.set(m, H.slow > 0 ? [0.55, 0.8, 1.25, 0.3] : null, 0, 4, H.amp, 0, j);
     if (look2.real()) swingHair(dt, m);      /* (after set: the joints it writes would cover these numbers) */
     opaque.push({ mesh: ms, obj: H.obj, count: ms.count });
@@ -624,6 +638,7 @@ export function createQuest(X) {
   function findNear() {
     if (Q.air.aloft) { Q.near = null; Q.tree = null; U.prompt(Q.air.mode === 'glide' ? 'Dive' : Q.air.mode === 'carry' ? 'Hold on' : 'Fall', 'dive'); return; }
     if (Q.boat.on) { const use = Q.boat.use(); Q.near = { x: H.x, z: H.z, use }; Q.tree = null; U.prompt(use.label, use.icon); return; }
+    if (Q.grip.on) { Q.near = null; Q.tree = null; U.prompt(Q.grip.lad ? 'Climbing' : 'Holding on', 'hand'); return; }
     if (Q.swim.on) { let b = null, bd = 9; for (const t of Q.things) { if (!t.use || t.gone || t.hide) continue; const d = Math.hypot(t.x - H.x, t.z - H.z) - (t.r || 0); if (d < (t.use.r || 1.7) && d < bd && (t.use.when ? t.use.when(t) : !Q.swim.under)) { bd = d; b = t; } } Q.near = b; Q.tree = null; U.prompt(b ? b.use.label : 'Surge', b ? b.use.icon || 'hand' : 'dive'); return; }
     if (Q.room) { const n = Q.rooms.near(); Q.near = H.st === 'dead' ? null : n; U.prompt(n ? n.use.label : 'Strike', n ? n.use.icon || 'talk' : Q.pack.icon()); U.kit({ ride: !!H.ride, swap: H.hand ? 'Throw' : 'Arms', icon: H.hand ? 'throw' : Q.pack.icon(), guard: false, poise: 1 }); return; }
     let best = null, bd = 1e9; const fight = Q.ginger.st === 'stand' || Q.E.some(e => !e.dead && Math.hypot(e.x - H.x, e.z - H.z) < 4.5);      // with an adversary this close, the hand strikes: reading and talking wait
@@ -729,7 +744,7 @@ export function createQuest(X) {
     else if (a === 'company') { U.menu(false); U.journal(false); if (!U.dlg) Q.company.panel(true); }
     else if (a === 'map') { U.menu(false); press('map'); }
     else if (a === 'path') { if (!U.dlg) { menu('journal'); U.tab('path'); } }
-    else if (a === 'journal') { if (!U.dlg) { U.journal(true, { tale: Q.story.journal() + Q.wonders.journalHTML() + Q.band.journalHTML() + (Q.court?.journalHTML() || '') + (Q.legends?.journalHTML() || '') + (Q.saga?.journalHTML() || '') + Q.foes.journalHTML() + Q.missions.journalHTML() + Q.stable.journalHTML() + Q.ginger.journalHTML() + Q.shura.journalHTML() + Q.folk.journalHTML() + Q.music.journalHTML() + Q.moves.journalHTML() + (Q.monastery?.journalHTML() || '') + (Q.hamlets?.journalHTML() || '') }); U.tale(Q.talk.can() || Q.talk.lastTale ? { text: Q.talk.lastTale, can: Q.talk.can(), tell: (el, after) => Q.talk.tale(el, after) } : null); mapT = 0; stepMap(1); } }
+    else if (a === 'journal') { if (!U.dlg) { U.journal(true, { tale: Q.story.journal() + Q.storm.journalHTML() + Q.wonders.journalHTML() + Q.band.journalHTML() + (Q.court?.journalHTML() || '') + (Q.legends?.journalHTML() || '') + (Q.saga?.journalHTML() || '') + Q.foes.journalHTML() + Q.missions.journalHTML() + Q.stable.journalHTML() + Q.ginger.journalHTML() + Q.shura.journalHTML() + Q.folk.journalHTML() + Q.music.journalHTML() + Q.moves.journalHTML() + (Q.monastery?.journalHTML() || '') + (Q.hamlets?.journalHTML() || '') }); U.tale(Q.talk.can() || Q.talk.lastTale ? { text: Q.talk.lastTale, can: Q.talk.can(), tell: (el, after) => Q.talk.tale(el, after) } : null); mapT = 0; stepMap(1); } }
     else if (a === 'make') { U.menu(false); U.journal(false); if (!U.dlg && Q.mode === 'adv') U.maker(true); }
     else if (a.startsWith('tale-drop:')) { U.journal(false); Q.wonders.letGo(); }
     else if (a.startsWith('band-call:')) Q.band.call(a.slice(10));
@@ -772,7 +787,7 @@ export function createQuest(X) {
       stepHero(dt); if (Q.room && !frozen) Q.rooms.step(dt); Q.trade.step(dt); Q.music.step(dt); if (Q.cage) Q.street.step(dt); stepCamera(dt); findNear(); U.dist(null); U.arrow(0, 0, 0, false); U.boss(null, 0); U.hearts(H.hp, H.max); U.mon(H.mon); U.level(Q.path); U.items(H.lantern, H.bell, H.cdL / 2.6, H.cdN / 4); U.quick(Q.pack.quickState()); sound.set('mood', 0); sound.set('scene', night() ? 'night' : 'country'); return;
     }
     const up = Q.air.aloft || Q.air.high;                                // off the ground, nothing down there takes any notice of him, nor he of it
-    Q.combat.step(dt); stepHero(dt); if (!frozen) { stepEnemies(dt); if (!up && !Q.swim.on && !Q.company.junior()) ambient(dt); stepLife(dt); minds?.hush.watch(dt, H, Q.E); }
+    Q.combat.step(dt); stepHero(dt); Q.storm.step(dt); if (!frozen) { stepEnemies(dt); if (!up && !Q.swim.on && !Q.company.junior()) ambient(dt); stepLife(dt); minds?.hush.watch(dt, H, Q.E); }
     if (minds && !Q.toldHush && minds.hush.trust > 0.25 && !U.dlg && Q.cut <= 0) { Q.toldHush = true; toast('The still things have begun to guess your step. The pale ring shows where they expect you: change how you move.'); }
     if (!Q.air.aloft) stepDrops(dt); Q.story.step(dt, frozen || up); if (!frozen) { if (!up) { Q.missions.step(dt); Q.sites.step(dt); Q.foes.step(dt); } Q.street.step(dt); Q.blaze.step(dt); Q.blaze.sky(dt); Q.wilds.step(dt); Q.beasts?.step(dt); Q.holdings?.step(dt); Q.landmarks?.step(dt); Q.monastery?.step(dt); Q.band.step(dt); Q.wonders.step(dt); Q.mountain?.step(dt); Q.seabed.step(dt); Q.boat.tick(dt); Q.tracks.step(dt); Q.towns?.step(dt); Q.city?.step(dt); Q.scenes?.step(dt); Q.ginger.step(dt); Q.shura.step(dt); Q.folk.step(dt); Q.legends.step(dt); if (!up) Q.duels.step(dt); Q.path.step(dt); } if (!frozen) Q.air.step(dt); if (!frozen) Q.hamlets?.step(dt); Q.trade.step(dt); Q.music.step(dt); Q.belfry.step(dt); if (!frozen) Q.stable.step(dt); Q.horse.step(dt); stepCamera(dt); findNear(); stepGuide(); stepMap(dt);
     U.hearts(H.hp, H.max); U.mon(H.mon); U.level(Q.path); U.items(H.lantern, H.bell, H.cdL / 2.6, H.cdN / 4); U.quick(Q.pack.quickState());
@@ -814,18 +829,18 @@ export function createQuest(X) {
   const beaconA = R.object(), beaconB = R.object(), beaconC = R.object(), beaconD = R.object(), ghost = R.object();
   // what the renderer needs from the adventure this frame
   Q.view = () => {
-    const n = S.nightF, base = H.lantern ? 1 : 0.4, k = Math.max(n > 0.25 ? (n - 0.25) / 0.75 * base : 0, H.lit * 1.3), rad = (H.lantern ? 11 : 6) * (1 + H.lit * 0.5), sh = Q.shake;
-    return { lamp: [H.x, H.y + 1.1, H.z, rad], lampCol: [1.5 * k, 1.0 * k, 0.5 * k, 0], hero: [H.x, H.y, H.z, Q.mode === 'adv' ? 1.15 : 0], ice: Q.ice,
+    const n = S.nightF, base = H.lantern ? 1 : 0.4, k = Math.max(n > 0.25 ? (n - 0.25) / 0.75 * base : 0, H.lit * 1.3), rad = Math.max((H.lantern ? 11 : 6) * (1 + H.lit * 0.5), Q.storm.glow() > 0 ? 7 : 0), sh = Q.shake, w = Q.storm.glow() * (0.35 + 0.65 * n) * (0.85 + 0.15 * Math.sin(Q.t * 31) * Math.sin(Q.t * 17));
+    return { lamp: [H.x, H.y + 1.1, H.z, rad], lampCol: [1.5 * k + 0.45 * w, 1.0 * k + 0.75 * w, 0.5 * k + 1.5 * w, 0], hero: [H.x, H.y, H.z, Q.mode === 'adv' ? 1.15 : 0], ice: Q.ice,
       kick: sh > 0.001 ? [(Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh * 0.6, (Math.random() - 0.5) * sh] : null };
   };
-  Q.save = () => ({ v: 1, band: Q.band.save(), made: Q.wonders.save(), sea: Q.seabed.save(), boat: Q.boat.save(), look: Q.look2.save(), ash: Q.blaze.save(), cut: Q.wilds.save(), ginger: Q.ginger.save(), shura: Q.shura.save(), folk: Q.folk.save(), court: Q.court.save(), legends: Q.legends.save(), music: Q.music.save(), horse: Q.horse.save(), stable: Q.stable.save(), moves: Q.moves.save(), path: Q.path.save(), gear: Q.gear.save(), duels: Q.duels.save(), belfry: Q.belfry.save(), air: Q.air.save(), trade: Q.trade.save(), street: Q.street.save(), missions: Q.missions.save(), weapon: H.weapon !== 'staff' ? H.weapon : undefined, hp: H.hp, max: H.max, mon: H.mon, dmg: H.dmg, lantern: H.lantern, bell: H.bell, rings: H.rings, x: +(Q.air.where()?.x ?? H.x).toFixed(1), z: +(Q.air.where()?.z ?? H.z).toFixed(1), yaw: +H.yaw.toFixed(2), cyaw: +cam.yaw.toFixed(2), muted: !(Q.heldSound ?? sound.on), voices: Q.talk.on ? undefined : false, kills: Q.stats.kills, toldHush: Q.toldHush ? 1 : undefined, pack: Q.pack.save(), way: Q.way ? { x: Q.way.x, z: Q.way.z, name: Q.way.name } : undefined, fog: map.save(), atlas: Q.atlas?.save(), monk: Q.monastery?.save(), story: Q.story.save(), sites: Q.sites.save(), foes: Q.foes.save() });
+  Q.save = () => ({ v: 1, band: Q.band.save(), made: Q.wonders.save(), sea: Q.seabed.save(), boat: Q.boat.save(), look: Q.look2.save(), ash: Q.blaze.save(), cut: Q.wilds.save(), ginger: Q.ginger.save(), shura: Q.shura.save(), folk: Q.folk.save(), court: Q.court.save(), legends: Q.legends.save(), music: Q.music.save(), horse: Q.horse.save(), stable: Q.stable.save(), moves: Q.moves.save(), storm: Q.storm.save(), path: Q.path.save(), gear: Q.gear.save(), duels: Q.duels.save(), belfry: Q.belfry.save(), air: Q.air.save(), trade: Q.trade.save(), street: Q.street.save(), missions: Q.missions.save(), weapon: H.weapon !== 'staff' ? H.weapon : undefined, hp: H.hp, max: H.max, mon: H.mon, dmg: H.dmg, lantern: H.lantern, bell: H.bell, rings: H.rings, x: +(Q.air.where()?.x ?? H.x).toFixed(1), z: +(Q.air.where()?.z ?? H.z).toFixed(1), yaw: +H.yaw.toFixed(2), cyaw: +cam.yaw.toFixed(2), muted: !(Q.heldSound ?? sound.on), voices: Q.talk.on ? undefined : false, kills: Q.stats.kills, toldHush: Q.toldHush ? 1 : undefined, pack: Q.pack.save(), way: Q.way ? { x: Q.way.x, z: Q.way.z, name: Q.way.name } : undefined, fog: map.save(), atlas: Q.atlas?.save(), monk: Q.monastery?.save(), story: Q.story.save(), sites: Q.sites.save(), foes: Q.foes.save() });
   // a game with no veil saved: what the wayfarer has plainly seen already is known
   const firstFog = () => { const st = Q.story; map.load(null); map.reveal(H.x, H.z, 20); map.reveal(st.keeperAt.x, st.keeperAt.z, 22); st.SITE.forEach((p, i) => { if (st.T.awake[i]) map.reveal(p.x, p.z, 20); }); for (const b of S.buildings) if (b.done) map.reveal(b.x, b.z, 12); if (st.done) map.revealAll(); };
   Q.load = (d, legacy) => {
     Q.fresh = !(d && d.v === 1);                                        // nothing kept for this valley yet
     if (d && d.v === 1) { for (const k of ['hp', 'max', 'mon', 'dmg', 'lantern', 'bell', 'rings']) if (d[k] != null) H[k] = d[k]; Q.stats.kills = d.kills || 0; Q.toldHush = !!d.toldHush; Q.pack.load(d.pack); H.weapon = d.weapon && Q.pack.has(d.weapon) ? d.weapon : 'staff'; Q.way = d.way && Number.isFinite(d.way.x) ? { x: d.way.x, z: d.way.z, name: String(d.way.name || 'My mark').slice(0, 40) } : null; if (d.muted) sound.mute(true); if (d.voices === false) Q.talk.on = false; Q.voice.start(); if (d.cyaw != null) cam.yaw = d.cyaw; Q.story.load(d.story, false); Q.place(d.x ?? H.x, d.z ?? H.z, d.yaw); Q.missions.load(d.missions); if (typeof d.fog === 'string') map.load(d.fog); else firstFog(); Q.sites.load(d.sites); Q.foes.load(d.foes); }
     else { Q.story.load(null, legacy); Q.place(H.x, H.z); firstFog(); Q.sites.load(null); Q.foes.load(null); }
-    if (H.hp <= 0) H.hp = H.max; Q.atlas?.load(d && d.atlas); Q.monastery?.load(d && d.monk); Q.band.load(d && d.band); Q.wonders.load(d && d.made); Q.seabed.load(d && d.sea); Q.boat.load(d && d.boat); Q.street.load(d && d.street); Q.wilds.load(d && d.cut); Q.blaze.load(d && d.ash); Q.look2.load(d && d.look); Q.moves.load(d && d.moves); Q.ginger.load(d && d.ginger); Q.shura.load(d && d.shura); Q.folk.load(d && d.folk); Q.court.load(d && d.court); Q.legends.load(d && d.legends); Q.music.load(d && d.music); Q.stable.load(d && d.stable, !!(d && d.horse)); Q.horse.load(d && d.horse); Q.gear.load(d && d.gear); Q.duels.load(d && d.duels); Q.belfry.load(d && d.belfry); Q.air.load(d && d.air); Q.trade.load(d && d.trade); Q.path.load(d && d.path, d && d.v === 1 ? Q.stats.kills * 4 + Q.story.T.awake.reduce((a, b) => a + b, 0) * 60 + Q.story.T.pearls.length * 8 + (Q.missions.done | 0) * 25 : 0);
+    if (H.hp <= 0) H.hp = H.max; Q.atlas?.load(d && d.atlas); Q.monastery?.load(d && d.monk); Q.band.load(d && d.band); Q.wonders.load(d && d.made); Q.seabed.load(d && d.sea); Q.boat.load(d && d.boat); Q.street.load(d && d.street); Q.wilds.load(d && d.cut); Q.blaze.load(d && d.ash); Q.look2.load(d && d.look); Q.moves.load(d && d.moves); Q.storm.load(d && d.storm); Q.ginger.load(d && d.ginger); Q.shura.load(d && d.shura); Q.folk.load(d && d.folk); Q.court.load(d && d.court); Q.legends.load(d && d.legends); Q.music.load(d && d.music); Q.stable.load(d && d.stable, !!(d && d.horse)); Q.horse.load(d && d.horse); Q.gear.load(d && d.gear); Q.duels.load(d && d.duels); Q.belfry.load(d && d.belfry); Q.air.load(d && d.air); Q.trade.load(d && d.trade); Q.path.load(d && d.path, d && d.v === 1 ? Q.stats.kills * 4 + Q.story.T.awake.reduce((a, b) => a + b, 0) * 60 + Q.story.T.pearls.length * 8 + (Q.missions.done | 0) * 25 : 0);
     cam.pitch = view.pitch; cam.dist = view.dist; stepCamera(0.016); Q.loaded = true;      // (until now there is nothing here worth keeping: a save must not be written from it)
   };
   Q.fires = [];                                                         // fires that no shape brings with it: { x, y, z, s, kind, gone }
@@ -845,7 +860,7 @@ export function createQuest(X) {
   Q.stable = createStable(Q);                                           // the horse yard, his horses, the wild ones
   Q.horse = createHorse(Q);                                             // a whistle, and she comes
   Q.trade = createTrades(Q);                                            // shops, inns, a forge, a hot spring: who owns them and what they earn
-  Q.pillar = mesh.pillar; Q.boat = createBoat(Q); Q.swim = createSwim(Q); Q.seabed = createSeabed(Q); Q.air = createAir(Q);                         // the wing, the eagle, and the white shelf
+  Q.pillar = mesh.pillar; Q.boat = createBoat(Q); Q.swim = createSwim(Q); Q.grip = createGrip(Q); Q.storm = createStorm(Q, X.weather); Q.seabed = createSeabed(Q); Q.air = createAir(Q);                         // the wing, the eagle, and the white shelf
   if (X.beyond) { Q.hamlets = createHamlets(Q); Q.air.wildLift = Q.hamlets.lift; map.world = Q.hamlets.world; Q.beasts = createBeasts(Q, { beyond: X.beyond }); }      // the country beyond: what is met with out there
   Q.shura = createShura(Q);                                             // the great adversary, under his burnt gate
   Q.folk = createFolk(Q);                                               // the six of Takenomori, who remember and learn
