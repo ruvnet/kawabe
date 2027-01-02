@@ -241,7 +241,7 @@ export function createQuest(X) {
     if (Q.boat.on && a !== 'a') { if (a === 'jump') Q.boat.leave(); return; } if (Q.air.aloft && a === 'jump') a = 'a'; if (Q.air.aloft && Q.air.press(a)) return; if (Q.swim.on) { if (a === 'jump') { Q.swim.climb(); return; } if (a === 'b' || a === 'k' || a === 'g' || a === 'wing' || a === 'eagle' || a === 'l' || a === 'n') return; if (a === 'a' && !Q.near) return Q.swim.surge(); } if (a === 'jump') return leap(); if (a === 'wing') return Q.air.wing(); if (a === 'eagle') return Q.air.call();
     if ((a === 'a' || a === 'k') && Q.combat.finish()) return;
     if (Q.moves.press(a)) return;
-    if (a === 'a') { const it = Q.near; if (it && H.st === 'free' && it.person) Q.press1 = { t: 0, it }; else if (it && H.st === 'free') { U.held.a = false; it.use.act(it); } else if (it && H.st === 'free' && H.guard && !it.use.quiet) attack(); else attack(); }
+    if (a === 'a') { const it = Q.near; if (it && H.st === 'free' && (it.person || it.loose)) Q.press1 = { t: 0, it }; else if (it && H.st === 'free') { U.held.a = false; it.use.act(it); } else if (it && H.st === 'free' && H.guard && !it.use.quiet) attack(); else attack(); }
     else if (a === 'h') Q.horse.call(); else if (a === 'k' && H.ride) Q.horse.kick(); else if (a === 'b' && H.ride) Q.horse.down(); else if (a === 'k') kick(); else if (a === 'x') { if (H.hand) Q.wilds.throw(); else if (H.st === 'free' && Q.pack.swap(1)) X.persist(); } else if (a === 'z') { if (H.st === 'free' && !Q.wilds.drop() && Q.pack.swap(-1)) X.persist(); } else if (/^w\d$/.test(a)) { const id = Q.pack.owned()[+a[1]]; if (id && H.st === 'free' && !H.hand && Q.pack.wield(id)) X.persist(); }
     else if (a === 'b') roll(); else if (a === 'l') flare(); else if (a === 'n') ring(); else if (a === 'q') { if (Q.pack.use(Q.pack.quick)) X.persist(); }
   }
@@ -634,7 +634,7 @@ export function createQuest(X) {
     }
     if (!fight && !work && !(best && !best.person)) { const a = Q.animals.near(); if (a && (!best || Math.hypot(a.x - H.x, a.z - H.z) < bd)) best = a; }
     if ((!best || best.person) && !fight && !work) for (const b of S.buildings) if (b.done && (DOORS[b.kind] || Q.rooms.has(b))) { const d = Math.hypot(b.fit.ent.x - H.x, b.fit.ent.z - H.z); if (d < (best ? 1.2 : 2.3) && d < bd) { bd = d; best = { x: b.fit.ent.x, z: b.fit.ent.z, use: Q.rooms.has(b) ? { label: 'Enter', icon: 'house', act: () => Q.rooms.enter(b) } : DOORS[b.kind] }; } }
-    if (!best && !fight && !work && !H.hand) { const t = Q.wilds.near(); if (t) best = { x: t.x, z: t.z, use: { label: 'Pick up', icon: 'hand', act: () => Q.wilds.take(t) } }; }
+    if (!best && !fight && !work && !H.hand) { const t = Q.wilds.near(); if (t) best = { x: t.x, z: t.z, loose: true, use: { label: 'Pick up', icon: 'hand', act: () => Q.wilds.take(t) } }; }
     const tree = !best && !fight && !work ? Q.wilds.treeNear(2.0) : null; Q.tree = tree;
     if (best?.person && !Q.toldHold) { Q.toldHold = true; toast('Tap to talk. Hold the button to strike.'); }
     const end = Q.combat.target(); if (end) best = null;

@@ -70,7 +70,7 @@ export function createWilds(Q) {
   };
   W.draw = (opaque) => { const c = X.cam, far = (x, z) => (x - c.tx) ** 2 + (z - c.tz) ** 2 > 2600; for (const t of W.loose) if (!far(t.x, t.z)) opaque.push({ mesh: meshOf(t.kind), obj: t.obj, count: meshOf(t.kind).count }); for (const q of stumps) if (!far(q.t.x, q.t.z)) opaque.push({ mesh: stump, obj: q.o, count: stump.count }); };
   // ground that is wanted for something else: the trees on it are taken out, roots and all
-  W.near = (x, z, r) => trees.filter((t) => !t.it.gone && Math.hypot(t.x - x, t.z - z) < r).map((t) => ({ kind: t.kind, x: t.x, z: t.z }));
+  W.treesBy = (x, z, r) => trees.filter((t) => !t.it.gone && Math.hypot(t.x - x, t.z - z) < r).map((t) => ({ kind: t.kind, x: t.x, z: t.z }));
   W.clear = (test) => { let n = 0; for (const t of trees) if (!t.it.gone && test(t)) { t.it.gone = true; t.hp = 0; t.taken = true; X.treeGone(t.x, t.z, true); n++; } for (const it of X.flora.fixed) if (!it.gone && test(it)) it.gone = true; return n; };
   W.save = () => (W.cut.size ? [...W.cut].slice(-120) : undefined);
   W.load = (d) => { if (Array.isArray(d)) for (const [i, day] of d.slice(0, 120)) { const t = trees.find(q => q.i === (i | 0)); if (t && !t.it.gone) cut(t, day | 0); } };
